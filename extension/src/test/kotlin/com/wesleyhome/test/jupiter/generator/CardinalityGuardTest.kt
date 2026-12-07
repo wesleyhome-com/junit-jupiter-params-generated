@@ -78,6 +78,14 @@ class CardinalityGuardTest {
             .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [-5]")
     }
 
+    /** `junit-platform.properties` keeps trailing spaces, so the message shows the value as written. */
+    @Test
+    fun testAPaddedNegativeCeilingIsRefusedAsWritten() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to " -5 "))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [ -5 ]")
+    }
+
     /** Every test generates at least one invocation, so a ceiling of zero would fail them all. */
     @Test
     fun testAZeroCeilingIsRefused() {
@@ -90,6 +98,13 @@ class CardinalityGuardTest {
     fun testACeilingOfOneAllowsASingleInvocation() {
         assertThat(invocationCounts(Fixture::class.java, "single", MAX_PERMUTATIONS_PROPERTY to "1"))
             .isEqualTo(1L to 1L)
+    }
+
+    @Test
+    fun testTheLargestCeilingIsAllowed() {
+        val largest = Long.MAX_VALUE.toString()
+        assertThat(invocationCounts(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to largest))
+            .isEqualTo(100L to 100L)
     }
 
     class Fixture {

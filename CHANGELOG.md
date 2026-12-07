@@ -12,10 +12,10 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 ### Fixed
 
 - **A `com.wesleyhome.test.jupiter.max.permutations` below 1 is reported as a bad setting** (#133).
-  A negative value failed every generated test with `… above the maximum of -5`, or with
-  `Requested element count -4 is less than zero.` for a `@ValuesFrom` parameter, and `0` failed
-  every test as generating too many invocations. Both now fail with a message naming the setting
-  and its value, such as
+  A negative value, such as `-5`, failed every generated test with `… above the maximum of -5`. A
+  test with a `@ValuesFrom` parameter could instead fail with an error that didn't name the setting,
+  such as `Requested element count -4 is less than zero.` `0` failed every test as generating too
+  many invocations. Both now fail with a message naming the setting and its value, such as
   `com.wesleyhome.test.jupiter.max.permutations must be at least 1, but was [-5]`.
 
 ### Build and docs
