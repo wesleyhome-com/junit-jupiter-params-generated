@@ -6,6 +6,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.size
 import com.wesleyhome.test.jupiter.provider.TestModel
 import org.junit.jupiter.api.Test
+import java.math.BigInteger
 import java.util.Collections
 
 class ArgumentParametersTest {
@@ -86,5 +87,17 @@ class ArgumentParametersTest {
 
         val overflowing = List(10) { Collections.nCopies(1_000_000, 0) }
         assertThat(ArgumentParameters(overflowing).totalPermutations).isEqualTo(Long.MAX_VALUE)
+    }
+
+    /** Counts are taken in order, so a zero after the product has passed a `Long` still counts as too many. */
+    @Test
+    fun testCountsTooLargeForALongSaturateInOrder() {
+        val longMax = Long.MAX_VALUE.toBigInteger()
+        val pastLong = longMax + BigInteger.ONE
+        assertThat(ArgumentParameters.totalPermutations(listOf(pastLong * pastLong))).isEqualTo(Long.MAX_VALUE)
+        assertThat(ArgumentParameters.totalPermutations(listOf(pastLong, BigInteger.ZERO))).isEqualTo(Long.MAX_VALUE)
+        assertThat(ArgumentParameters.totalPermutations(listOf(BigInteger.ZERO, pastLong))).isEqualTo(0L)
+        assertThat(ArgumentParameters.totalPermutations(listOf(longMax, BigInteger.ONE))).isEqualTo(Long.MAX_VALUE)
+        assertThat(ArgumentParameters.totalPermutations(listOf(longMax, BigInteger.ZERO))).isEqualTo(0L)
     }
 }

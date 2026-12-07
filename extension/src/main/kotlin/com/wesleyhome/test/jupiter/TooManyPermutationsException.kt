@@ -1,5 +1,7 @@
 package com.wesleyhome.test.jupiter
 
+import java.math.BigInteger
+
 /**
  * JUnit Platform configuration parameter bounding the invocations one test method may generate: a
  * whole number, at least 1.
@@ -13,7 +15,7 @@ const val MAX_PERMUTATIONS_PROPERTY: String = "com.wesleyhome.test.jupiter.max.p
 const val DEFAULT_MAX_PERMUTATIONS: Long = 1_000_000L
 
 class TooManyPermutationsException internal constructor(
-    parameterCounts: List<Pair<String, Int>>,
+    parameterCounts: List<Pair<String, BigInteger>>,
     total: Long,
     maximum: Long
 ) : RuntimeException(

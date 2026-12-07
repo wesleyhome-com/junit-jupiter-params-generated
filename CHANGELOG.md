@@ -17,6 +17,21 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   such as `Requested element count -4 is less than zero.` `0` failed every test as generating too
   many invocations. Both now fail with a message naming the setting and its value, such as
   `com.wesleyhome.test.jupiter.max.permutations must be at least 1, but was [-5]`.
+- **A range too large to hold is refused by the invocation ceiling instead of exhausting the
+  heap** (#129). The ceiling was checked only after every parameter's values had been created, so a
+  range such as `@IntRangeSource(min = 0, max = Int.MAX_VALUE)`,
+  `@LocalDateRangeSource(min = "MIN", max = "MAX")` or
+  `@DoubleRangeSource(min = 0.0, max = 1.0, increment = 1e-9)` ran the test JVM out of memory.
+  Gradle reported `Java heap space`, the test was recorded as skipped with no message, and the test
+  classes after it in that JVM never ran. The range sources now count their values before creating
+  any, so such a test fails with the ceiling's usual message, naming each parameter and its count,
+  such as `value=2147483648`. Ranges within the ceiling generate the same values as before.
+
+  A numeric range of 2^63 steps or more used to wrap its step count around, so it ran only a few
+  values or none: `@LongRangeSource(min = Long.MIN_VALUE, max = Long.MAX_VALUE)` on a `Long?` ran
+  only `null`, and `@DoubleRangeSource(min = 0.0, max = Double.MAX_VALUE, increment = 1.0)` ran
+  only `0.0`, and both passed. Such a range is now refused with the ceiling's message, naming its
+  real count.
 - **Date and time ranges refuse an increment that doesn't move forward, or that their type can't
   take** (#130). In `@LocalDateRangeSource`, `@LocalDateTimeRangeSource`, `@LocalTimeRangeSource`
   and `@InstantRangeSource`, only that the increment parsed was checked:
@@ -56,6 +71,12 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 - Renovate puts Kotlin updates in a pull request of their own instead of the group of routine
   updates (#181). A Kotlin update can change which Kotlin versions the published classes can
   target, so it's planned per release. The move to Kotlin 2.5 is planned for 4.2.0 (#182).
+- Reviewers can run [PIT](https://pitest.org) mutation testing on the classes a pull request
+  changes (#163): `./gradlew pitest -PpitTargets=<classes>`, then
+  `bash .github/scripts/pitest-summary.sh` for a summary to paste into the review. It covers
+  `extension`, `validation` and `annotation-processor`. It isn't part of `build` or `check`, no CI
+  job runs it, and the published artifacts and POMs don't change. DEVELOPERS.md describes how to
+  run it for a pull request and how to tell a real survivor from an equivalent mutant.
 
 ## [4.1.1] - 2026-11-24
 
