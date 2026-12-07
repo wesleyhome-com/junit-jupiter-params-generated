@@ -138,8 +138,10 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
     private fun maxPermutations(context: ExtensionContext): Long =
         context.getConfigurationParameter(MAX_PERMUTATIONS_PROPERTY)
             .map { raw ->
-                raw.trim().toLongOrNull()
+                val maximum = raw.trim().toLongOrNull()
                     ?: throw IllegalArgumentException("$MAX_PERMUTATIONS_PROPERTY must be a number, but was [$raw]")
+                require(maximum >= 1) { "$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [$raw]" }
+                maximum
             }
             .orElse(DEFAULT_MAX_PERMUTATIONS)
 

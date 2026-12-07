@@ -9,6 +9,14 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `com.wesleyhome.test.jupiter.max.permutations` below 1 is reported as a bad setting** (#133).
+  A negative value failed every generated test with `… above the maximum of -5`, or with
+  `Requested element count -4 is less than zero.` for a `@ValuesFrom` parameter, and `0` failed
+  every test as generating too many invocations. Both now fail with
+  `com.wesleyhome.test.jupiter.max.permutations must be at least 1, but was [-5]`.
+
 ### Build and docs
 
 - The release workflow's `release_version` and `next_version` inputs are optional (#177). Left
