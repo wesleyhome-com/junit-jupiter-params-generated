@@ -37,10 +37,11 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `max = Double.POSITIVE_INFINITY` or `increment = Double.NaN`, passed the annotation processor, then
   failed at run time with an error that named neither the annotation nor the argument:
   `Character I is neither a decimal digit number, decimal point, nor "e" notation exponential mark.`
-  for an infinity, and the same with `Character N` for NaN. The rest were refused as an out-of-order range or a non-positive increment: a `min` of
-  `Double.POSITIVE_INFINITY` above a finite `max`, or a `max` of `Double.NEGATIVE_INFINITY` below a
-  finite `min`, as `Min value […] cannot be greater than max value […]`; a NaN `min`, misleadingly,
-  as `Min value [NaN] cannot be greater than max value [1.0]`; and an `increment` of
+  for an infinity, and the same with `Character N` for NaN. The rest were refused as an
+  out-of-order range or a non-positive increment: a `min` of `Double.POSITIVE_INFINITY` above a
+  finite `max`, or a `max` of `Double.NEGATIVE_INFINITY` below a finite `min`, as
+  `Min value […] cannot be greater than max value […]`; a NaN `min`, misleadingly, as
+  `Min value [NaN] cannot be greater than max value [1.0]`; and an `increment` of
   `Double.NEGATIVE_INFINITY` as `Increment must be greater than zero`. Each now fails, at compile
   time with the annotation processor and at run time, with a message naming the argument and its
   value, such as `Max value [Infinity] must be a finite number`.
