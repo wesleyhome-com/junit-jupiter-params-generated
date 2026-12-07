@@ -1,3 +1,5 @@
+import info.solidsoft.gradle.pitest.PitestTask
+
 plugins {
     java
     id("info.solidsoft.pitest")
@@ -11,7 +13,7 @@ dependencies {
 
 fun globs(property: String): Provider<Set<String>> = providers.gradleProperty(property).map { value ->
     value.split(',').map(String::trim).filter(String::isNotEmpty).toSet()
-}
+}.filter(Set<String>::isNotEmpty)
 
 pitest {
     pitestVersion = libs.findVersion("pitest").get().requiredVersion
@@ -31,6 +33,7 @@ pitest {
     // No avoidCallsTo for kotlin.jvm.internal: it would drop the mutants that remove Kotlin's null
     // checks, but also every other mutant on their lines. pitest-summary.sh sets those apart instead.
     outputFormats = setOf("HTML", "XML", "CSV")
+    // The plugin's default, set here because pitest-summary.sh reads the report from reportDir itself.
     timestampedReports = false
     // A module with no class among the targets is skipped rather than failed, so one run can name the
     // classes of every module.
@@ -40,7 +43,10 @@ pitest {
     jvmArgs = provider { tasks.test.get().systemProperties.map { (key, value) -> "-D$key=$value" } }
 }
 
-tasks.pitest {
-    // PIT writes nothing for a module it skips, so a report from an earlier run would otherwise remain.
-    doFirst { reportDir.get().asFile.deleteRecursively() }
+// Every module's report goes before any pitest task runs, since pitest-summary.sh reads them all: an
+// earlier run's report would otherwise stay in a module this run skips, leaves out, or doesn't reach
+// because another module failed.
+val reportDirectory = pitest.reportDir
+gradle.taskGraph.whenReady {
+    if (allTasks.any { it is PitestTask }) reportDirectory.get().asFile.deleteRecursively()
 }
