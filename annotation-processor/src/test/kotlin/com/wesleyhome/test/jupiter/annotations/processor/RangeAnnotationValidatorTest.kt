@@ -191,6 +191,22 @@ class RangeAnnotationValidatorTest {
         )
     }
 
+    /** Two months from 2023-12-31 is 2024-02-29, 60 days later, as 2024 is a leap year. */
+    @Test
+    fun testPeriodThatStallsAcrossALeapDay() {
+        assertThat(dateIncrement("P2M-60D", min = "2023-12-31")).containsExactly(
+            "Increment [P2M-60D] must move each value forward, but takes [2023-12-31] to [2023-12-31]"
+        )
+    }
+
+    @Test
+    fun testPeriodOfWholeFourHundredYearCycles() {
+        assertThat(dateIncrement("P-400Y1D")).containsExactly(
+            "Increment [P-400Y1D] must move each value forward, but takes [2024-01-01] to [1624-01-02]"
+        )
+        assertThat(dateIncrement("P400Y-1D")).isEmpty()
+    }
+
     /** The step's month takes the first date past `MAX`, though the step ends before it. The others pass `MIN`. */
     @Test
     fun testPeriodThatMovesMinBackNearTheFirstOrLastDate() {

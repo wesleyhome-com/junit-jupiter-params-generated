@@ -106,13 +106,12 @@ object DateTimeRangeValidator {
      * How many days the period moves [date], even where adding its months first, as `Period` does, would
      * pass `LocalDate.MIN` or `MAX` before its days bring the date back. The calendar repeats every 400
      * years, which are 146,097 days, so whole cycles of months count as that many days, and the rest are
-     * added to the same date in the cycle that starts in 2000.
+     * added to the same date in a cycle near the year 2000.
      */
     private fun Period.daysAdded(date: LocalDate): Long {
-        val start = date.withYear(2000 + date.year.mod(YEARS_PER_CYCLE))
-        val end = start.plusMonths(toTotalMonths().mod(MONTHS_PER_CYCLE))
-        val cycles = toTotalMonths().floorDiv(MONTHS_PER_CYCLE)
-        return cycles * DAYS_PER_CYCLE + ChronoUnit.DAYS.between(start, end) + days
+        val start = date.withYear(2000 + date.year % YEARS_PER_CYCLE)
+        val end = start.plusMonths(toTotalMonths() % MONTHS_PER_CYCLE)
+        return toTotalMonths() / MONTHS_PER_CYCLE * DAYS_PER_CYCLE + ChronoUnit.DAYS.between(start, end) + days
     }
 
     private fun Any.plusDaysOrNull(days: Long): Any? =
