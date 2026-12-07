@@ -22,6 +22,9 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   the check. Once the GitHub release is created, the workflow closes the milestone. The check and
   the closing run in jobs of their own, so the release job's token still has no access to issues.
   Pull request and `main` builds test the script that does both.
+- Renovate puts Kotlin updates in a pull request of their own instead of the group of routine
+  updates (#181). A Kotlin update can change which Kotlin versions the published classes can
+  target, so it's planned per release. The move to Kotlin 2.5 is planned for 4.2.0 (#182).
 
 ## [4.1.1] - 2026-11-24
 
