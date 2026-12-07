@@ -2,6 +2,8 @@ package com.wesleyhome.test.jupiter.provider.number
 
 import com.wesleyhome.test.jupiter.provider.AnnotatedParameterDataProviderTest
 import com.wesleyhome.test.jupiter.provider.TestParameter
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import java.math.BigDecimal
 
 internal abstract class AnnotatedNumberRangeParameterDataProviderTest
@@ -27,6 +29,9 @@ internal abstract class AnnotatedNumberRangeParameterDataProviderTest
                 it.isInstanceOf(IllegalArgumentException::class.java)
                     .hasMessage(errors.joinToString(", "))
             }
+            assertThatThrownBy { provider.countParameterOptions(testParameter) }
+                .isInstanceOf(IllegalArgumentException::class.java)
+                .hasMessage(errors.joinToString(", "))
             return
         } else {
             val expected = expectedRange(min, max, increment).let {
@@ -39,6 +44,7 @@ internal abstract class AnnotatedNumberRangeParameterDataProviderTest
             testCreateParameterOptionsData(testParameter, false) {
                 it.isEqualTo(expected)
             }
+            assertThat(provider.countParameterOptions(testParameter)).isEqualTo(expected.size.toBigInteger())
         }
     }
 

@@ -9,6 +9,28 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **A numeric range of 2^63 steps or more now fails with the invocation ceiling's message** (#129).
+  Its step count used to wrap around, so it generated a few values or none, and could pass:
+  `@LongRangeSource(min = Long.MIN_VALUE, max = Long.MAX_VALUE)` on a `Long?` ran only `null`, and
+  `@DoubleRangeSource(min = 0.0, max = Double.MAX_VALUE, increment = 1.0)` ran only `0.0`. Such a
+  test now fails with `@GeneratedParametersTest would generate more invocations than can be
+  counted…`, which names the range's real count. Narrow the range, or raise its increment, to the
+  values the test is meant to run.
+
+### Fixed
+
+- **A range too large to hold is refused by the invocation ceiling instead of exhausting the
+  heap** (#129). The ceiling was checked only after every parameter's values had been created, so a
+  range such as `@IntRangeSource(min = 0, max = Int.MAX_VALUE)`,
+  `@LocalDateRangeSource(min = "MIN", max = "MAX")` or
+  `@DoubleRangeSource(min = 0.0, max = 1.0, increment = 1e-9)` ran the test JVM out of memory.
+  Gradle reported `Java heap space`, the test was recorded as skipped with no message, and the test
+  classes after it in that JVM never ran. The range sources now count their values before creating
+  any, so such a test fails with the ceiling's usual message, naming each parameter and its count,
+  such as `value=2147483648`. Ranges within the ceiling generate the same values as before.
+
 ### Build and docs
 
 - The release workflow's `release_version` and `next_version` inputs are optional (#177). Left

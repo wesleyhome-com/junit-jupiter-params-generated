@@ -3,14 +3,29 @@ package com.wesleyhome.test.jupiter.provider.number
 import com.wesleyhome.test.jupiter.annotations.validation.number.NumberRangeValidator
 import com.wesleyhome.test.jupiter.propertyValue
 import com.wesleyhome.test.jupiter.provider.AbstractAnnotatedParameterDataProvider
+import com.wesleyhome.test.jupiter.provider.CountableParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestParameter
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.math.RoundingMode
 
 internal abstract class AbstractAnnotatedNumberRangeDataProvider<T : Number, A : Annotation> :
-    AbstractAnnotatedParameterDataProvider<T, A>() {
+    AbstractAnnotatedParameterDataProvider<T, A>(), CountableParameterDataProvider<T> {
 
     final override fun createParameterOptionsData(testParameter: TestParameter): List<T?> {
+        val range = rangeOf(testParameter)
+        val values = range.values().map { convert(it) }
+        return if (range.ascending) {
+            values
+        } else {
+            values.reversed()
+        }
+    }
+
+    final override fun countParameterOptions(testParameter: TestParameter): BigInteger =
+        rangeOf(testParameter).lastIndex + BigInteger.ONE
+
+    private fun rangeOf(testParameter: TestParameter): Range {
         val s = findAnnotation(testParameter)!!
         val min = convert(s.propertyValue("min"))
         val max = convert(s.propertyValue("max"))
@@ -20,13 +35,10 @@ internal abstract class AbstractAnnotatedNumberRangeDataProvider<T : Number, A :
         if (errors.isNotEmpty()) {
             throw IllegalArgumentException(errors.joinToString(", "))
         }
-        val range = range(min.exactly(), max.exactly(), increment.exactly()).map { convert(it) }
-        return if (ascending) {
-            range
-        } else {
-            range.reversed()
-        }
+        return Range(min.exactly(), max.exactly(), increment.exactly(), ascending)
     }
+
+    abstract fun convert(value: Number): T
 
     /**
      * Produces each value as `min + index * increment` rather than by repeatedly adding the
@@ -34,13 +46,17 @@ internal abstract class AbstractAnnotatedNumberRangeDataProvider<T : Number, A :
      * `0.30000000000000004` and then never lands on `max` - and it silently truncates [Long]
      * values above 2^53. Stepping by index in [BigDecimal] does neither.
      */
-    private fun range(min: BigDecimal, max: BigDecimal, increment: BigDecimal): List<BigDecimal> {
-        val steps = (max - min).divide(increment, 0, RoundingMode.FLOOR).toLong()
-        return (0..steps).map { index -> min + increment * BigDecimal.valueOf(index) }
+    private class Range(
+        private val min: BigDecimal,
+        max: BigDecimal,
+        private val increment: BigDecimal,
+        val ascending: Boolean
+    ) {
+        val lastIndex: BigInteger = (max - min).divide(increment, 0, RoundingMode.FLOOR).toBigInteger()
+
+        fun values(): List<BigDecimal> =
+            (0..lastIndex.toLong()).map { index -> min + increment * BigDecimal.valueOf(index) }
     }
-
-    abstract fun convert(value: Number): T
-
 }
 
 /**

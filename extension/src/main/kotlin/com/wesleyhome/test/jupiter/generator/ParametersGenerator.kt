@@ -5,10 +5,12 @@ import com.wesleyhome.test.jupiter.InvalidParameterException
 import com.wesleyhome.test.jupiter.TooManyPermutationsException
 import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.generator.DataProviderRegistry.createInstance
+import com.wesleyhome.test.jupiter.provider.CountableParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestModel
 import com.wesleyhome.test.jupiter.provider.TestParameter
 import com.wesleyhome.test.jupiter.provider.ValuesFromDataProvider
+import java.math.BigInteger
 import java.time.Clock
 import kotlin.reflect.KClass
 import kotlin.reflect.full.findAnnotation
@@ -27,32 +29,30 @@ internal class ParametersGenerator(
      *
      * Parameters it does not generate are absent, leaving them to whatever other
      * [org.junit.jupiter.api.extension.ParameterResolver] is registered for the test.
+     *
+     * Every parameter is counted and checked against the ceiling before any range is created, so a
+     * range too large to hold is refused rather than exhausting the heap. Each parameter's own errors
+     * still come first, in declaration order, as when every range was created before the check.
      */
     val parameters: List<GeneratedParameter> by lazy {
-        testModel.testParameters.mapIndexedNotNull { index, declared ->
+        val counted = testModel.testParameters.mapIndexedNotNull { index, declared ->
             val testParameter = declared.copy(clock = clock)
             val declaredName = testModel.declaredNames?.get(index) ?: testParameter.name
-            optionsFor(testParameter, declaredName)?.let {
-                GeneratedParameter(index, testParameter.name, declaredName, testParameter.type, testParameter.isNullable, it)
-            }
+            optionsFor(testParameter, declaredName)?.let { CountedParameter(index, testParameter, declaredName, it) }
         }
+        val counts = counted.map { it.options.count }
+        val total = ArgumentParameters.totalPermutations(counts)
+        if (total > maxPermutations) {
+            throw TooManyPermutationsException(counted.map { it.testParameter.name }.zip(counts), total, maxPermutations)
+        }
+        counted.map { it.generate() }
     }
 
     val layout: GeneratedParameterLayout by lazy {
         GeneratedParameterLayout.of(parameters, testModel.testParameters.size, testModel.declaredNames != null)
     }
 
-    fun arguments(): ArgumentParameters {
-        val arguments = ArgumentParameters(parameters.map { it.options })
-        if (arguments.totalPermutations > maxPermutations) {
-            throw TooManyPermutationsException(
-                parameters.map { it.name to it.options.size },
-                arguments.totalPermutations,
-                maxPermutations
-            )
-        }
-        return arguments
-    }
+    fun arguments(): ArgumentParameters = ArgumentParameters(parameters.map { it.options })
 
     /**
      * Returns the values to generate for [testParameter], or `null` when the parameter is not ours.
@@ -61,7 +61,7 @@ internal class ParametersGenerator(
      * annotation is misapplied and that is reported. A parameter with no source annotation that none of
      * the default providers handle belongs to another resolver, not to us.
      */
-    private fun optionsFor(testParameter: TestParameter, declaredName: String): List<Any?>? {
+    private fun optionsFor(testParameter: TestParameter, declaredName: String): CountedOptions? {
         val annotatedProviders = testParameter.annotations.mapNotNull { annotation ->
             val annotationClass = annotation.annotationClass
             val sourceProvider: SourceProvider = annotationClass.findAnnotation() ?: return@mapNotNull null
@@ -81,9 +81,9 @@ internal class ParametersGenerator(
             }
             valueClassOptionsFor(testParameter, annotatedProviders) ?: throw InvalidParameterException(testParameter)
         } else {
-            providers.flatMap { optionsFrom(it, testParameter, declaredName) }
+            providers.map { optionsFrom(it, testParameter, declaredName) }.reduce(CountedOptions::plus)
         }
-        return if (testParameter.isNullable) values + null else values
+        return if (testParameter.isNullable) values + CountedOptions.of(listOf(null)) else values
     }
 
     /** `@ValuesFrom` messages name the parameter as declared, where a display name may say `arg0`. */
@@ -91,11 +91,11 @@ internal class ParametersGenerator(
         provider: ParameterDataProvider<*>,
         testParameter: TestParameter,
         declaredName: String
-    ): List<Any?> =
+    ): CountedOptions =
         if (provider is ValuesFromDataProvider) {
-            provider.valuesFor(testParameter.copy(name = declaredName), testClass, maxPermutations)
+            CountedOptions.of(provider.valuesFor(testParameter.copy(name = declaredName), testClass, maxPermutations))
         } else {
-            provider.createParameterOptionsData(testParameter)
+            CountedOptions.from(provider, testParameter)
         }
 
     /**
@@ -107,17 +107,52 @@ internal class ParametersGenerator(
     private fun valueClassOptionsFor(
         testParameter: TestParameter,
         annotatedProviders: List<ParameterDataProvider<*>>
-    ): List<Any?>? {
+    ): CountedOptions? {
         val shape = ValueClassShape.of(testParameter.type) ?: return null
         val underlying = testParameter.copy(type = shape.underlying)
         val providers = annotatedProviders.filter { it.providesDataFor(underlying) }
         val raws = if (providers.isEmpty()) {
             valueClassOptionsFor(underlying, annotatedProviders) ?: return null
         } else {
-            providers.flatMap { it.createParameterOptionsData(underlying) }
+            providers.map { CountedOptions.from(it, underlying) }.reduce(CountedOptions::plus)
         }
         return raws.map { raw -> if (raw == null || raw is RejectedValue) raw else shape.wrap(raw) }
     }
+}
+
+/** A parameter's values, counted first so that they're created only once the ceiling allows them. */
+private class CountedOptions(val count: BigInteger, val create: () -> List<Any?>) {
+
+    operator fun plus(other: CountedOptions) = CountedOptions(count + other.count) { create() + other.create() }
+
+    fun map(transform: (Any?) -> Any?) = CountedOptions(count) { create().map(transform) }
+
+    companion object {
+        fun of(values: List<Any?>) = CountedOptions(values.size.toBigInteger()) { values }
+
+        /** Creates the values now, unless [provider] can count them without creating them. */
+        fun from(provider: ParameterDataProvider<*>, testParameter: TestParameter): CountedOptions {
+            val count = (provider as? CountableParameterDataProvider<*>)?.countParameterOptions(testParameter)
+                ?: return of(provider.createParameterOptionsData(testParameter))
+            return CountedOptions(count) { provider.createParameterOptionsData(testParameter) }
+        }
+    }
+}
+
+private class CountedParameter(
+    private val index: Int,
+    val testParameter: TestParameter,
+    private val declaredName: String,
+    val options: CountedOptions
+) {
+    fun generate() = GeneratedParameter(
+        index,
+        testParameter.name,
+        declaredName,
+        testParameter.type,
+        testParameter.isNullable,
+        options.create()
+    )
 }
 
 /** A test method parameter this extension generates values for, and the values it generates. */
