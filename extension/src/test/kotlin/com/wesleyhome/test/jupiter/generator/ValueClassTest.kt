@@ -14,6 +14,7 @@ import com.wesleyhome.test.jupiter.annotations.ValuesFrom
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
+import com.wesleyhome.test.jupiter.annotations.number.LongRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.LongSource
 import com.wesleyhome.test.jupiter.provider.AbstractAnnotatedParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestParameter
@@ -55,6 +56,12 @@ class ValueClassTest {
     fun testLongSourceGeneratesAValueClassOverLong() {
         assertThat(invocationNames(Fixture::class.java, "overLong"))
             .isEqualTo(listOf("Money(cents=0)", "Money(cents=1)"))
+    }
+
+    @Test
+    fun testEverySourceOnAValueClassGeneratesIt() {
+        assertThat(invocationNames(Fixture::class.java, "overLongFromTwoSources"))
+            .isEqualTo(listOf("Money(cents=1)", "Money(cents=2)", "Money(cents=5)"))
     }
 
     @Test
@@ -896,6 +903,11 @@ class ValueClassTest {
         @GeneratedParametersTest(name = "{arguments}")
         fun overLong(@LongSource([0, 1]) amount: Money) {
             check(amount.cents in 0L..1L)
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun overLongFromTwoSources(@LongRangeSource(min = 1, max = 2) @LongSource([5]) amount: Money) {
+            check(amount.cents in setOf(1L, 2L, 5L))
         }
 
         @GeneratedParametersTest(name = "{arguments}")

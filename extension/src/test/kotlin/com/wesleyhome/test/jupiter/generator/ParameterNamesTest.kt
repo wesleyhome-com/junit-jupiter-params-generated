@@ -10,6 +10,7 @@ import assertk.assertions.isNull
 import assertk.assertions.single
 import com.wesleyhome.test.jupiter.InvalidFilterException
 import com.wesleyhome.test.jupiter.InvalidValuesFromException
+import com.wesleyhome.test.jupiter.MAX_PERMUTATIONS_PROPERTY
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
 import com.wesleyhome.test.jupiter.consumer.JavaConsumerFilters
@@ -310,7 +311,10 @@ class ParameterNamesTest {
                 )
         }
 
-        /** Display names and report entries still need -parameters, so they keep `arg0` in a patch release. */
+        /**
+         * Display names, report entries and the ceiling's message still need -parameters, so they keep
+         * `arg0` in a patch release.
+         */
         @Test
         fun testDisplayNamesAndReportEntriesAreUnchanged() {
             assertThat(invocationNames(JavaConsumerFixture::class.java, "displayed")).isEqualTo(
@@ -318,6 +322,11 @@ class ParameterNamesTest {
             )
             assertThat(reportEntries(JavaConsumerFixture::class.java, "displayed").single()["generated.parameters"])
                 .isEqualTo("arg0=2 x arg1=2")
+            assertThat(executionFailure(JavaConsumerFixture::class.java, "displayed", MAX_PERMUTATIONS_PROPERTY to "3"))
+                .hasMessage(
+                    "@GeneratedParametersTest would generate 4 invocations, above the maximum of 3: " +
+                        "arg0=2 x arg1=2. Reduce the generated values, or raise $MAX_PERMUTATIONS_PROPERTY."
+                )
         }
 
         @Test

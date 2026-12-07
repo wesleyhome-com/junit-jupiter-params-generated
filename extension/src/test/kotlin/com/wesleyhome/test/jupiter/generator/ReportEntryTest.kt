@@ -1,11 +1,13 @@
 package com.wesleyhome.test.jupiter.generator
 
 import assertk.assertThat
+import assertk.assertions.hasMessage
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
 import com.wesleyhome.test.jupiter.GeneratedParametersReport
+import com.wesleyhome.test.jupiter.MAX_PERMUTATIONS_PROPERTY
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
 import com.wesleyhome.test.jupiter.testkit.executionFailure
@@ -83,7 +85,26 @@ class ReportEntryTest {
             .isInstanceOf(IllegalArgumentException::class)
     }
 
+    @Test
+    fun testAMalformedValuesFlagIsReportedBeforeTheCeiling() {
+        val failure = executionFailure(Fixture::class.java, "product", values to "maybe", MAX_PERMUTATIONS_PROPERTY to "5")
+        assertThat(failure)
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$values must be true or false, but was [maybe]")
+    }
+
+    @Test
+    fun testAnInvalidParameterIsReportedBeforeAMalformedValuesFlag() {
+        assertThat(executionFailure(Fixture::class.java, "invalidRange", values to "maybe"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("Min value [5] cannot be greater than max value [1]")
+    }
+
     class Fixture {
+
+        @GeneratedParametersTest(name = "{index}")
+        fun invalidRange(@IntRangeSource(min = 5, max = 1) value: Int) {
+        }
 
         @GeneratedParametersTest(name = "{index}")
         fun product(

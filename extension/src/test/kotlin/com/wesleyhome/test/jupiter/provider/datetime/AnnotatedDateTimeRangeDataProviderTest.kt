@@ -5,6 +5,8 @@ import com.wesleyhome.test.jupiter.propertyValue
 import com.wesleyhome.test.jupiter.provider.AnnotatedParameterDataProviderTest
 import com.wesleyhome.test.jupiter.provider.TestParameter
 import com.wesleyhome.test.jupiter.temporalAmount
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import java.time.format.DateTimeParseException
 
 internal abstract class AnnotatedDateTimeRangeDataProviderTest
@@ -102,11 +104,15 @@ internal abstract class AnnotatedDateTimeRangeDataProviderTest
             testCreateParameterOptionsData(testParameter, false) {
                 it.isEqualTo(expected)
             }
+            assertThat(provider.countParameterOptions(testParameter)).isEqualTo(expected.size.toBigInteger())
         } else {
             testCreateParameterOptionsDataWithException(testParameter) {
                 it.isInstanceOf(IllegalArgumentException::class.java)
                     .hasMessage(errorList.joinToString(", "))
             }
+            assertThatThrownBy { provider.countParameterOptions(testParameter) }
+                .isInstanceOf(IllegalArgumentException::class.java)
+                .hasMessage(errorList.joinToString(", "))
         }
     }
 
