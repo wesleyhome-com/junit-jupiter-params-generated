@@ -111,12 +111,21 @@ class ProgressionsTest {
         assertThat((LocalDate.of(2024, 1, 2)..LocalDate.of(2024, 1, 1) step "P1d").toList()).isEmpty()
     }
 
-    /** From 2024-01-30, a month later is 2024-02-29, and 30 days before that is where it started. */
+    /**
+     * From 2024-01-30, a month later is 2024-02-29, and 30 days before that is where it started. Only the
+     * first 100 values are taken, so a missing check fails the test rather than filling the heap.
+     */
     @Test
     fun testStepThatStopsMovingForwardFails() {
-        assertFailure { (LocalDate.of(2024, 1, 1)..LocalDate.of(2024, 3, 1) step "P1M-30D").toList() }
+        assertFailure { (LocalDate.of(2024, 1, 1)..LocalDate.of(2024, 3, 1) step "P1M-30D").take(100) }
             .isInstanceOf(IllegalArgumentException::class)
             .hasMessage("Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to [2024-01-30]")
+        val dateTimes = LocalDateTime.of(2024, 1, 1, 10, 0)..LocalDateTime.of(2024, 3, 1, 10, 0) step "P1M-30D"
+        assertFailure { dateTimes.take(100) }
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage(
+                "Increment [P1M-30D] must move each value forward, but takes [2024-01-30T10:00] to [2024-01-30T10:00]"
+            )
     }
 
     /** The counts find a stall by a value that isn't after the one before it, so the progression gives it. */
@@ -136,7 +145,7 @@ class ProgressionsTest {
             LocalTime.of(9, 0)..LocalTime.of(11, 0) step "PT0S",
             Instant.parse("2024-01-01T00:00:00Z")..Instant.parse("2024-01-01T02:00:00Z") step "PT0S"
         ).forEach { progression ->
-            assertFailure { progression.toList() }.isInstanceOf(IllegalArgumentException::class)
+            assertFailure { progression.take(100) }.isInstanceOf(IllegalArgumentException::class)
         }
     }
 
