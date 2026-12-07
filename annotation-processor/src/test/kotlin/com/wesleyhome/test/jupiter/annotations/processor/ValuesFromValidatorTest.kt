@@ -3,14 +3,9 @@ package com.wesleyhome.test.jupiter.annotations.processor
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
-import com.tschuchort.compiletesting.KotlinCompilation
-import com.tschuchort.compiletesting.SourceFile
-import com.tschuchort.compiletesting.configureKsp
-import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.junit.jupiter.api.Test
 
 /** Compiles real sources through the processor, so these are the errors a build reports. */
-@OptIn(ExperimentalCompilerApi::class)
 class ValuesFromValidatorTest {
 
     @Test
@@ -147,7 +142,7 @@ class ValuesFromValidatorTest {
                 }
             }
         """.trimIndent()
-        assertThat(errors(source)).containsExactly(
+        assertThat(processorErrors(source)).containsExactly(
             "@ValuesFrom(\"counted\") on [c]: [counted] must take no arguments, but takes 1",
             "@ValuesFrom(\"received\") on [d]: [received] must take no arguments, but takes 1"
         )
@@ -174,28 +169,10 @@ class ValuesFromValidatorTest {
                 fun test(@ValuesFrom("inherited") point: Point) {}
             }
         """.trimIndent()
-        assertThat(errors(source)).isEmpty()
+        assertThat(processorErrors(source)).isEmpty()
     }
 
-    private fun errorsFor(parameter: String): List<String> = errors(sample(parameter))
-
-    private fun errors(source: String): List<String> {
-        val result = KotlinCompilation().apply {
-            sources = listOf(SourceFile.kotlin("Sample.kt", source))
-            inheritClassPath = true
-            configureKsp { symbolProcessorProviders += AnnotationProcessorProvider() }
-        }.compile()
-        val errors = result.messages.lines()
-            .filter { it.startsWith("e: ") && it != "e: Error occurred in KSP, check log for detail" }
-            .map { if (it.startsWith(KSP_ERROR)) it.removePrefix(KSP_ERROR).substringAfter(": ") else it }
-        check(errors.isNotEmpty() || result.exitCode == KotlinCompilation.ExitCode.OK) { result.messages }
-        return errors
-    }
-
-    private companion object {
-        /** Followed by `<path>:<line>: <message>`. */
-        const val KSP_ERROR = "e: [ksp] "
-    }
+    private fun errorsFor(parameter: String): List<String> = processorErrors(sample(parameter))
 
     private fun sample(parameter: String) = """
         package fixtures

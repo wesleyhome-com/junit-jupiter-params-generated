@@ -16,13 +16,10 @@ internal abstract class AnnotatedNumberRangeParameterDataProviderTest
         increment: T,
         ascending: Boolean
     ) {
-        val incrementDouble = increment.toDouble()
-        val minDouble = min.toDouble()
-        val maxDouble = max.toDouble()
         val errors = mutableListOf<String>().addIf("Increment must be greater than zero") {
-            incrementDouble <= 0.0
+            BigDecimal(increment.toString()).signum() <= 0
         }.addIf("Min value [$min] cannot be greater than max value [$max]") {
-            minDouble > maxDouble
+            BigDecimal(min.toString()) > BigDecimal(max.toString())
         }.toList()
         if (errors.isNotEmpty()) {
             testCreateParameterOptionsDataWithException(testParameter) {

@@ -32,6 +32,31 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   only `null`, and `@DoubleRangeSource(min = 0.0, max = Double.MAX_VALUE, increment = 1.0)` ran
   only `0.0`, and both passed. Such a range is now refused with the ceiling's message, naming its
   real count.
+- **A NaN or infinite numeric range argument is reported by name** (#132). Most NaN or infinite
+  `min`, `max` and `increment` values in `@DoubleRangeSource` or `@FloatRangeSource`, such as
+  `max = Double.POSITIVE_INFINITY` or `increment = Double.NaN`, passed the annotation processor, then
+  failed at run time with an error that named neither the annotation nor the argument:
+  `Character I is neither a decimal digit number, decimal point, nor "e" notation exponential mark.`
+  for an infinity, and the same with `Character N` for NaN. The rest were refused as an
+  out-of-order range or a non-positive increment: a `min` of `Double.POSITIVE_INFINITY` above a
+  finite `max`, or a `max` of `Double.NEGATIVE_INFINITY` below a finite `min`, as
+  `Min value […] cannot be greater than max value […]`; a NaN `min`, misleadingly, as
+  `Min value [NaN] cannot be greater than max value [1.0]`; and an `increment` of
+  `Double.NEGATIVE_INFINITY` as `Increment must be greater than zero`. Each now fails, at compile
+  time with the annotation processor and at run time, with a message naming the argument and its
+  value, such as `Max value [Infinity] must be a finite number`.
+- **A `@LongRangeSource` whose `min` is above its `max` is refused, however close the two are**
+  (#132). The bounds were compared as `Double`s, which can't tell apart longs that close beyond
+  ±2^53, so a range whose `min` was above its `max` by less than a `Double` can tell apart, such as
+  `@LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE - 1)`, slipped through and generated
+  no values. Alone, it failed with JUnit's `did not provide any invocation contexts`. On a `Long?`
+  parameter, or beside another source annotation such as `@LongSource` on the same parameter, the
+  test ran with only the `null` or only the other source's values. It's now refused with the usual
+  `Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]`, at run
+  time and, with the annotation processor, at compile time. Comparing the bounds exactly also accepts
+  `@DoubleRangeSource(min = 0.0, max = -0.0)` and its `@FloatRangeSource` twin, which were refused
+  with `Min value [0.0] cannot be greater than max value [-0.0]` although the two are equal; each
+  now runs once, with `0.0`.
 
 ### Build and docs
 

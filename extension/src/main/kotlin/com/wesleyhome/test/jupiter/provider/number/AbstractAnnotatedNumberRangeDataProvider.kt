@@ -54,11 +54,7 @@ internal abstract class AbstractAnnotatedNumberRangeDataProvider<T : Number, A :
     ) {
         val lastIndex: BigInteger = (max - min).divide(increment, 0, RoundingMode.FLOOR).toBigInteger()
 
-        /**
-         * The validator compares as doubles, so a min just above max can reach here: no values, not a
-         * negative count.
-         */
-        val size: BigInteger = lastIndex.max(BigInteger.ONE.negate()) + BigInteger.ONE
+        val size: BigInteger = lastIndex + BigInteger.ONE
 
         fun values(): List<BigDecimal> =
             (0..lastIndex.toLong()).map { index -> min + increment * BigDecimal.valueOf(index) }

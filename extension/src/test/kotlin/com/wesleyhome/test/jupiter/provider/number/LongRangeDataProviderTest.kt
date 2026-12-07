@@ -22,9 +22,9 @@ internal class LongRangeDataProviderTest :
         assertParameters(testParameter, min, max, increment, ascending)
     }
 
-    /** These are the same Double, so the min-above-max check, which compares Doubles, lets them through. */
+    /** These are the same Double, so comparing Doubles once let them through as a range of no values. */
     @Test
-    fun testAMinAboveMaxByLessThanADoubleCanTellHasNoValues() {
+    fun testAMinAboveMaxByLessThanADoubleCanTellIsRefused() {
         val min = 4611686018428412415
         val max = 4611686018428411393
         assertParameters(createAnnotatedTestParameter(min, max, 1L, true), min, max, 1L, true)

@@ -214,9 +214,12 @@ class CardinalityGuardTest {
             )
     }
 
+    /** Counted from its bounds, each range is -1021 values, and two of them multiply past the ceiling. */
     @Test
-    fun testARangeWithNoValuesCountsAsNone() {
-        assertThat(invocationCounts(Fixture::class.java, "emptyRanges")).isEqualTo(1L to 1L)
+    fun testARangeWhoseMinIsAboveItsMaxIsRefusedBeforeItIsCounted() {
+        assertThat(executionFailure(Fixture::class.java, "minsJustAboveMaxes"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("Min value [4611686018428412415] cannot be greater than max value [4611686018428411393]")
     }
 
     private fun assertRefused(methodName: String, total: String, vararg counts: Pair<String, String>) {
@@ -317,9 +320,9 @@ class CardinalityGuardTest {
         fun twoSources(@IntRangeSource(min = 1, max = 2) @IntSource([5]) value: Int) {
         }
 
-        /** Each min is above its max by less than a Double can tell, so the range passes as valid but is empty. */
+        /** Each min is above its max by less than a Double can tell. */
         @GeneratedParametersTest
-        fun emptyRanges(
+        fun minsJustAboveMaxes(
             @LongRangeSource(min = 4611686018428412415, max = 4611686018428411393) a: Long?,
             @LongRangeSource(min = 4611686018428412415, max = 4611686018428411393) b: Long?
         ) {
