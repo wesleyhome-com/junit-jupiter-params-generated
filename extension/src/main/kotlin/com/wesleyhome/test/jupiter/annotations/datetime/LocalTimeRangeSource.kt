@@ -26,7 +26,8 @@ annotation class LocalTimeRangeSource(
     val max: String,
     /**
      * A  string representing the period of increment for the LocalTime range. Should follow the ISO-8601 duration format
-     * e.g. "PT1h" for 1 hour, "PT30m" for 30 minutes. Default is "PT1h" for 1 hour
+     * e.g. "PT1h" for 1 hour, "PT30m" for 30 minutes. Default is "PT1h" for 1 hour. It has to be greater than
+     * zero, and a period of days, such as "P1D", is refused.
      */
     val increment: String = "PT1h",
     /**

@@ -3,6 +3,8 @@ package com.wesleyhome.test.jupiter.provider
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.hasMessage
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
@@ -12,6 +14,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.Period
 import java.time.temporal.UnsupportedTemporalTypeException
 
 /** Stepping past a type's last value overflows it, so a range ending there has to stop first. */
@@ -88,6 +91,62 @@ class ProgressionsTest {
     fun testLocalTimeProgressionStillRejectsADateStep() {
         assertFailure { (LocalTime.MIN..LocalTime.MAX step "P1d").toList() }
             .isInstanceOf(UnsupportedTemporalTypeException::class)
+    }
+
+    @Test
+    fun testProgressionGivesItsValuesToEveryIteration() {
+        val dates = LocalDate.of(2024, 1, 1)..LocalDate.of(2024, 1, 3) step "P1d"
+        val dateTimes = LocalDateTime.of(2024, 1, 1, 0, 0)..LocalDateTime.of(2024, 1, 1, 2, 0) step "PT1h"
+        val times = LocalTime.of(9, 0)..LocalTime.of(11, 0) step "PT1h"
+        val instants = Instant.parse("2024-01-01T00:00:00Z")..Instant.parse("2024-01-01T02:00:00Z") step "PT1h"
+        listOf(dates, dateTimes, times, instants).forEach { progression ->
+            val first = progression.toList()
+            assertThat(first.size).isEqualTo(3)
+            assertThat(progression.toList()).isEqualTo(first)
+        }
+    }
+
+    @Test
+    fun testProgressionWithMinAboveMaxIsEmpty() {
+        assertThat((LocalDate.of(2024, 1, 2)..LocalDate.of(2024, 1, 1) step "P1d").toList()).isEmpty()
+    }
+
+    /**
+     * From 2024-01-30, a month later is 2024-02-29, and 30 days before that is where it started. Only the
+     * first 100 values are taken, so a missing check fails the test rather than filling the heap.
+     */
+    @Test
+    fun testStepThatStopsMovingForwardFails() {
+        assertFailure { (LocalDate.of(2024, 1, 1)..LocalDate.of(2024, 3, 1) step "P1M-30D").take(100) }
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to [2024-01-30]")
+        val dateTimes = LocalDateTime.of(2024, 1, 1, 10, 0)..LocalDateTime.of(2024, 3, 1, 10, 0) step "P1M-30D"
+        assertFailure { dateTimes.take(100) }
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage(
+                "Increment [P1M-30D] must move each value forward, but takes [2024-01-30T10:00] to [2024-01-30T10:00]"
+            )
+    }
+
+    /** The counts find a stall by a value that isn't after the one before it, so the progression gives it. */
+    @Test
+    fun testProgressionGivesAValueAgainWhereAStepStalls() {
+        val progression =
+            LocalDateProgression(LocalDate.of(2024, 1, 29), LocalDate.of(2024, 3, 1), Period.parse("P1M-30D"))
+        assertThat(progression.take(3))
+            .containsExactly(LocalDate.of(2024, 1, 29), LocalDate.of(2024, 1, 30), LocalDate.of(2024, 1, 30))
+    }
+
+    @Test
+    fun testZeroStepFailsRatherThanRepeating() {
+        listOf(
+            LocalDate.of(2024, 1, 1)..LocalDate.of(2024, 1, 3) step "P0D",
+            LocalDateTime.of(2024, 1, 1, 0, 0)..LocalDateTime.of(2024, 1, 1, 2, 0) step "PT0S",
+            LocalTime.of(9, 0)..LocalTime.of(11, 0) step "PT0S",
+            Instant.parse("2024-01-01T00:00:00Z")..Instant.parse("2024-01-01T02:00:00Z") step "PT0S"
+        ).forEach { progression ->
+            assertFailure { progression.take(100) }.isInstanceOf(IllegalArgumentException::class)
+        }
     }
 
     @Test

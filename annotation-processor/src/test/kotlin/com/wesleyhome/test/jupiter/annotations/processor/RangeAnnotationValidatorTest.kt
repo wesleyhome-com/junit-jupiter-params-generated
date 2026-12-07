@@ -177,6 +177,150 @@ class RangeAnnotationValidatorTest {
     }
 
     @Test
+    fun testZeroIncrementInEveryDateTimeRange() {
+        assertThat(dateIncrement("P0D")).containsExactly("Increment must be greater than zero")
+        assertThat(dateTimeIncrement("PT0S")).containsExactly("Increment must be greater than zero")
+        assertThat(timeIncrement("PT0S")).containsExactly("Increment must be greater than zero")
+        assertThat(instantIncrement("PT0S")).containsExactly("Increment must be greater than zero")
+    }
+
+    /** A period adds its years and months as one number of months, and here they cancel out. */
+    @Test
+    fun testPeriodWhosePartsCancelOutIsZero() {
+        assertThat(dateIncrement("P1Y-12M")).containsExactly("Increment must be greater than zero")
+    }
+
+    @Test
+    fun testNegativeIncrementInEveryDateTimeRange() {
+        assertThat(dateIncrement("-P1D")).containsExactly("Increment must be greater than zero")
+        assertThat(dateTimeIncrement("PT-1H")).containsExactly("Increment must be greater than zero")
+        assertThat(timeIncrement("PT-1H")).containsExactly("Increment must be greater than zero")
+        assertThat(instantIncrement("PT-1H")).containsExactly("Increment must be greater than zero")
+    }
+
+    /** A month after 2024-01-30 is 2024-02-29, and 30 days before that is 2024-01-30 again. */
+    @Test
+    fun testPeriodThatDoesNotMoveMinForward() {
+        assertThat(dateIncrement("P1M-30D", min = "2024-01-30")).containsExactly(
+            "Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to [2024-01-30]"
+        )
+        assertThat(dateTimeIncrement("P1M-30D", min = "2024-01-31 08:00")).containsExactly(
+            "Increment [P1M-30D] must move each value forward, but takes [2024-01-31T08:00] to [2024-01-30T08:00]"
+        )
+    }
+
+    /** It moves 2024-01-01 forward, and stalls on 2024-01-30, which only creating the values reaches. */
+    @Test
+    fun testPeriodThatStallsAfterMinIsLeftToTheRuntime() {
+        assertThat(dateIncrement("P1M-30D", min = "2024-01-01")).isEmpty()
+    }
+
+    /** A month back from 2024-03-31 is 2024-02-29, and 20 days after that is 2024-03-20. */
+    @Test
+    fun testPeriodWhoseMonthsGoBackFurtherThanItsDaysGoForward() {
+        assertThat(dateIncrement("P-1M20D", min = "2024-03-31")).containsExactly(
+            "Increment [P-1M20D] must move each value forward, but takes [2024-03-31] to [2024-03-20]"
+        )
+    }
+
+    /** Two months from 2023-12-31 is 2024-02-29, 60 days later, as 2024 is a leap year. */
+    @Test
+    fun testPeriodThatStallsAcrossALeapDay() {
+        assertThat(dateIncrement("P2M-60D", min = "2023-12-31")).containsExactly(
+            "Increment [P2M-60D] must move each value forward, but takes [2023-12-31] to [2023-12-31]"
+        )
+    }
+
+    @Test
+    fun testPeriodOfWholeFourHundredYearCycles() {
+        assertThat(dateIncrement("P-400Y1D")).containsExactly(
+            "Increment [P-400Y1D] must move each value forward, but takes [2024-01-01] to [1624-01-02]"
+        )
+        assertThat(dateIncrement("P400Y-1D")).isEmpty()
+    }
+
+    /** The step's month takes the first date past `MAX`, though the step ends before it. The others pass `MIN`. */
+    @Test
+    fun testPeriodThatMovesMinBackNearTheFirstOrLastDate() {
+        val nearTheLastDate = arrayOf("min" to "+999999999-12-15", "max" to "MAX", "increment" to "P1M-40D")
+        assertThat(validate("LocalDateRangeSource", *nearTheLastDate))
+            .containsExactly(
+                "Increment [P1M-40D] must move each value forward, but takes [+999999999-12-15] to [+999999999-12-06]"
+            )
+        assertThat(dateIncrement("P1M-40D", min = "MIN")).containsExactly(
+            "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01] back 9 days"
+        )
+        assertThat(dateTimeIncrement("P1M-40D", min = "MIN")).containsExactly(
+            "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01T00:00] back 9 days"
+        )
+    }
+
+    @Test
+    fun testPeriodsWhosePartsPullApartButMoveForward() {
+        assertThat(dateIncrement("P1M-1D", min = "2024-01-31")).isEmpty()
+        assertThat(dateIncrement("P-1M40D", min = "2024-03-31")).isEmpty()
+    }
+
+    /** Stepping leaves what a LocalDate can hold, which ends the range after its first value, as it always has. */
+    @Test
+    fun testPeriodWhosePartsPullApartFromMax() {
+        assertThat(validate("LocalDateRangeSource", "min" to "MAX", "max" to "MAX", "increment" to "P1M-1D")).isEmpty()
+    }
+
+    @Test
+    fun testUnitTheTypeCantTake() {
+        assertThat(dateIncrement("PT24H")).containsExactly(
+            "Increment [PT24H] can't be added to a LocalDate: use days, weeks, months or years, such as P1D"
+        )
+        assertThat(timeIncrement("P1D")).containsExactly(
+            "Increment [P1D] can't be added to a LocalTime: use hours, minutes or seconds, such as PT1H"
+        )
+        assertThat(instantIncrement("P1M")).containsExactly(
+            "Increment [P1M] can't be added to an Instant: use days, hours, minutes or seconds, such as P1D or PT1H"
+        )
+    }
+
+    /** The type can't take the increment whatever its size, so that's the error reported, even for zero. */
+    @Test
+    fun testUnitIsCheckedBeforeDirection() {
+        assertThat(dateIncrement("PT0S")).containsExactly(
+            "Increment [PT0S] can't be added to a LocalDate: use days, weeks, months or years, such as P1D"
+        )
+        assertThat(timeIncrement("P0D")).containsExactly(
+            "Increment [P0D] can't be added to a LocalTime: use hours, minutes or seconds, such as PT1H"
+        )
+    }
+
+    /** Each of these runs today, so refusing one would fail a test that passes. */
+    @Test
+    fun testIncrementsEachTypeCanTake() {
+        assertThat(dateIncrement("P1W")).isEmpty()
+        assertThat(dateIncrement("P1Y")).isEmpty()
+        assertThat(dateIncrement("P1Y-11M")).isEmpty()
+        assertThat(dateTimeIncrement("P1Y")).isEmpty()
+        assertThat(dateTimeIncrement("P1M")).isEmpty()
+        assertThat(dateTimeIncrement("PT0.5S")).isEmpty()
+        assertThat(timeIncrement("PT24H")).isEmpty()
+        assertThat(instantIncrement("P1D")).isEmpty()
+        assertThat(instantIncrement("P1Y-12M1D")).isEmpty()
+    }
+
+    @Test
+    fun testIncrementIsCheckedOnceMinParses() {
+        assertThat(dateIncrement("P0D", min = "not-a-date"))
+            .containsExactly("Unable to parse min string [not-a-date] using format [yyyy-MM-dd]")
+    }
+
+    @Test
+    fun testIncrementIsCheckedWhenOnlyMaxIsUnparseable() {
+        assertThat(validate("LocalDateRangeSource", "min" to "2024-01-01", "max" to "nope", "increment" to "P0D"))
+            .containsExactly(
+                "Unable to parse max string [nope] using format [yyyy-MM-dd]",
+                "Increment must be greater than zero"
+            )
+    }
+
+    @Test
     fun testAnnotationWithNoRulesIsAccepted() {
         assertThat(validate("StringSource", "values" to arrayOf("a"))).isEmpty()
     }
@@ -189,4 +333,19 @@ class RangeAnnotationValidatorTest {
 
     private fun validate(annotationName: String, vararg arguments: Pair<String, Any?>) =
         RangeAnnotationValidator.validate(annotationName, arguments.toMap())
+
+    private fun dateIncrement(increment: String, min: String = "2024-01-01") =
+        validate("LocalDateRangeSource", "min" to min, "max" to "2024-06-30", "increment" to increment)
+
+    private fun dateTimeIncrement(increment: String, min: String = "2024-01-01 00:00") =
+        validate("LocalDateTimeRangeSource", "min" to min, "max" to "2024-06-30 00:00", "increment" to increment)
+
+    private fun timeIncrement(increment: String) =
+        validate("LocalTimeRangeSource", "min" to "09:00", "max" to "17:00", "increment" to increment)
+
+    private fun instantIncrement(increment: String) =
+        validate(
+            "InstantRangeSource",
+            "min" to "2024-01-01T00:00:00Z", "max" to "2024-06-30T00:00:00Z", "increment" to increment
+        )
 }
