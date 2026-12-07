@@ -166,7 +166,8 @@ fun combinations(
 CI warning: two larger ranges can multiply quickly (for example, `100 x 100 = 10,000` invocations).
 
 A product above one million invocations is refused before any test runs, with a message naming each
-parameter and its option count. Raise or lower that with a configuration parameter:
+parameter and its option count. Raise or lower that with a configuration parameter, a whole number
+of at least 1:
 
 ```properties
 # junit-platform.properties

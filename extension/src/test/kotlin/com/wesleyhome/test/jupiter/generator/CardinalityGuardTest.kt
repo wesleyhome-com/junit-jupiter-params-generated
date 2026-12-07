@@ -11,6 +11,7 @@ import com.wesleyhome.test.jupiter.MAX_PERMUTATIONS_PROPERTY
 import com.wesleyhome.test.jupiter.TooManyPermutationsException
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
+import com.wesleyhome.test.jupiter.annotations.number.IntSource
 import com.wesleyhome.test.jupiter.testkit.executionFailure
 import com.wesleyhome.test.jupiter.testkit.invocationCounts
 import org.junit.jupiter.api.Test
@@ -63,7 +64,54 @@ class CardinalityGuardTest {
         }
     }
 
+    @Test
+    fun testABlankCeilingIsReportedAsNotANumber() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to " "))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be a number, but was [ ]")
+    }
+
+    @Test
+    fun testANegativeCeilingIsRefused() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to "-5"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [-5]")
+    }
+
+    /** `junit-platform.properties` keeps trailing spaces, so the message shows the value as written. */
+    @Test
+    fun testAPaddedNegativeCeilingIsRefusedAsWritten() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to " -5 "))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [ -5 ]")
+    }
+
+    /** Every test generates at least one invocation, so a ceiling of zero would fail them all. */
+    @Test
+    fun testAZeroCeilingIsRefused() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to "0"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [0]")
+    }
+
+    @Test
+    fun testACeilingOfOneAllowsASingleInvocation() {
+        assertThat(invocationCounts(Fixture::class.java, "single", MAX_PERMUTATIONS_PROPERTY to "1"))
+            .isEqualTo(1L to 1L)
+    }
+
+    @Test
+    fun testTheLargestCeilingIsAllowed() {
+        val largest = Long.MAX_VALUE.toString()
+        assertThat(invocationCounts(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to largest))
+            .isEqualTo(100L to 100L)
+    }
+
     class Fixture {
+
+        @GeneratedParametersTest
+        fun single(@IntSource([7]) value: Int) {
+        }
 
         @GeneratedParametersTest
         fun product(
