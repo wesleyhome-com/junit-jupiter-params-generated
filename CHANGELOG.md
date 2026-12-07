@@ -102,6 +102,11 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `extension`, `validation` and `annotation-processor`. It isn't part of `build` or `check`, no CI
   job runs it, and the published artifacts and POMs don't change. DEVELOPERS.md describes how to
   run it for a pull request and how to tell a real survivor from an equivalent mutant.
+- The README describes date and time range increments: which units each type takes, that an
+  increment has to move each value forward, and `ascending = false` for descending values (#194). It
+  also says that range sources are counted against the invocation ceiling before any values are
+  created. The KDoc of `@DoubleRangeSource` and `@FloatRangeSource` says their arguments have to be
+  finite.
 
 ## [4.1.1] - 2026-11-24
 
