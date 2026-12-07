@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.Period
 import java.time.temporal.UnsupportedTemporalTypeException
 
 /** Stepping past a type's last value overflows it, so a range ending there has to stop first. */
@@ -118,12 +119,13 @@ class ProgressionsTest {
             .hasMessage("Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to [2024-01-30]")
     }
 
-    /** Validation refuses a step back before any progression exists, and the progression refuses one too. */
+    /** The counts find a stall by a value that isn't after the one before it, so the progression gives it. */
     @Test
-    fun testStepBackFails() {
-        assertFailure { (LocalTime.of(5, 0)..LocalTime.of(6, 0) step "PT-1h").toList() }
-            .isInstanceOf(IllegalArgumentException::class)
-            .hasMessage("Increment [PT-1H] must move each value forward, but takes [05:00] to [04:00]")
+    fun testProgressionGivesAValueAgainWhereAStepStalls() {
+        val progression =
+            LocalDateProgression(LocalDate.of(2024, 1, 29), LocalDate.of(2024, 3, 1), Period.parse("P1M-30D"))
+        assertThat(progression.take(3))
+            .containsExactly(LocalDate.of(2024, 1, 29), LocalDate.of(2024, 1, 30), LocalDate.of(2024, 1, 30))
     }
 
     @Test

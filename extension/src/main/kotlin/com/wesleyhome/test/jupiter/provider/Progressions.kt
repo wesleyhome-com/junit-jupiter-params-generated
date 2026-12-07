@@ -10,40 +10,34 @@ import java.time.temporal.TemporalAmount
 import java.time.temporal.UnsupportedTemporalTypeException
 
 internal class LocalDateTimeProgression(min: LocalDateTime, max: LocalDateTime, step: TemporalAmount) :
-    Iterable<LocalDateTime> by TemporalProgression(min, max, step, { it.stepOrNull { value -> value + step } })
+    Iterable<LocalDateTime> by TemporalProgression(min..max, { it.stepOrNull { value -> value + step } })
 
 internal class LocalDateProgression(min: LocalDate, max: LocalDate, step: TemporalAmount) :
-    Iterable<LocalDate> by TemporalProgression(min, max, step, { it.stepOrNull { value -> value + step } })
+    Iterable<LocalDate> by TemporalProgression(min..max, { it.stepOrNull { value -> value + step } })
 
 internal class LocalTimeProgression(min: LocalTime, max: LocalTime, step: TemporalAmount) :
-    Iterable<LocalTime> by TemporalProgression(min, max, step, { it.plusWithinDay(step) })
+    Iterable<LocalTime> by TemporalProgression(min..max, { it.plusWithinDay(step) })
 
 internal class InstantProgression(min: Instant, max: Instant, step: TemporalAmount) :
-    Iterable<Instant> by TemporalProgression(min, max, step, { it.stepOrNull { value -> value + step } })
+    Iterable<Instant> by TemporalProgression(min..max, { it.stepOrNull { value -> value + step } })
 
 /**
- * Validation refuses a step that doesn't move [min] forward, but a period whose months and days pull
- * apart, such as `P1M-30D`, can move some dates forward and stall on others, so each step is checked.
+ * The values stepping gives, from the start of [range] until one leaves it. A step that doesn't move
+ * a value forward gives it again, which the counts look for; creating the values refuses it.
  */
 private class TemporalProgression<T : Comparable<T>>(
-    private val min: T,
-    private val max: T,
-    private val step: TemporalAmount,
+    private val range: ClosedRange<T>,
     private val plusStep: (T) -> T?
 ) : Iterable<T> {
 
     override fun iterator(): Iterator<T> = object : Iterator<T> {
-        private var current: T? = min.takeIf { it <= max }
+        private var current: T? = range.start.takeIf { it in range }
 
         override fun hasNext(): Boolean = current != null
 
         override fun next(): T {
             val value = current ?: throw NoSuchElementException()
-            val following = plusStep(value)
-            require(following == null || following > value) {
-                "Increment [$step] must move each value forward, but takes [$value] to [$following]"
-            }
-            current = following?.takeIf { it <= max }
+            current = plusStep(value)?.takeIf { it in range }
             return value
         }
     }
