@@ -24,6 +24,38 @@ class RangeAnnotationValidatorTest {
         assertThat(validate("DoubleRangeSource", "min" to 0.0, "max" to 1.0, "increment" to 0.1)).isEmpty()
     }
 
+    /** NaN would otherwise be reported as greater than max, sending users looking at the wrong bound. */
+    @Test
+    fun testNonFiniteNumberRangeArgumentsAreNamed() {
+        assertThat(validate("DoubleRangeSource", "min" to Double.NaN, "max" to 1.0, "increment" to 0.5))
+            .containsExactly("Min value [NaN] must be a finite number")
+        assertThat(
+            validate(
+                "FloatRangeSource",
+                "min" to Float.NEGATIVE_INFINITY, "max" to Float.POSITIVE_INFINITY, "increment" to Float.NaN
+            )
+        ).containsExactly(
+            "Increment [NaN] must be a finite number",
+            "Min value [-Infinity] must be a finite number",
+            "Max value [Infinity] must be a finite number"
+        )
+    }
+
+    @Test
+    fun testLongBoundsAreComparedExactly() {
+        assertThat(validate("LongRangeSource", "min" to Long.MAX_VALUE, "max" to Long.MAX_VALUE - 1, "increment" to 1L))
+            .containsExactly("Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]")
+        assertThat(validate("LongRangeSource", "min" to Long.MAX_VALUE, "max" to Long.MAX_VALUE, "increment" to 1L))
+            .isEmpty()
+    }
+
+    /** `Double.compareTo` puts `0.0` above `-0.0`, which refused this range, though the two are equal. */
+    @Test
+    fun testZeroToNegativeZeroIsAccepted() {
+        assertThat(validate("DoubleRangeSource", "min" to 0.0, "max" to -0.0, "increment" to 0.5)).isEmpty()
+        assertThat(validate("FloatRangeSource", "min" to 0.0f, "max" to -0.0f, "increment" to 0.5f)).isEmpty()
+    }
+
     @Test
     fun testNumberRangeIgnoresOtherArguments() {
         assertThat(validate("FloatRangeSource", "min" to 1.0f, "max" to 2.0f, "ascending" to false)).isEmpty()
