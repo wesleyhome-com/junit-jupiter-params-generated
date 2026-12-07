@@ -6,9 +6,11 @@ import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
 import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
 import java.time.temporal.Temporal
 import java.time.temporal.TemporalAmount
 import kotlin.math.sign
@@ -76,14 +78,16 @@ object DateTimeRangeValidator {
         return "Increment [$increment] can't be added to $type: use $units"
     }
 
-    private fun <T : Comparable<T>> directionError(min: T, increment: String, amount: TemporalAmount): String? {
+    private fun directionError(min: Any, increment: String, amount: TemporalAmount): String? {
         amount.direction()?.let { return if (it > 0) null else "Increment must be greater than zero" }
-        val next = min.plusOrNull(amount) ?: return null
-        return if (next > min) {
-            null
-        } else {
-            "Increment [$increment] must move each value forward, but takes [$min] to [$next]"
+        // Only a LocalDate or a LocalDateTime takes a period with months, so only they get this far.
+        val days = (amount as Period).daysAdded((min as? LocalDateTime)?.toLocalDate() ?: min as LocalDate)
+        if (days > 0) {
+            return null
         }
+        val next = min.plusDaysOrNull(days)
+        val moved = if (next == null) "back ${-days} days" else "to [$next]"
+        return "Increment [$increment] must move each value forward, but takes [$min] $moved"
     }
 
     /**
@@ -98,12 +102,27 @@ object DateTimeRangeValidator {
         return if (months * days.sign < 0) null else (months + days.sign).sign
     }
 
-    /** Null when stepping leaves what the type can hold, which ends the range after its first value. */
-    @Suppress("UNCHECKED_CAST")
-    private fun <T> T.plusOrNull(amount: TemporalAmount): T? =
+    /**
+     * How many days the period moves [date], even where adding its months first, as `Period` does, would
+     * pass `LocalDate.MIN` or `MAX` before its days bring the date back. The calendar repeats every 400
+     * years, which are 146,097 days, so whole cycles of months count as that many days, and the rest are
+     * added to the same date in the cycle that starts in 2000.
+     */
+    private fun Period.daysAdded(date: LocalDate): Long {
+        val start = date.withYear(2000 + date.year.mod(YEARS_PER_CYCLE))
+        val end = start.plusMonths(toTotalMonths().mod(MONTHS_PER_CYCLE))
+        val cycles = toTotalMonths().floorDiv(MONTHS_PER_CYCLE)
+        return cycles * DAYS_PER_CYCLE + ChronoUnit.DAYS.between(start, end) + days
+    }
+
+    private fun Any.plusDaysOrNull(days: Long): Any? =
         try {
-            (this as Temporal).plus(amount) as T
+            (this as Temporal).plus(days, ChronoUnit.DAYS)
         } catch (_: DateTimeException) {
             null
         }
+
+    private const val YEARS_PER_CYCLE = 400
+    private const val MONTHS_PER_CYCLE = 12L * YEARS_PER_CYCLE
+    private const val DAYS_PER_CYCLE = 146_097L
 }

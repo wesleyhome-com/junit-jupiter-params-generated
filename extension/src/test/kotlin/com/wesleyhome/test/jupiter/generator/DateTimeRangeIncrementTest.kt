@@ -45,12 +45,33 @@ class DateTimeRangeIncrementTest {
         )
     }
 
+    /** The step's month takes the first date past `MAX`, though the step ends before it. The others pass `MIN`. */
+    @Test
+    fun testPeriodThatMovesMinBackNearTheFirstOrLastDateIsRefused() {
+        assertFailsWith(
+            "movesBackFromNearTheLastDate",
+            "Increment [P1M-40D] must move each value forward, but takes [+999999999-12-15] to [+999999999-12-06]"
+        )
+        assertFailsWith(
+            "movesBackFromTheFirstDate",
+            "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01] back 9 days"
+        )
+        assertFailsWith(
+            "movesBackFromTheFirstDateTime",
+            "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01T00:00] back 9 days"
+        )
+    }
+
     /** The values reach 2024-01-30 a day at a time, and a month after it, less 30 days, is 2024-01-30 again. */
     @Test
     fun testPeriodThatStallsAfterMinFails() {
         assertFailsWith(
             "stallsAfterMin",
             "Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to [2024-01-30]"
+        )
+        assertFailsWith(
+            "stallsAfterMinDateTime",
+            "Increment [P1M-30D] must move each value forward, but takes [2024-01-30T10:00] to [2024-01-30T10:00]"
         )
     }
 
@@ -157,8 +178,34 @@ class DateTimeRangeIncrementTest {
         }
 
         @GeneratedParametersTest(name = "{arguments}")
+        fun movesBackFromNearTheLastDate(
+            @LocalDateRangeSource(min = "+999999999-12-15", max = "MAX", increment = "P1M-40D") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun movesBackFromTheFirstDate(
+            @LocalDateRangeSource(min = "MIN", max = "-999999999-03-01", increment = "P1M-40D") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun movesBackFromTheFirstDateTime(
+            @LocalDateTimeRangeSource(min = "MIN", max = "2024-01-01 00:00", increment = "P1M-40D")
+            dateTime: LocalDateTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
         fun stallsAfterMin(
             @LocalDateRangeSource(min = "2024-01-01", max = "2024-03-01", increment = "P1M-30D") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun stallsAfterMinDateTime(
+            @LocalDateTimeRangeSource(min = "2024-01-01 10:00", max = "2024-03-01 10:00", increment = "P1M-30D")
+            dateTime: LocalDateTime
         ) {
         }
 

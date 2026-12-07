@@ -183,6 +183,30 @@ class RangeAnnotationValidatorTest {
         assertThat(dateIncrement("P1M-30D", min = "2024-01-01")).isEmpty()
     }
 
+    /** A month back from 2024-03-31 is 2024-02-29, and 20 days after that is 2024-03-20. */
+    @Test
+    fun testPeriodWhoseMonthsGoBackFurtherThanItsDaysGoForward() {
+        assertThat(dateIncrement("P-1M20D", min = "2024-03-31")).containsExactly(
+            "Increment [P-1M20D] must move each value forward, but takes [2024-03-31] to [2024-03-20]"
+        )
+    }
+
+    /** The step's month takes the first date past `MAX`, though the step ends before it. The others pass `MIN`. */
+    @Test
+    fun testPeriodThatMovesMinBackNearTheFirstOrLastDate() {
+        val nearTheLastDate = arrayOf("min" to "+999999999-12-15", "max" to "MAX", "increment" to "P1M-40D")
+        assertThat(validate("LocalDateRangeSource", *nearTheLastDate))
+            .containsExactly(
+                "Increment [P1M-40D] must move each value forward, but takes [+999999999-12-15] to [+999999999-12-06]"
+            )
+        assertThat(dateIncrement("P1M-40D", min = "MIN")).containsExactly(
+            "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01] back 9 days"
+        )
+        assertThat(dateTimeIncrement("P1M-40D", min = "MIN")).containsExactly(
+            "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01T00:00] back 9 days"
+        )
+    }
+
     @Test
     fun testPeriodsWhosePartsPullApartButMoveForward() {
         assertThat(dateIncrement("P1M-1D", min = "2024-01-31")).isEmpty()
@@ -223,6 +247,9 @@ class RangeAnnotationValidatorTest {
     @Test
     fun testIncrementsEachTypeCanTake() {
         assertThat(dateIncrement("P1W")).isEmpty()
+        assertThat(dateIncrement("P1Y")).isEmpty()
+        assertThat(dateIncrement("P1Y-11M")).isEmpty()
+        assertThat(dateTimeIncrement("P1Y")).isEmpty()
         assertThat(dateTimeIncrement("P1M")).isEmpty()
         assertThat(dateTimeIncrement("PT0.5S")).isEmpty()
         assertThat(timeIncrement("PT24H")).isEmpty()
