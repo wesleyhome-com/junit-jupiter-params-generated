@@ -49,6 +49,13 @@ class RangeAnnotationValidatorTest {
             .isEmpty()
     }
 
+    /** `Double.compareTo` puts `0.0` above `-0.0`, which refused this range, though the two are equal. */
+    @Test
+    fun testZeroToNegativeZeroIsAccepted() {
+        assertThat(validate("DoubleRangeSource", "min" to 0.0, "max" to -0.0, "increment" to 0.5)).isEmpty()
+        assertThat(validate("FloatRangeSource", "min" to 0.0f, "max" to -0.0f, "increment" to 0.5f)).isEmpty()
+    }
+
     @Test
     fun testNumberRangeIgnoresOtherArguments() {
         assertThat(validate("FloatRangeSource", "min" to 1.0f, "max" to 2.0f, "ascending" to false)).isEmpty()

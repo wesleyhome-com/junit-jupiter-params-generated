@@ -89,6 +89,19 @@ class NumberRangeValidationTest {
         assertThat(invocationNames(Fixture::class.java, "longBoundsEqual")).isEqualTo(listOf("9223372036854775807"))
     }
 
+    /** `Double.compareTo` puts `0.0` above `-0.0`, which refused this range, though the two are equal. */
+    @Test
+    fun testZeroToNegativeZeroIsOneValue() {
+        assertThat(invocationNames(Fixture::class.java, "zeroToNegativeZero")).isEqualTo(listOf("0.0"))
+    }
+
+    /** The bounds are named as written, not as the decimals they are compared as, which read `1.0E+10`. */
+    @Test
+    fun testMinAboveMaxNamesTheBoundsAsWritten() {
+        assertThat(failure("exponentMinAboveMax"))
+            .hasMessage("Min value [1.0E10] cannot be greater than max value [1.0E9]")
+    }
+
     private fun failure(methodName: String) =
         executionFailure(Fixture::class.java, methodName).also {
             assertThat(it).isInstanceOf(IllegalArgumentException::class)
@@ -168,6 +181,14 @@ class NumberRangeValidationTest {
 
         @GeneratedParametersTest(name = "{arguments}")
         fun longBoundsEqual(@LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE) value: Long) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun zeroToNegativeZero(@DoubleRangeSource(min = 0.0, max = -0.0) value: Double) {
+        }
+
+        @GeneratedParametersTest
+        fun exponentMinAboveMax(@DoubleRangeSource(min = 1.0E10, max = 1.0E9) value: Double) {
         }
     }
 }
