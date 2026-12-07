@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 plugins {
     id("buildlogic.kotlin-common-conventions")
     id("buildlogic.coverage-conventions")
+    id("buildlogic.mutation-conventions")
     id("org.jetbrains.dokka")
 }
 
