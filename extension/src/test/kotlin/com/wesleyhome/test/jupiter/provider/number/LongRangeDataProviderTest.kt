@@ -3,6 +3,7 @@ package com.wesleyhome.test.jupiter.provider.number
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.number.LongRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.LongSource
+import org.junit.jupiter.api.Test
 
 internal class LongRangeDataProviderTest :
     AnnotatedNumberRangeParameterDataProviderTest<LongRangeDataProvider, Long, LongRangeSource>() {
@@ -19,5 +20,13 @@ internal class LongRangeDataProviderTest :
     ) {
         val testParameter = createAnnotatedTestParameter(min, max, increment, ascending)
         assertParameters(testParameter, min, max, increment, ascending)
+    }
+
+    /** These are the same Double, so comparing Doubles once let them through as a range of no values. */
+    @Test
+    fun testAMinAboveMaxByLessThanADoubleCanTellIsRefused() {
+        val min = 4611686018428412415
+        val max = 4611686018428411393
+        assertParameters(createAnnotatedTestParameter(min, max, 1L, true), min, max, 1L, true)
     }
 }

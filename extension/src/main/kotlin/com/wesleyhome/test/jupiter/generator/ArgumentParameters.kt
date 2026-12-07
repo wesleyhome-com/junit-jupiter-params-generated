@@ -1,22 +1,12 @@
 package com.wesleyhome.test.jupiter.generator
 
+import java.math.BigInteger
 import java.util.stream.LongStream
 import java.util.stream.Stream
 
 internal class ArgumentParameters(private val options: List<List<Any?>>) : Iterable<Array<Any?>> {
 
-    val totalPermutations: Long = run {
-        var total = 1L
-        for (option in options) {
-            if (option.isEmpty()) return@run 0L
-            total = try {
-                Math.multiplyExact(total, option.size.toLong())
-            } catch (_: ArithmeticException) {
-                return@run Long.MAX_VALUE
-            }
-        }
-        total
-    }
+    val totalPermutations: Long = totalPermutations(options.map { it.size.toBigInteger() })
 
     /** Right-most parameter advances every invocation, left-most only after a full sweep of the rest. */
     private val strides: LongArray = LongArray(options.size).also { strides ->
@@ -57,5 +47,22 @@ internal class ArgumentParameters(private val options: List<List<Any?>>) : Itera
         private var next = 0L
         override fun hasNext(): Boolean = next < totalPermutations
         override fun next(): Array<Any?> = valuesAt(next++)
+    }
+
+    companion object {
+        private val LONG_MAX: BigInteger = Long.MAX_VALUE.toBigInteger()
+
+        /**
+         * The product of [counts], or [Long.MAX_VALUE] once the product, taken in order, has passed
+         * what a `Long` holds, even if a later count is zero.
+         */
+        fun totalPermutations(counts: List<BigInteger>): Long {
+            var total = BigInteger.ONE
+            for (count in counts) {
+                total *= count
+                if (total > LONG_MAX) return Long.MAX_VALUE
+            }
+            return total.toLong()
+        }
     }
 }
