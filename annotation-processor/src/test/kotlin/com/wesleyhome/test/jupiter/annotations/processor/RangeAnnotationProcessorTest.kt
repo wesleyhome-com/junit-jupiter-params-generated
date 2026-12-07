@@ -49,15 +49,39 @@ class RangeAnnotationProcessorTest {
         ).isEmpty()
     }
 
+    /** A stall after `min`, as `P1M-30D` has from 2024-01-01, is left to the run time, which creates the values. */
+    @Test
+    fun testDateTimeIncrementsAreChecked() {
+        assertThat(
+            errorsFor(
+                """@LocalDateRangeSource(min = "2024-01-01", max = "2024-01-03", increment = "P0D") a: LocalDate""",
+                """@LocalTimeRangeSource(min = "09:00", max = "17:00", increment = "P1D") b: LocalTime""",
+                """@LocalDateRangeSource(min = "+999999999-12-15", max = "MAX", increment = "P1M-40D") c: LocalDate""",
+                """@LocalDateRangeSource(min = "2024-01-01", max = "2024-03-01", increment = "P1M-30D") d: LocalDate""",
+                """@InstantRangeSource(min = "2024-01-01T00:00:00Z", max = "MAX", increment = "P1D") e: Instant"""
+            )
+        ).containsExactlyInAnyOrder(
+            "Increment must be greater than zero",
+            "Increment [P1D] can't be added to a LocalTime: use hours, minutes or seconds, such as PT1H",
+            "Increment [P1M-40D] must move each value forward, but takes [+999999999-12-15] to [+999999999-12-06]"
+        )
+    }
+
     private fun errorsFor(vararg parameters: String): List<String> = processorErrors(
         """
         package fixtures
 
         import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
+        import com.wesleyhome.test.jupiter.annotations.datetime.InstantRangeSource
+        import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateRangeSource
+        import com.wesleyhome.test.jupiter.annotations.datetime.LocalTimeRangeSource
         import com.wesleyhome.test.jupiter.annotations.number.DoubleRangeSource
         import com.wesleyhome.test.jupiter.annotations.number.FloatRangeSource
         import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
         import com.wesleyhome.test.jupiter.annotations.number.LongRangeSource
+        import java.time.Instant
+        import java.time.LocalDate
+        import java.time.LocalTime
 
         class Sample {
             @GeneratedParametersTest
