@@ -1,6 +1,7 @@
 package com.wesleyhome.test.jupiter.annotations.processor
 
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import org.junit.jupiter.api.Test
@@ -26,6 +27,13 @@ class RangeAnnotationProcessorTest {
             "Increment [-Infinity] must be a finite number",
             "Increment [NaN] must be a finite number"
         )
+    }
+
+    /** Both bounds widen to the same `Double`, 2^63, so comparing them as doubles found them equal. */
+    @Test
+    fun testLongMinAboveMaxPastTheMantissa() {
+        assertThat(errorsFor("@LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE - 1) a: Long?"))
+            .containsExactly("Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]")
     }
 
     /** The largest finite values are still values, so the check is for NaN and the infinities only. */

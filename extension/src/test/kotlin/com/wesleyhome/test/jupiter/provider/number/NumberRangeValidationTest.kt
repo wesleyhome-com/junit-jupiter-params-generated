@@ -2,11 +2,15 @@ package com.wesleyhome.test.jupiter.provider.number
 
 import assertk.assertThat
 import assertk.assertions.hasMessage
+import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.number.DoubleRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.FloatRangeSource
+import com.wesleyhome.test.jupiter.annotations.number.LongRangeSource
+import com.wesleyhome.test.jupiter.annotations.number.LongSource
 import com.wesleyhome.test.jupiter.testkit.executionFailure
+import com.wesleyhome.test.jupiter.testkit.invocationNames
 import org.junit.jupiter.api.Test
 
 /** What a user sees for a numeric range whose bounds or increment can't make a range. */
@@ -60,6 +64,29 @@ class NumberRangeValidationTest {
     fun testNonFiniteFloats() {
         assertThat(failure("infiniteFloatMax")).hasMessage("Max value [Infinity] must be a finite number")
         assertThat(failure("nanFloatIncrement")).hasMessage("Increment [NaN] must be a finite number")
+    }
+
+    /** Both bounds widen to the same `Double`, 2^63, so comparing them as doubles found them equal. */
+    @Test
+    fun testLongMinAboveMaxPastTheMantissa() {
+        assertThat(failure("longMinOneAboveMax"))
+            .hasMessage("Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]")
+        assertThat(failure("longMinFiveHundredAboveMax"))
+            .hasMessage("Min value [9223372036854775807] cannot be greater than max value [9223372036854775307]")
+    }
+
+    /** These ran with only the null, or only the other source's values, and passed. */
+    @Test
+    fun testLongMinAboveMaxPastTheMantissaFailsBesideOtherValues() {
+        assertThat(failure("nullableLongMinAboveMax"))
+            .hasMessage("Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]")
+        assertThat(failure("longMinAboveMaxBesideAnotherSource"))
+            .hasMessage("Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]")
+    }
+
+    @Test
+    fun testLongBoundsEqualPastTheMantissa() {
+        assertThat(invocationNames(Fixture::class.java, "longBoundsEqual")).isEqualTo(listOf("9223372036854775807"))
     }
 
     private fun failure(methodName: String) =
@@ -117,6 +144,30 @@ class NumberRangeValidationTest {
 
         @GeneratedParametersTest
         fun nanFloatIncrement(@FloatRangeSource(min = 0.0f, max = 1.0f, increment = Float.NaN) value: Float) {
+        }
+
+        @GeneratedParametersTest
+        fun longMinOneAboveMax(@LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE - 1) value: Long) {
+        }
+
+        @GeneratedParametersTest
+        fun longMinFiveHundredAboveMax(
+            @LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE - 500) value: Long
+        ) {
+        }
+
+        @GeneratedParametersTest
+        fun nullableLongMinAboveMax(@LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE - 1) value: Long?) {
+        }
+
+        @GeneratedParametersTest
+        fun longMinAboveMaxBesideAnotherSource(
+            @LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE - 1) @LongSource([1]) value: Long
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun longBoundsEqual(@LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE) value: Long) {
         }
     }
 }

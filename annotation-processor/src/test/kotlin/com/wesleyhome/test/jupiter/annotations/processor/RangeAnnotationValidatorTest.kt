@@ -42,6 +42,14 @@ class RangeAnnotationValidatorTest {
     }
 
     @Test
+    fun testLongBoundsAreComparedExactly() {
+        assertThat(validate("LongRangeSource", "min" to Long.MAX_VALUE, "max" to Long.MAX_VALUE - 1, "increment" to 1L))
+            .containsExactly("Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]")
+        assertThat(validate("LongRangeSource", "min" to Long.MAX_VALUE, "max" to Long.MAX_VALUE, "increment" to 1L))
+            .isEmpty()
+    }
+
+    @Test
     fun testNumberRangeIgnoresOtherArguments() {
         assertThat(validate("FloatRangeSource", "min" to 1.0f, "max" to 2.0f, "ascending" to false)).isEmpty()
     }

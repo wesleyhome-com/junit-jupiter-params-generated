@@ -26,6 +26,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   message naming the argument and its value, such as `Max value [Infinity] must be a finite number`.
   That replaces the message a few of them got before, such as `Increment must be greater than zero`
   for an increment of `Double.NEGATIVE_INFINITY`.
+- **A `@LongRangeSource` whose `min` is above its `max` is refused, however close the two are**
+  (#132). The bounds were compared as `Double`s, which can't tell apart longs that close beyond
+  ±2^53, so a range whose `min` was above its `max` by less than a `Double` can tell apart, such as
+  `@LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE - 1)`, slipped through and generated
+  no values. Alone, it failed with JUnit's `did not provide any invocation contexts`. On a `Long?`
+  parameter, or beside another source annotation such as `@LongSource` on the same parameter, the
+  test ran with only the `null` or only the other source's values. It's now refused with the usual
+  `Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]`, at run
+  time and, with the annotation processor, at compile time.
 
 ### Build and docs
 
