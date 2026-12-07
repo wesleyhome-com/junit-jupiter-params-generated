@@ -4,6 +4,7 @@
 plugins {
     id("buildlogic.kotlin-common-conventions")
     id("buildlogic.coverage-conventions")
+    id("buildlogic.mutation-conventions")
 }
 
 dependencies {

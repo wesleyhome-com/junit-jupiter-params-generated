@@ -44,6 +44,8 @@ Run from repository root.
   - `bash .github/scripts/consumer-smoke-test.sh`
 - Check test coverage against the gate (see [Coverage Gate](#coverage-gate)):
   - `./gradlew jacocoTestCoverageVerification`
+- Mutation-test some classes, then summarize the result (see [Mutation Testing](#mutation-testing)):
+  - `./gradlew pitest -PpitTargets=com.wesleyhome.test.jupiter.generator.ArgumentParameters && bash .github/scripts/pitest-summary.sh`
 - Generate docs:
   - `./gradlew dokkaGenerate`
 
@@ -106,6 +108,160 @@ gate: its samples are compiled, and checked by the annotation processor, but nev
 The JaCoCo agent only instruments `com.wesleyhome.*` classes. Instrumenting everything also
 instruments the Kotlin compiler that the annotation processor's tests run, which slowed them by
 about 40%.
+
+## Mutation Testing
+
+[PIT](https://pitest.org) changes a class one small step at a time, such as negating a condition,
+moving a boundary, replacing a return value or removing a call, and runs the tests that cover the
+changed line against each of these mutants. A mutant that no test fails on survived. Reviewers run
+it on the classes a pull request changes, so the routine mutants come from a repeatable run rather
+than from whichever ones a reviewer thinks of. A run over every class, to find gaps in the tests
+that are already there, is planned separately.
+
+`pitest` isn't part of `build` or `check`, no CI job runs it, and it adds nothing to the published
+artifacts or POMs.
+
+### Running It for a Pull Request
+
+From the repository root, name the classes to mutate as comma-separated globs, then print the
+summary if `pitest` succeeded:
+
+```bash
+./gradlew pitest -PpitTargets='com.wesleyhome.test.jupiter.generator.ArgumentParameters,com.wesleyhome.test.jupiter.generator.ArgumentParameters$*' \
+  && bash .github/scripts/pitest-summary.sh
+```
+
+This lists the classes declared in the Kotlin files a pull request changes, each with its nested
+classes and lambdas (`Name$*`), and each file's class for its top-level functions (`<File>Kt`):
+
+```bash
+targets=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*/src/main/kotlin/*.kt' | xargs awk '/^package /{p=$2; f=FILENAME; sub(/.*\//,"",f); sub(/\.kt$/,"",f); print p"."f"Kt"; print p"."f"Kt$*"} /^([a-z]+ )*(class|object|interface) /{for(i=1;i<=NF;i++) if($i~/^(class|object|interface)$/){n=p"."$(i+1); sub(/[^A-Za-z0-9_.].*/,"",n); print n; print n"$*"; break}}' | sort -u | paste -sd, -)
+./gradlew pitest -PpitTargets="$targets" && bash .github/scripts/pitest-summary.sh
+```
+
+It finds the classes a file declares at the top level, on a line that starts with `class`, `object`
+or `interface`, or with modifiers such as `internal data class`. Add a class whose line starts with
+an annotation by hand. When `targets` is empty, the pull request changes no Kotlin file under
+`src/main`, so there's nothing to mutate: `pitest` stops and asks for the classes. Avoid a bare
+`Name*`: `com.wesleyhome.test.jupiter.generator.GeneratedParameter*` also matches
+`GeneratedParameterLayout` and the four `GeneratedParameters…` classes in that package, which
+every test goes through, and turned a one-minute run into twenty.
+
+- **Modules.** `pitest` runs in `extension` (`:junit-jupiter-params-generated`) and
+  `annotation-processor`, each against its own tests, and skips a module that has none of the
+  classes. `validation` has no tests of its own, so its classes are mutated in both, and the summary
+  counts a mutant as killed if either module's tests kill it.
+- **Tests.** PIT first runs every `*Test` class of the module once, to find the tests that cover
+  each line, then runs only those tests against each mutant. `-PpitTests` limits that first run to
+  some test classes, such as
+  `-PpitTests=com.wesleyhome.test.jupiter.generator.ArgumentParametersTest`.
+  That's quicker for a first look while writing a test, but a mutant that only another test class
+  kills then shows as surviving or not covered: with `ArgumentParametersTest` alone, 10 of
+  `ArgumentParameters`' 26 mutants did. Leave it out of a review's run.
+- **Reports.** Each module's reports go to `<module>/build/reports/pitest`: `index.html`, which
+  marks each mutant in the source, and `mutations.xml` and `mutations.csv` for scripts. Before it
+  starts, a run deletes every module's previous report, so a module it skips or doesn't reach has
+  none. The summary names each report it reads, with the time PIT wrote it.
+- **JUnit.** PIT runs the tests through the JUnit Platform with `pitest-junit5-plugin`, on the JUnit
+  of the tests' runtime classpath, so `-PjunitVersion` and `-PkotlinRuntime` apply to it as they do
+  to `test`. The tests that run fixtures through `EngineTestKit` work under it, and the minions get
+  the `test` task's system properties.
+
+**Run time.** Measured on a 20-thread machine, with the classes already compiled. In each module
+that has some of the classes, PIT first spends 15 to 18 seconds running the tests to find what
+covers each line, then tests each class's mutants in a JVM of its own, several at once.
+
+| Classes                                                         | Mutants |       Time |
+|-----------------------------------------------------------------|--------:|-----------:|
+| `NumberRangeValidator` (`validation`, so in both modules)       |       6 | 1 min 23 s |
+| `ParametersGenerator.kt` (three classes)                        |      44 |  1 min 3 s |
+| `ArgumentParameters`                                            |      26 | 1 min 24 s |
+| `ArgumentParameters`, with `-PpitTests=…ArgumentParametersTest` |      26 |       21 s |
+| `GeneratedParametersTestExtension`                              |      74 | 3 min 42 s |
+| `ValuesFromValidator` (`annotation-processor`)                  |     105 | 3 min 46 s |
+
+A class that every test goes through, such as the extension's entry point, takes longest: each of
+its mutants that survives runs every test that covers it, 31,644 test runs in all for that one. A
+mutant that times out or runs out of memory costs more than one a test kills.
+
+### Reading the Summary
+
+`pitest-summary.sh` reads every module's `mutations.xml` (or the reports or directories it's given)
+and prints the counts, then a line for each mutant that survived and each that no test covers, by
+class and line. For `ParametersGenerator.kt`:
+
+```
+PIT: 44 mutants, 42 killed, 0 survived, 1 no coverage, 0 timed out, 1 uncaught removal of Kotlin compiler checks not listed
+NO_COVERAGE com.wesleyhome.test.jupiter.generator.ParametersGenerator.parameters_delegate$lambda$0(ParametersGenerator.kt:184) VoidMethodCallMutator: removed call to kotlin/collections/CollectionsKt::throwIndexOverflow [inlined]
+```
+
+- **killed:** a test failed with the mutant in place.
+- **timed out:** the tests ran far longer than without it, usually because it made a loop endless.
+  PIT counts it as detected, as it does a `memory error` or a `run error`.
+- **survived:** every test that covers the line passed.
+- **no coverage:** no test runs the line.
+- Other statuses, such as `memory error`, are counted at the end of the first line when there are
+  any, followed by the surviving [Kotlin compiler checks](#kotlin) it doesn't list.
+
+Paste the summary into the review with a verdict for each line: a missing test, or an equivalent
+mutant and why. `bash .github/scripts/test/pitest-summary-test.sh` tests the script; pull request
+and `main` builds run it with the release scripts' tests.
+
+### A Real Survivor or an Equivalent Mutant
+
+A survivor is equivalent when no test could tell it from the original: every input gives the same
+result, exception and side effects. Otherwise it's a gap in the tests, and the pull request should
+add the test that fails on it. To decide, make the change the description gives by hand and try to
+write that test. Common equivalent mutants:
+
+- **A boundary both sides of which give the same answer,** such as `size > 1` becoming `size >= 1`
+  when a single element takes the same path either way.
+- **A call whose effect something else already provides,** such as a cache fill, or a check the
+  line before already made.
+- **A changed constant that no observable result depends on,** such as an initial capacity.
+- **Bytecode the Kotlin compiler wrote rather than the source** (see [Kotlin](#kotlin)).
+
+A mutant with no coverage is a missing test, unless the line can't run, which is worth a comment
+in the review.
+
+### Kotlin
+
+PIT mutates bytecode, and the Kotlin compiler writes some bytecode that has no source of its own.
+
+- **Left out by PIT.** Kotlin gives most of it no line number, such as a data class's `equals`,
+  `hashCode`, `toString`, `componentN` and `copy`, and the null checks on a function's parameters,
+  and PIT's Kotlin filter drops every mutant without one. None of the runs measured had a mutant in
+  the methods that fill in default arguments either.
+- **Counted, not listed.** Kotlin checks for null where a `!!` is, and where a Java method's result
+  is used as a non-null type (`Intrinsics::checkNotNull…`). Removing such a check changes nothing
+  unless a null arrives, so the mutant survives whenever no test passes one. It's a real survivor
+  only if the value can be null, and then the missing test is the one that passes the null. A
+  `sequence { }` lambda calls `ResultKt::throwOnFailure` each time it resumes, and a sequence never
+  resumes it with an exception. The summary counts the surviving removals of these calls at the end
+  of its first line instead of listing them. It lists one that no test covers, since then no test
+  runs its line at all. They aren't filtered with PIT's `avoidCallsTo`, because that drops every
+  other mutant on the same line too.
+- **Marked `[inlined]`.** A line number past the end of its file, or a class named `$$inlined$`, is
+  code the compiler copied in from an inline function, usually the standard library's, such as the
+  `throwIndexOverflow` check of `mapIndexedNotNull` in the example above. The mutant changes that
+  function's code at this call, so it's equivalent unless the change reaches a case the call can
+  meet.
+- **Listed as is.** In a `sequence { }` lambda, `invokeSuspend` is the state machine the compiler
+  writes for it. Replacing its return value with null, at the lambda's closing brace, is equivalent:
+  the sequence ignores the value the lambda ends with. Mutants on the lambda's other lines aren't
+  generated code.
+
+Of the 255 mutants in the five runs [measured above](#running-it-for-a-pull-request) without
+`-PpitTests`, the summary counted 18 surviving removals of these checks instead of listing them,
+listed 1 that no test covers, and marked 5 mutants `[inlined]`. One `invokeSuspend` return value
+was left to tell apart by hand. `avoidCallsTo` would also have dropped 11 other mutants on the null
+checks' lines, one of them a mutant no test covers.
+
+### What PIT Doesn't Do
+
+PIT's mutants are local: one instruction at a time. Reviewers still make the design-level
+mutations by hand, the ones PIT can't express: the order a lookup tries places in, the scope it
+searches, a message's wording, the order checks run in, a different but plausible algorithm.
 
 ## Kotlin Versions
 
@@ -256,9 +412,9 @@ Main release/publish behavior is driven by GitHub workflows under `.github/workf
 
 - `build-pr.yml`:
   - builds and tests every pull request to `main`, including the [coverage gate](#coverage-gate),
-    the [Kotlin 2.2 projects](#kotlin-versions) and the tests of the release scripts for
-    [versions](#running-a-release) and [milestones](#release-milestones); its `build` check is
-    required to merge,
+    the [Kotlin 2.2 projects](#kotlin-versions), the tests of the release scripts for
+    [versions](#running-a-release) and [milestones](#release-milestones), and the test of the
+    [mutation testing summary](#reading-the-summary); its `build` check is required to merge,
   - reruns the tests on the oldest Kotlin runtime and JUnit supported, as the `floor-versions` check.
 - `build-main.yml`:
   - builds/tests, including the Kotlin 2.2 projects, and reruns the tests on the oldest Kotlin
