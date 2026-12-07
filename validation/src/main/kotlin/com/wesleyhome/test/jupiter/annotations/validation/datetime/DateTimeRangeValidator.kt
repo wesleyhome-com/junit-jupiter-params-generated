@@ -2,7 +2,16 @@ package com.wesleyhome.test.jupiter.annotations.validation.datetime
 
 import com.wesleyhome.test.jupiter.formatter
 import com.wesleyhome.test.jupiter.temporalAmount
+import java.time.DateTimeException
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.Period
 import java.time.format.DateTimeParseException
+import java.time.temporal.Temporal
+import java.time.temporal.TemporalAmount
+import kotlin.math.sign
 
 object DateTimeRangeValidator {
 
@@ -43,12 +52,58 @@ object DateTimeRangeValidator {
             errors.add("Min value [$minString] cannot be greater than max value [$maxString]")
         }
         if (increment != null) {
-            try {
+            val amount = try {
                 increment.temporalAmount()
             } catch (e: DateTimeParseException) {
                 errors.add("Unable to parse increment [$increment] into a duration or period")
+                null
+            }
+            if (min != null && amount != null) {
+                (unitError(min, increment, amount) ?: directionError(min, increment, amount))?.let(errors::add)
             }
         }
         return errors.toList()
     }
+
+    private fun unitError(min: Any, increment: String, amount: TemporalAmount): String? {
+        val (type, units) = when {
+            min is LocalDate && amount !is Period -> "a LocalDate" to "days, weeks, months or years, such as P1D"
+            min is LocalTime && amount !is Duration -> "a LocalTime" to "hours, minutes or seconds, such as PT1H"
+            min is Instant && amount is Period && amount.toTotalMonths() != 0L ->
+                "an Instant" to "days, hours, minutes or seconds, such as P1D or PT1H"
+            else -> return null
+        }
+        return "Increment [$increment] can't be added to $type: use $units"
+    }
+
+    private fun <T : Comparable<T>> directionError(min: T, increment: String, amount: TemporalAmount): String? {
+        amount.direction()?.let { return if (it > 0) null else "Increment must be greater than zero" }
+        val next = min.plusOrNull(amount) ?: return null
+        return if (next > min) {
+            null
+        } else {
+            "Increment [$increment] must move each value forward, but takes [$min] to [$next]"
+        }
+    }
+
+    /**
+     * 1 or -1 when every part of the amount moves a value the same way, 0 when none moves it, and null
+     * for a period whose months and days pull apart, which moves some dates forward and others back.
+     */
+    private fun TemporalAmount.direction(): Int? {
+        if (this !is Period) {
+            return (this as Duration).compareTo(Duration.ZERO).sign
+        }
+        val months = toTotalMonths().sign
+        return if (months * days.sign < 0) null else (months + days.sign).sign
+    }
+
+    /** Null when stepping leaves what the type can hold, which ends the range after its first value. */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> T.plusOrNull(amount: TemporalAmount): T? =
+        try {
+            (this as Temporal).plus(amount) as T
+        } catch (_: DateTimeException) {
+            null
+        }
 }

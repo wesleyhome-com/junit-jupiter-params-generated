@@ -8,78 +8,43 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.TemporalAmount
 import java.time.temporal.UnsupportedTemporalTypeException
-import java.util.concurrent.atomic.AtomicReference
 
+internal class LocalDateTimeProgression(min: LocalDateTime, max: LocalDateTime, step: TemporalAmount) :
+    Iterable<LocalDateTime> by TemporalProgression(min, max, step, { it.stepOrNull { value -> value + step } })
 
-internal class LocalDateTimeProgression(
-    min: LocalDateTime, max: LocalDateTime, private val step: TemporalAmount
-) : Iterable<LocalDateTime> {
+internal class LocalDateProgression(min: LocalDate, max: LocalDate, step: TemporalAmount) :
+    Iterable<LocalDate> by TemporalProgression(min, max, step, { it.stepOrNull { value -> value + step } })
 
-    private val range = min..max
-    private val current = AtomicReference<LocalDateTime?>(min)
+internal class LocalTimeProgression(min: LocalTime, max: LocalTime, step: TemporalAmount) :
+    Iterable<LocalTime> by TemporalProgression(min, max, step, { it.plusWithinDay(step) })
 
-    override fun iterator(): Iterator<LocalDateTime> {
-        return object : Iterator<LocalDateTime> {
-            override fun hasNext(): Boolean = current.get()?.let(range::contains) == true
+internal class InstantProgression(min: Instant, max: Instant, step: TemporalAmount) :
+    Iterable<Instant> by TemporalProgression(min, max, step, { it.stepOrNull { value -> value + step } })
 
-            override fun next(): LocalDateTime {
-                return current.getAndUpdate { it?.stepOrNull { value -> value + step } } ?: throw NoSuchElementException()
+/**
+ * Validation refuses a step that doesn't move [min] forward, but a period whose months and days pull
+ * apart, such as `P1M-30D`, can move some dates forward and stall on others, so each step is checked.
+ */
+private class TemporalProgression<T : Comparable<T>>(
+    private val min: T,
+    private val max: T,
+    private val step: TemporalAmount,
+    private val plusStep: (T) -> T?
+) : Iterable<T> {
+
+    override fun iterator(): Iterator<T> = object : Iterator<T> {
+        private var current: T? = min.takeIf { it <= max }
+
+        override fun hasNext(): Boolean = current != null
+
+        override fun next(): T {
+            val value = current ?: throw NoSuchElementException()
+            val following = plusStep(value)
+            require(following == null || following > value) {
+                "Increment [$step] must move each value forward, but takes [$value] to [$following]"
             }
-        }
-    }
-}
-
-internal class LocalDateProgression(
-    min: LocalDate, max: LocalDate, private val step: TemporalAmount
-) : Iterable<LocalDate> {
-
-    private val range = min..max
-    private val current = AtomicReference<LocalDate?>(min)
-
-    override fun iterator(): Iterator<LocalDate> {
-        return object : Iterator<LocalDate> {
-            override fun hasNext(): Boolean = current.get()?.let(range::contains) == true
-
-            override fun next(): LocalDate {
-                return current.getAndUpdate { it?.stepOrNull { value -> value + step } } ?: throw NoSuchElementException()
-            }
-        }
-    }
-}
-
-
-internal class LocalTimeProgression(
-    min: LocalTime, max: LocalTime, private val step: TemporalAmount
-) : Iterable<LocalTime> {
-
-    private val range = min..max
-    private val current = AtomicReference<LocalTime?>(min)
-
-    override fun iterator(): Iterator<LocalTime> {
-        return object : Iterator<LocalTime> {
-            override fun hasNext(): Boolean = current.get()?.let(range::contains) == true
-
-            override fun next(): LocalTime {
-                return current.getAndUpdate { it?.plusWithinDay(step) } ?: throw NoSuchElementException()
-            }
-        }
-    }
-}
-
-internal class InstantProgression(
-    min: Instant, max: Instant, private val step: TemporalAmount
-) : Iterable<Instant> {
-
-    private val range = min..max
-    private val current = AtomicReference<Instant?>(min)
-
-    override fun iterator(): Iterator<Instant> {
-        return object : Iterator<Instant> {
-            override fun hasNext(): Boolean = current.get()?.let(range::contains) == true
-
-            override fun next(): Instant {
-                return current.getAndUpdate { it?.stepOrNull { value -> value + step } } ?: throw NoSuchElementException()
-            }
+            current = following?.takeIf { it <= max }
+            return value
         }
     }
 }

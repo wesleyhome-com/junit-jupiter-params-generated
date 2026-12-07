@@ -17,6 +17,28 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   such as `Requested element count -4 is less than zero.` `0` failed every test as generating too
   many invocations. Both now fail with a message naming the setting and its value, such as
   `com.wesleyhome.test.jupiter.max.permutations must be at least 1, but was [-5]`.
+- **Date and time ranges refuse an increment that doesn't move forward, or that their type can't
+  take** (#130). In `@LocalDateRangeSource`, `@LocalDateTimeRangeSource`, `@LocalTimeRangeSource`
+  and `@InstantRangeSource`, only that the increment parsed was checked:
+  - A zero increment, such as `P0D` or `PT0S`, repeated the first value until the test JVM ran out
+    of memory. It now fails with `Increment must be greater than zero`, as numeric ranges do.
+  - A negative increment, such as `-P1D` or `PT-1H`, ran only the range's start value, ascending or
+    descending, and the test passed. It's now refused with the same message. Give a positive
+    increment, with `ascending = false` for the values in descending order.
+  - A period whose months and days pull apart can stop moving forward. From `2024-01-01`, `P1M-30D`
+    reached `2024-01-30` a day at a time, then stayed there until the JVM ran out of memory. It now
+    fails with `Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to
+    [2024-01-30]`. From `2024-01-31`, where it moves the date back, it ran only `2024-01-31`, as a
+    negative increment did, and is now refused the same way.
+  - An increment the type can't take failed at run time with java.time's own message, which named
+    neither the increment nor the type, such as `Unsupported unit: Seconds` for `PT24H` on a
+    `LocalDate`. It's now refused with one that names both: `Increment [PT24H] can't be added to a
+    LocalDate: use days, weeks, months or years, such as P1D`. A `LocalDate` takes days, weeks,
+    months and years, a `LocalTime` hours, minutes and seconds, an `Instant` days, hours, minutes and
+    seconds, and a `LocalDateTime` any of them.
+
+  The annotation processor reports each of these at compile time too, except a period that moves
+  `min` forward and stalls later, which only creating the values finds.
 
 ### Build and docs
 

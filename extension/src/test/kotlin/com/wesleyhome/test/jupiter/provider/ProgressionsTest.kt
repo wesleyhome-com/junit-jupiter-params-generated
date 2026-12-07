@@ -3,6 +3,8 @@ package com.wesleyhome.test.jupiter.provider
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.hasMessage
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
@@ -88,6 +90,52 @@ class ProgressionsTest {
     fun testLocalTimeProgressionStillRejectsADateStep() {
         assertFailure { (LocalTime.MIN..LocalTime.MAX step "P1d").toList() }
             .isInstanceOf(UnsupportedTemporalTypeException::class)
+    }
+
+    @Test
+    fun testProgressionGivesItsValuesToEveryIteration() {
+        val dates = LocalDate.of(2024, 1, 1)..LocalDate.of(2024, 1, 3) step "P1d"
+        val dateTimes = LocalDateTime.of(2024, 1, 1, 0, 0)..LocalDateTime.of(2024, 1, 1, 2, 0) step "PT1h"
+        val times = LocalTime.of(9, 0)..LocalTime.of(11, 0) step "PT1h"
+        val instants = Instant.parse("2024-01-01T00:00:00Z")..Instant.parse("2024-01-01T02:00:00Z") step "PT1h"
+        listOf(dates, dateTimes, times, instants).forEach { progression ->
+            val first = progression.toList()
+            assertThat(first.size).isEqualTo(3)
+            assertThat(progression.toList()).isEqualTo(first)
+        }
+    }
+
+    @Test
+    fun testProgressionWithMinAboveMaxIsEmpty() {
+        assertThat((LocalDate.of(2024, 1, 2)..LocalDate.of(2024, 1, 1) step "P1d").toList()).isEmpty()
+    }
+
+    /** From 2024-01-30, a month later is 2024-02-29, and 30 days before that is where it started. */
+    @Test
+    fun testStepThatStopsMovingForwardFails() {
+        assertFailure { (LocalDate.of(2024, 1, 1)..LocalDate.of(2024, 3, 1) step "P1M-30D").toList() }
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to [2024-01-30]")
+    }
+
+    /** Validation refuses a step back before any progression exists, and the progression refuses one too. */
+    @Test
+    fun testStepBackFails() {
+        assertFailure { (LocalTime.of(5, 0)..LocalTime.of(6, 0) step "PT-1h").toList() }
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("Increment [PT-1H] must move each value forward, but takes [05:00] to [04:00]")
+    }
+
+    @Test
+    fun testZeroStepFailsRatherThanRepeating() {
+        listOf(
+            LocalDate.of(2024, 1, 1)..LocalDate.of(2024, 1, 3) step "P0D",
+            LocalDateTime.of(2024, 1, 1, 0, 0)..LocalDateTime.of(2024, 1, 1, 2, 0) step "PT0S",
+            LocalTime.of(9, 0)..LocalTime.of(11, 0) step "PT0S",
+            Instant.parse("2024-01-01T00:00:00Z")..Instant.parse("2024-01-01T02:00:00Z") step "PT0S"
+        ).forEach { progression ->
+            assertFailure { progression.toList() }.isInstanceOf(IllegalArgumentException::class)
+        }
     }
 
     @Test
