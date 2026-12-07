@@ -282,6 +282,13 @@ class ValuesFromTest {
             )
     }
 
+    @Test
+    fun testANegativeCeilingIsReportedBeforeTheValuesAreRead() {
+        assertThat(executionFailure(Fixture::class.java, "tooMany", MAX_PERMUTATIONS_PROPERTY to "-5"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [-5]")
+    }
+
     /** Reading stops at the ceiling, so an endless sequence fails instead of hanging the test run. */
     @Test
     fun testEndlessSequenceStopsAtTheCeiling() {

@@ -17,6 +17,7 @@ import com.wesleyhome.test.jupiter.annotations.datetime.LocalTimeRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.DoubleRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.FloatRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
+import com.wesleyhome.test.jupiter.annotations.number.IntSource
 import com.wesleyhome.test.jupiter.annotations.number.LongRangeSource
 import com.wesleyhome.test.jupiter.testkit.executionFailure
 import com.wesleyhome.test.jupiter.testkit.invocationCounts
@@ -72,6 +73,49 @@ class CardinalityGuardTest {
             contains(MAX_PERMUTATIONS_PROPERTY)
             contains("[lots]")
         }
+    }
+
+    @Test
+    fun testABlankCeilingIsReportedAsNotANumber() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to " "))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be a number, but was [ ]")
+    }
+
+    @Test
+    fun testANegativeCeilingIsRefused() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to "-5"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [-5]")
+    }
+
+    /** `junit-platform.properties` keeps trailing spaces, so the message shows the value as written. */
+    @Test
+    fun testAPaddedNegativeCeilingIsRefusedAsWritten() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to " -5 "))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [ -5 ]")
+    }
+
+    /** Every test generates at least one invocation, so a ceiling of zero would fail them all. */
+    @Test
+    fun testAZeroCeilingIsRefused() {
+        assertThat(executionFailure(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to "0"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("$MAX_PERMUTATIONS_PROPERTY must be at least 1, but was [0]")
+    }
+
+    @Test
+    fun testACeilingOfOneAllowsASingleInvocation() {
+        assertThat(invocationCounts(Fixture::class.java, "single", MAX_PERMUTATIONS_PROPERTY to "1"))
+            .isEqualTo(1L to 1L)
+    }
+
+    @Test
+    fun testTheLargestCeilingIsAllowed() {
+        val largest = Long.MAX_VALUE.toString()
+        assertThat(invocationCounts(Fixture::class.java, "product", MAX_PERMUTATIONS_PROPERTY to largest))
+            .isEqualTo(100L to 100L)
     }
 
     @Test
@@ -147,13 +191,13 @@ class CardinalityGuardTest {
     /** Every parameter's own error still comes before the ceiling, as when every range was built first. */
     @Test
     fun testAnInvalidParameterAfterAHugeRangeIsReportedFirst() {
-        assertThat(executionFailure(HugeRanges::class.java, "hugeRangeThenInvalidRange"))
+        assertThat(executionFailure(HugeRangesFixture::class.java, "hugeRangeThenInvalidRange"))
             .isInstanceOf(IllegalArgumentException::class)
             .hasMessage("Min value [5] cannot be greater than max value [1]")
     }
 
     private fun assertRefused(methodName: String, total: String, vararg counts: Pair<String, String>) {
-        assertThat(executionFailure(HugeRanges::class.java, methodName))
+        assertThat(executionFailure(HugeRangesFixture::class.java, methodName))
             .isInstanceOf(TooManyPermutationsException::class)
             .hasMessage(
                 "@GeneratedParametersTest would generate $total, above the maximum of 1000000: " +
@@ -167,7 +211,7 @@ class CardinalityGuardTest {
      * test JVM out of heap. They're refused now without being created, which is why these tests are
      * quick.
      */
-    class HugeRanges {
+    class HugeRangesFixture {
 
         @GeneratedParametersTest
         fun intRange(@IntRangeSource(min = 0, max = Int.MAX_VALUE) value: Int) {
@@ -235,6 +279,10 @@ class CardinalityGuardTest {
     }
 
     class Fixture {
+
+        @GeneratedParametersTest
+        fun single(@IntSource([7]) value: Int) {
+        }
 
         @GeneratedParametersTest
         fun product(

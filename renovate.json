@@ -28,6 +28,14 @@
       ]
     },
     {
+      "description": "Kotlin bumps get a pull request of their own: a new Kotlin can change which language versions the published classes can target, so it is decided per release, not merged with routine updates",
+      "groupName": "kotlin",
+      "groupSlug": "kotlin",
+      "matchPackageNames": [
+        "/^org\\.jetbrains\\.kotlin[.:]/"
+      ]
+    },
+    {
       "description": "consumer-tests pins the oldest versions the library supports, such as Spring Boot 4.0's Kotlin, so bumping them would stop testing those",
       "matchFileNames": [
         "consumer-tests/**"
