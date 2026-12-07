@@ -13,14 +13,15 @@ trap 'rm -rf "${WORK}"' EXIT
 cases=0
 failures=0
 
-# mutation <status> <class> <method> <line> <mutator> <index> <description>, as PIT writes one
+# mutation <status> <class> <method> <line> <mutator> <index> <description> [<method descriptor>],
+# as PIT writes one. The descriptor is ()V unless given.
 mutation() {
   local detected=false source="${2##*.}"
   [[ "$1" =~ ^(KILLED|TIMED_OUT|MEMORY_ERROR|RUN_ERROR)$ ]] && detected=true
   printf "<mutation detected='%s' status='%s' numberOfTestsRun='1'><sourceFile>%s.kt</sourceFile>" \
     "${detected}" "$1" "${source%%\$*}"
   printf '<mutatedClass>%s</mutatedClass><mutatedMethod>%s</mutatedMethod>' "$2" "$3"
-  printf '<methodDescription>()V</methodDescription><lineNumber>%s</lineNumber>' "$4"
+  printf '<methodDescription>%s</methodDescription><lineNumber>%s</lineNumber>' "${8:-()V}" "$4"
   printf '<mutator>org.pitest.mutationtest.engine.gregor.mutators.%s</mutator>' "$5"
   printf '<indexes><index>%s</index></indexes><blocks><block>1</block></blocks><killingTest/>' "$6"
   printf '<description>%s</description></mutation>\n' "$7"
@@ -96,10 +97,12 @@ EXPECTED="PIT: 5 mutants, 1 killed, 2 survived, 1 no coverage, 1 timed out
 SURVIVED    ${GENERATOR}.name(Generator.kt:9) EmptyObjectReturnValsMutator: replaced return value with \"\" for com/example/Generator::name
 SURVIVED    ${GENERATOR}.count(Generator.kt:10) PrimitiveReturnsMutator: replaced int return with 0 for com/example/Generator::count
 NO_COVERAGE ${GENERATOR}.<init>(Generator.kt:3) NegateConditionalsMutator: negated conditional"
+touch -d '2026-01-02 03:04:05' "${dir}/extension/build/reports/pitest/mutations.xml"
 ok "reads the modules' reports by default" "${dir}" "${EXPECTED}"
 problem=""
-[[ "${stderr}" == "Read extension/build/reports/pitest/mutations.xml" ]] || problem=" said something else."
-verdict "names the reports it read, apart from the summary" "${problem}"
+[[ "${stderr}" == "Read extension/build/reports/pitest/mutations.xml, written 2026-01-02 03:04:05" ]] \
+  || problem=" said something else."
+verdict "names the report it read and when it was written, apart from the summary" "${problem}"
 mkdir -p "${WORK}/tmp"
 status=0
 stdout="$(cd "${dir}" && TMPDIR="${WORK}/tmp" bash "${SCRIPT}" 2> /dev/null)" || status=$?
@@ -124,10 +127,27 @@ report "${dir}/annotation-processor/build/reports/pitest/mutations.xml" \
   "$(mutation SURVIVED "${VALIDATOR}" check 7 "${NEGATE}" 3 'negated conditional')" \
   "$(mutation SURVIVED "${VALIDATOR}" check 8 "${NEGATE}" 4 'negated conditional')" \
   "$(mutation KILLED "${VALIDATOR}" check 9 "${NEGATE}" 5 'negated conditional')"
+touch -d '2026-01-02 03:04:05' "${dir}/annotation-processor/build/reports/pitest/mutations.xml"
+touch -d '2025-12-31 23:59:58' "${dir}/extension/build/reports/pitest/mutations.xml"
 ok "a mutant any report killed is killed, one any test covered is covered" "${dir}" \
   "PIT: 5 mutants, 3 killed, 2 survived, 0 no coverage, 0 timed out
 SURVIVED    ${VALIDATOR}.check(Validator.kt:7) NegateConditionalsMutator: negated conditional
 SURVIVED    ${VALIDATOR}.check(Validator.kt:8) NegateConditionalsMutator: negated conditional"
+problem=""
+[[ "${stderr}" == "Read annotation-processor/build/reports/pitest/mutations.xml, written 2026-01-02 03:04:05
+Read extension/build/reports/pitest/mutations.xml, written 2025-12-31 23:59:58" ]] || problem=" said something else."
+verdict "names each report it read with the time it was written" "${problem}"
+
+dir="${WORK}/methods"
+report "${dir}/r/mutations.xml" \
+  "$(mutation KILLED "${P}.Pair" getA 3 "${RETURNS}" 1 'replaced int return with 0' '()I')" \
+  "$(mutation SURVIVED "${P}.Pair" getB 3 "${RETURNS}" 1 'replaced int return with 0' '()I')" \
+  "$(mutation KILLED "${P}.Pair" of 5 "${RETURNS}" 1 'replaced int return with 0' '(I)I')" \
+  "$(mutation SURVIVED "${P}.Pair" of 5 "${RETURNS}" 1 'replaced int return with 0' '(J)I')"
+ok "mutants of other methods on one line, or of overloads, are others" "${dir}" \
+  "PIT: 4 mutants, 2 killed, 2 survived, 0 no coverage, 0 timed out
+SURVIVED    ${P}.Pair.getB(Pair.kt:3) PrimitiveReturnsMutator: replaced int return with 0
+SURVIVED    ${P}.Pair.of(Pair.kt:5) PrimitiveReturnsMutator: replaced int return with 0" r
 
 dir="${WORK}/distinct"
 report "${dir}/a/mutations.xml" \
@@ -192,10 +212,11 @@ report "${dir}/a/mutations.xml" \
   "$(mutation SURVIVED "${P}.A" a 6 "${VOID}" 1 'removed call to com/example/Intrinsics::checkNotNull')" \
   "$(mutation SURVIVED "${P}.A\$a\$1" invokeSuspend 7 "${VOID}" 1 'removed call to kotlin/ResultKt::throwOnFailure')"
 report "${dir}/b/mutations.xml" "$(mutation KILLED "${P}.A" a 4 "${VOID}" 1 "${REMOVED}checkNotNull")"
-ok "counts uncaught removals of Kotlin's own checks without listing them" "${dir}" \
-  "PIT: 7 mutants, 2 killed, 2 survived, 0 no coverage, 0 timed out, 3 uncaught removals of Kotlin compiler checks not listed
+ok "counts surviving removals of Kotlin's own checks without listing them, lists uncovered ones" "${dir}" \
+  "PIT: 7 mutants, 2 killed, 2 survived, 1 no coverage, 0 timed out, 2 uncaught removals of Kotlin compiler checks not listed
 SURVIVED    ${P}.A.a(A.kt:5) VoidMethodCallMutator: ${REMOVED}throwUninitializedPropertyAccessException
-SURVIVED    ${P}.A.a(A.kt:6) VoidMethodCallMutator: removed call to com/example/Intrinsics::checkNotNull" a b
+SURVIVED    ${P}.A.a(A.kt:6) VoidMethodCallMutator: removed call to com/example/Intrinsics::checkNotNull
+NO_COVERAGE ${P}.A.a(A.kt:2) VoidMethodCallMutator: ${REMOVED}checkNotNullExpressionValue" a b
 
 dir="${WORK}/compiler-check"
 report "${dir}/r/mutations.xml" "$(mutation SURVIVED "${P}.A" a 1 "${VOID}" 1 "${REMOVED}checkNotNull")"
@@ -241,7 +262,8 @@ ok "a report with no mutants" "${dir}" "PIT: 0 mutants, 0 killed, 0 survived, 0 
 
 # Reports that can't be summarized
 mkdir -p "${WORK}/none/extension/build/reports/pitest"
-fails "no reports" "${WORK}/none" "No PIT reports found. Run ./gradlew pitest -PpitTargets=<classes> first."
+fails "no reports" "${WORK}/none" \
+  "No PIT reports found: ./gradlew pitest -PpitTargets=<classes> hasn't run, or found none of the classes."
 fails "a missing report" "${WORK}/none" "Can't read missing.xml." missing.xml
 fails "a directory without a report" "${WORK}/none" \
   "Can't read extension/build/reports/pitest/mutations.xml." extension/build/reports/pitest

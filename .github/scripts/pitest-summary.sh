@@ -6,13 +6,16 @@
 #
 # A surviving mutant that removes a check the Kotlin compiler inserts is only counted, not listed: a
 # null check (kotlin/jvm/internal/Intrinsics::check...) fails only when a null reaches it, and
-# kotlin/ResultKt::throwOnFailure only when a coroutine resumes with an exception. A mutant is marked
-# [inlined] when its line is past the end of its source file, found under */src/main in the current
-# directory, or its class is named $$inlined$: that's how the compiler numbers the lines and names the
-# classes it copies in from another file's inline function.
+# kotlin/ResultKt::throwOnFailure only when a coroutine resumes with an exception. One that no test
+# covers is listed, since no test runs its line.
+#
+# A mutant is marked [inlined] when its line is past the end of its source file, found under
+# */src/main in the current directory, or its class is named $$inlined$: that's how the compiler
+# numbers the lines and names the classes it copies in from another file's inline function.
 #
 # Usage: pitest-summary.sh [mutations.xml or report directory...]
-# With no arguments it reads */build/reports/pitest/mutations.xml under the current directory.
+# With no arguments it reads */build/reports/pitest/mutations.xml under the current directory. It
+# names each report it reads on stderr, with the time the report was written.
 set -euo pipefail
 
 reports=()
@@ -31,7 +34,8 @@ else
 fi
 
 if (( ${#reports[@]} == 0 )); then
-  echo "No PIT reports found. Run ./gradlew pitest -PpitTargets=<classes> first." >&2
+  echo "No PIT reports found: ./gradlew pitest -PpitTargets=<classes> hasn't run," \
+    "or found none of the classes." >&2
   exit 1
 fi
 for report in "${reports[@]}"; do
@@ -46,7 +50,9 @@ for report in "${reports[@]}"; do
   fi
 done
 
-echo "Read ${reports[*]}" >&2
+for report in "${reports[@]}"; do
+  echo "Read ${report}, written $(date -r "${report}" '+%Y-%m-%d %H:%M:%S')" >&2
+done
 
 lengths="$(mktemp)"
 trap 'rm -f "${lengths}"' EXIT
@@ -138,7 +144,7 @@ awk -v lengths="${lengths}" '
   END {
     for (key in best) {
       total++
-      if (compilerCheck[key] && best[key] ~ /^(SURVIVED|NO_COVERAGE)$/) {
+      if (compilerCheck[key] && best[key] == "SURVIVED") {
         compilerChecks++
         continue
       }
