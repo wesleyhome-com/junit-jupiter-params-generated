@@ -131,7 +131,8 @@ fun lastWeekOfTime(@LocalDateRangeSource(min = "+999999999-12-25", max = "MAX") 
 - `MAX` is the type's exact maximum, such as `LocalDateTime.MAX` at `23:59:59.999999999`, which `HH:mm` can't write.
 - Only the uppercase words are keywords; `min` and `Max` are parsed like any other value.
 - A range can run all the way to `MAX` and stops at the last value instead of overflowing. Mind the step, though:
-  `min = "MIN", max = "MAX"` a day at a time is about 730 billion dates.
+  `min = "MIN", max = "MAX"` a day at a time is about 730 billion dates, which the
+  [invocation ceiling](#parameter-combinations) refuses before creating any.
 - Dates near the edges can be written out too. The default formats accept the year 0 and negative years, as in
   `-0500-03-15`. A year always has at least four digits, and one with more than four needs its sign, as in
   `+10000-01-01`.
@@ -140,6 +141,33 @@ fun lastWeekOfTime(@LocalDateRangeSource(min = "+999999999-12-25", max = "MAX") 
 - The annotation processor accepts the same values at compile time.
 - `@RandomInstantSource` doesn't take the keywords, because it picks values by epoch millisecond, which can't
   reach `Instant.MIN` or `Instant.MAX`.
+
+### Date and Time Increments
+
+A date or time range's `increment` is either an ISO-8601 period, such as `P1D` or `P1M`, or a duration, such as
+`PT30M`, not both at once. It defaults to a day for `@LocalDateRangeSource` and an hour for the others. Each type
+takes only the units it can add:
+
+| Source                      | Units                         | Example       |
+|-----------------------------|-------------------------------|---------------|
+| `@LocalDateRangeSource`     | days, weeks, months, years    | `P1W`, `P1M`  |
+| `@LocalTimeRangeSource`     | hours, minutes, seconds       | `PT15M`       |
+| `@InstantRangeSource`       | days, hours, minutes, seconds | `P1D`, `PT1H` |
+| `@LocalDateTimeRangeSource` | any of them                   | `P1M`, `PT1H` |
+
+The increment has to move each value forward. Zero and negative increments are refused, and so is a period whose parts
+pull against each other until a step stops moving forward, such as `P1M-30D`. For values in descending order, give a
+positive increment with `ascending = false`:
+
+```kotlin
+@GeneratedParametersTest
+fun countdown(@LocalTimeRangeSource(min = "09:00", max = "10:00", increment = "PT15M", ascending = false) time: LocalTime) {
+    // 10:00, 09:45, 09:30, 09:15, 09:00
+}
+```
+
+The annotation processor reports a bad increment at compile time, except a period that only stops moving forward
+partway through the range, which is found when the values are created.
 
 ## Parameter Combinations
 
@@ -703,7 +731,10 @@ Absolute bounds never depended on the clock and are unaffected by either.
 
 Generation model:
 
-- Parameter value lists are generated eagerly per parameter.
+- Range sources count their values first. If the product of the counts is above the
+  [invocation ceiling](#parameter-combinations), the test fails with the ceiling's message before any values are
+  created, so a range too large to run can't exhaust memory.
+- Below the ceiling, each parameter's values are created once, up front.
 - Test invocations are iterated lazily across the Cartesian product.
 
 Practical guidance:

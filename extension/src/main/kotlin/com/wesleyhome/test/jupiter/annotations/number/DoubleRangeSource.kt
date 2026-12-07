@@ -5,7 +5,8 @@ import com.wesleyhome.test.jupiter.provider.number.DoubleRangeDataProvider
 
 /**
  * Annotation to indicate that the annotated double parameter should be populated with a double range
- * from [min] to [max] with an [increment] step in the [ascending] direction.
+ * from [min] to [max] with an [increment] step in the [ascending] direction. [min], [max] and [increment]
+ * have to be finite: NaN and the infinities are refused.
  *
  * @sample examples.DoubleRangeSource.example
  */
