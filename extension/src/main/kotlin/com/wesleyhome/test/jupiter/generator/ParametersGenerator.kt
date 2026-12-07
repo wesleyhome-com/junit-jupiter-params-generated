@@ -29,30 +29,30 @@ internal class ParametersGenerator(
      *
      * Parameters it does not generate are absent, leaving them to whatever other
      * [org.junit.jupiter.api.extension.ParameterResolver] is registered for the test.
-     *
-     * Every parameter is counted and checked against the ceiling before any range is created, so a
-     * range too large to hold is refused rather than exhausting the heap. Each parameter's own errors
-     * still come first, in declaration order, as when every range was created before the check.
      */
     val parameters: List<GeneratedParameter> by lazy {
-        val counted = testModel.testParameters.mapIndexedNotNull { index, declared ->
+        testModel.testParameters.mapIndexedNotNull { index, declared ->
             val testParameter = declared.copy(clock = clock)
             val declaredName = testModel.declaredNames?.get(index) ?: testParameter.name
-            optionsFor(testParameter, declaredName)?.let { CountedParameter(index, testParameter, declaredName, it) }
+            optionsFor(testParameter, declaredName)?.let {
+                GeneratedParameter(index, testParameter.name, declaredName, testParameter.type, testParameter.isNullable, it)
+            }
         }
-        val counts = counted.map { it.options.count }
-        val total = ArgumentParameters.totalPermutations(counts)
-        if (total > maxPermutations) {
-            throw TooManyPermutationsException(counted.map { it.testParameter.name }.zip(counts), total, maxPermutations)
-        }
-        counted.map { it.generate() }
     }
 
     val layout: GeneratedParameterLayout by lazy {
         GeneratedParameterLayout.of(parameters, testModel.testParameters.size, testModel.declaredNames != null)
     }
 
-    fun arguments(): ArgumentParameters = ArgumentParameters(parameters.map { it.options })
+    /** Checks the ceiling before any parameter's values are created, so a range too large to hold is refused. */
+    fun arguments(): ArgumentParameters {
+        val counts = parameters.map { it.count }
+        val total = ArgumentParameters.totalPermutations(counts)
+        if (total > maxPermutations) {
+            throw TooManyPermutationsException(parameters.map { it.name }.zip(counts), total, maxPermutations)
+        }
+        return ArgumentParameters(parameters.map { it.options })
+    }
 
     /**
      * Returns the values to generate for [testParameter], or `null` when the parameter is not ours.
@@ -121,7 +121,7 @@ internal class ParametersGenerator(
 }
 
 /** A parameter's values, counted first so that they're created only once the ceiling allows them. */
-private class CountedOptions(val count: BigInteger, val create: () -> List<Any?>) {
+internal class CountedOptions(val count: BigInteger, val create: () -> List<Any?>) {
 
     operator fun plus(other: CountedOptions) = CountedOptions(count + other.count) { create() + other.create() }
 
@@ -139,28 +139,17 @@ private class CountedOptions(val count: BigInteger, val create: () -> List<Any?>
     }
 }
 
-private class CountedParameter(
-    private val index: Int,
-    val testParameter: TestParameter,
-    private val declaredName: String,
-    val options: CountedOptions
-) {
-    fun generate() = GeneratedParameter(
-        index,
-        testParameter.name,
-        declaredName,
-        testParameter.type,
-        testParameter.isNullable,
-        options.create()
-    )
-}
-
 /** A test method parameter this extension generates values for, and the values it generates. */
-internal data class GeneratedParameter(
+internal class GeneratedParameter(
     val index: Int,
     val name: String,
     val declaredName: String,
     val type: KClass<*>,
     val isNullable: Boolean,
-    val options: List<Any?>
-)
+    private val counted: CountedOptions
+) {
+    val count: BigInteger get() = counted.count
+
+    /** Created when first read, which [ParametersGenerator.arguments] does only once the ceiling allows. */
+    val options: List<Any?> by lazy { counted.create() }
+}

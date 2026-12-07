@@ -48,9 +48,37 @@ class ProgressionCountsTest {
             .isEqualTo(23_999_999_988L.toBigInteger())
     }
 
+    /** Months forward and days back, or the other way round, still move each value forward. */
+    @Test
+    fun testLocalDateCountsByMixedStepsMatchTheValuesCreated() {
+        assertCountMatches(LocalDate.of(2000, 1, 31), LocalDate.of(3999, 12, 31), "P1M-1D")
+        assertCountMatches(LocalDate.of(2000, 1, 31), LocalDate.of(2999, 12, 31), "P1M-27D")
+        assertCountMatches(LocalDate.of(-20000, 1, 31), LocalDate.of(20000, 12, 31), "P1Y-1D")
+        assertCountMatches(LocalDate.of(2000, 1, 31), LocalDate.of(4000, 1, 1), "P-1M40D")
+    }
+
+    /**
+     * Near `LocalDate.MAX` the months of a step can pass it while its days would have brought the
+     * value back, and the progression ends there. The second range has a value on the first day that
+     * ends it, November 1st, whose next value would have been December 2nd.
+     */
+    @Test
+    fun testLocalDateCountsStopWhereAStepsMonthsPassTheLastDate() {
+        assertCountMatches(LocalDate.of(999_997_365, 6, 1), LocalDate.of(999_999_999, 2, 14), "P1000M-30000D")
+        assertCountMatches(LocalDate.of(999_998_309, 9, 9), LocalDate.MAX, "P2M-30D")
+    }
+
+    /** A step back below `min` ends the progression there, as stepping past `max` does. */
+    @Test
+    fun testLocalDateStepsBackOutOfTheRangeEndIt() {
+        assertCountMatches(LocalDate.of(2024, 3, 31), LocalDate.of(2024, 12, 31), "P-1M")
+        assertCountMatches(LocalDate.of(2024, 1, 31), LocalDate.of(2024, 12, 31), "P1M-31D")
+    }
+
+    /** `P1M-30D` takes January 29th back to itself, in a year that isn't a leap year. */
     @Test
     fun testLocalDateStepsThatDoNotMoveForwardAreNotCounted() {
-        for (step in listOf("PT24H", "P0D", "-P1D", "P1Y-12M", "P1M-1D", "P-1M")) {
+        for (step in listOf("PT24H", "P0D", "-P1D", "P1Y-12M", "P1M-30D")) {
             assertThat(countSteps(LocalDate.MIN, LocalDate.MAX, step.temporalAmount()), step).isNull()
         }
     }
@@ -61,6 +89,8 @@ class ProgressionCountsTest {
         assertCountMatches(LocalDateTime.of(2024, 1, 1, 0, 0), LocalDateTime.of(2024, 1, 1, 0, 0, 1), "PT0.25S")
         assertCountMatches(LocalDateTime.of(2024, 1, 1, 10, 0), LocalDateTime.of(2024, 3, 1, 9, 0), "P1D")
         assertCountMatches(LocalDateTime.of(999_999_999, 12, 31, 0, 0), LocalDateTime.MAX, "PT7H")
+        val halfASecondPastMidnight = LocalDateTime.of(2024, 1, 1, 0, 0, 0, 500_000_000)
+        assertCountMatches(halfASecondPastMidnight, LocalDateTime.of(2024, 1, 1, 0, 0, 1), "PT1S")
     }
 
     /** A step of months keeps the time of day, so a time after `max`'s rules out `max`'s own day. */
@@ -70,11 +100,18 @@ class ProgressionCountsTest {
         assertCountMatches(LocalDateTime.of(2000, 1, 31, 10, 0), LocalDateTime.of(2900, 3, 31, 11, 0), "P1M")
         assertCountMatches(LocalDateTime.of(2000, 1, 31, 10, 0), LocalDateTime.of(2900, 2, 28, 10, 0), "P1M")
         assertCountMatches(LocalDateTime.of(2024, 1, 31, 10, 0), LocalDateTime.of(2024, 6, 30, 9, 0), "P1M")
+        assertCountMatches(LocalDateTime.of(2000, 1, 1, 10, 0), LocalDateTime.of(2500, 1, 1, 9, 0), "P1M")
+        assertCountMatches(LocalDateTime.of(2000, 1, 31, 10, 0), LocalDateTime.of(3999, 12, 31, 9, 0), "P1M-1D")
+        assertCountMatches(
+            LocalDateTime.of(999_997_365, 6, 1, 15, 56),
+            LocalDateTime.of(999_999_999, 2, 14, 19, 54),
+            "P1000M-30000D"
+        )
     }
 
     @Test
     fun testLocalDateTimeStepsThatDoNotMoveForwardAreNotCounted() {
-        for (step in listOf("PT0S", "PT-1H", "P0D", "P1M-1D", "P-1M")) {
+        for (step in listOf("PT0S", "PT-1H", "P0D", "P1M-30D")) {
             assertThat(countSteps(LocalDateTime.MIN, LocalDateTime.MAX, step.temporalAmount()), step).isNull()
         }
     }
@@ -85,6 +122,7 @@ class ProgressionCountsTest {
         assertCountMatches(Instant.parse("2024-01-01T00:00:00Z"), Instant.parse("2025-01-01T00:00:00Z"), "P1D")
         assertCountMatches(Instant.parse("2024-01-01T00:00:00Z"), Instant.parse("2024-01-01T00:00:01Z"), "PT0.3S")
         assertCountMatches(Instant.MAX.minusSeconds(86_400), Instant.MAX, "PT5H")
+        assertCountMatches(Instant.parse("2024-01-01T00:00:00.5Z"), Instant.parse("2024-01-01T00:00:01Z"), "PT1S")
     }
 
     @Test

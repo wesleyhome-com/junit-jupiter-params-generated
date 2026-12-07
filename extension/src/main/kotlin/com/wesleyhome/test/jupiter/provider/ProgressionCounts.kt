@@ -10,8 +10,8 @@ import java.time.Period
 import java.time.ZoneOffset
 import java.time.temporal.TemporalAmount
 
-// How many values each progression gives. Null where the step doesn't move every value forward, or
-// is one the type can't take: creating the values decides what those give, as it always has.
+// How many values each progression gives. Null where a value isn't after the one before it, or the
+// step is one the type can't take: creating the values decides what those give, as it always has.
 
 internal fun countSteps(min: Instant, max: Instant, step: TemporalAmount): BigInteger? =
     step.fixedLength()?.let { countFixedSteps(min.nanos(), max.nanos(), it.nanos()) }
@@ -56,27 +56,41 @@ private const val DAYS_IN_400_YEARS = 146_097
  * of a shorter month stays clamped, so only stepping tells where the values fall. But the Gregorian
  * calendar repeats every 400 years, and a step moves a date 400 years later the same way. So once a
  * value falls on the same day of that cycle as an earlier one, the values after it repeat those since
- * the earlier one, a whole number of cycles later, and are counted from them without stepping.
+ * the earlier one, a whole number of cycles later, and are counted from them without stepping. Every
+ * value up to then was after the one before it, so every value after it is too.
  *
  * [epochDays] are the progression's values, as days, which fall on or before [lastDay].
  */
 private fun countCalendarSteps(step: Period, lastDay: Long, epochDays: () -> Sequence<Long>): BigInteger? {
-    if (step.toTotalMonths() < 0 || step.days < 0) {
-        return null
-    }
     val firstIndexOfDayInCycle = HashMap<Int, Int>()
     val days = ArrayList<Long>()
     for (day in epochDays()) {
+        if (days.isNotEmpty() && day <= days.last()) {
+            return null
+        }
         val earlier = firstIndexOfDayInCycle.putIfAbsent(Math.floorMod(day, DAYS_IN_400_YEARS), days.size)
         if (earlier != null) {
+            val repeating = days.subList(earlier, days.size)
             val cycle = day - days[earlier]
-            val repeats = days.subList(earlier, days.size).sumOf { Math.floorDiv(lastDay - it, cycle) }
-            return (days.size + repeats).toBigInteger()
+            fun countUpTo(last: Long) = days.size + repeating.sumOf { Math.floorDiv(last - it, cycle) }
+            val count = if (step.toTotalMonths() > 0) {
+                minOf(countUpTo(lastDay), countUpTo(firstDayItsMonthsOverflow(step) - 1) + 1)
+            } else {
+                countUpTo(lastDay)
+            }
+            return count.toBigInteger()
         }
         days += day
     }
     return days.size.toBigInteger()
 }
+
+/**
+ * Stepping from this day on throws once the months pass `LocalDate.MAX`, which ends the progression,
+ * even where the step's negative days would have brought the value back on or before it.
+ */
+private fun firstDayItsMonthsOverflow(step: Period): Long =
+    LocalDate.MAX.withDayOfMonth(1).minusMonths(step.toTotalMonths() - 1).toEpochDay()
 
 private val NANOS_PER_SECOND: BigInteger = BigInteger.valueOf(1_000_000_000)
 

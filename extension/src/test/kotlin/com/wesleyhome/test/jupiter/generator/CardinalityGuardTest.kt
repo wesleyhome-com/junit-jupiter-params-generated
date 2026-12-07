@@ -21,6 +21,7 @@ import com.wesleyhome.test.jupiter.annotations.number.IntSource
 import com.wesleyhome.test.jupiter.annotations.number.LongRangeSource
 import com.wesleyhome.test.jupiter.testkit.executionFailure
 import com.wesleyhome.test.jupiter.testkit.invocationCounts
+import com.wesleyhome.test.jupiter.testkit.invocationNames
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -153,6 +154,12 @@ class CardinalityGuardTest {
         assertRefused("monthlyLocalDateRange", "23999999988 invocations", "date" to "23999999988")
     }
 
+    /** A month on and a day back still moves every date forward, so it is counted too. */
+    @Test
+    fun testEveryMonthLessADayOfEveryLocalDateIsRefused() {
+        assertRefused("monthLessADayLocalDateRange", "24834999988 invocations", "date" to "24834999988")
+    }
+
     @Test
     fun testEveryHourOfEveryLocalDateTimeIsRefused() {
         assertRefused("localDateTimeRange", "17531639991216 invocations", "dateTime" to "17531639991216")
@@ -194,6 +201,22 @@ class CardinalityGuardTest {
         assertThat(executionFailure(HugeRangesFixture::class.java, "hugeRangeThenInvalidRange"))
             .isInstanceOf(IllegalArgumentException::class)
             .hasMessage("Min value [5] cannot be greater than max value [1]")
+    }
+
+    @Test
+    fun testEverySourceOnAParameterIsCountedAndGenerated() {
+        assertThat(invocationNames(Fixture::class.java, "twoSources")).isEqualTo(listOf("1", "2", "5"))
+        assertThat(executionFailure(Fixture::class.java, "twoSources", MAX_PERMUTATIONS_PROPERTY to "2"))
+            .isInstanceOf(TooManyPermutationsException::class)
+            .hasMessage(
+                "@GeneratedParametersTest would generate 3 invocations, above the maximum of 2: " +
+                    "value=3. Reduce the generated values, or raise $MAX_PERMUTATIONS_PROPERTY."
+            )
+    }
+
+    @Test
+    fun testARangeWithNoValuesCountsAsNone() {
+        assertThat(invocationCounts(Fixture::class.java, "emptyRanges")).isEqualTo(1L to 1L)
     }
 
     private fun assertRefused(methodName: String, total: String, vararg counts: Pair<String, String>) {
@@ -242,6 +265,12 @@ class CardinalityGuardTest {
         }
 
         @GeneratedParametersTest
+        fun monthLessADayLocalDateRange(
+            @LocalDateRangeSource(min = "MIN", max = "MAX", increment = "P1M-1D") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest
         fun localDateTimeRange(@LocalDateTimeRangeSource(min = "MIN", max = "MAX") dateTime: LocalDateTime) {
         }
 
@@ -282,6 +311,18 @@ class CardinalityGuardTest {
 
         @GeneratedParametersTest
         fun single(@IntSource([7]) value: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun twoSources(@IntRangeSource(min = 1, max = 2) @IntSource([5]) value: Int) {
+        }
+
+        /** Each min is above its max by less than a Double can tell, so the range passes as valid but is empty. */
+        @GeneratedParametersTest
+        fun emptyRanges(
+            @LongRangeSource(min = 4611686018428412415, max = 4611686018428411393) a: Long?,
+            @LongRangeSource(min = 4611686018428412415, max = 4611686018428411393) b: Long?
+        ) {
         }
 
         @GeneratedParametersTest

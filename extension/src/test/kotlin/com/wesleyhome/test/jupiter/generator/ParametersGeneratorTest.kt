@@ -112,7 +112,7 @@ class ParametersGeneratorTest {
                 TestParameter(name = "value", type = Int::class, annotations = listOf(UncountedSource()))
             )
         )
-        assertFailure { ParametersGenerator(testModel, maxPermutations = 2).parameters }
+        assertFailure { ParametersGenerator(testModel, maxPermutations = 2).arguments() }
             .hasMessage(
                 "@GeneratedParametersTest would generate 3 invocations, above the maximum of 2: value=3. " +
                     "Reduce the generated values, or raise $MAX_PERMUTATIONS_PROPERTY."
