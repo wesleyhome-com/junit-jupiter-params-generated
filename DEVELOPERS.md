@@ -45,8 +45,7 @@ Run from repository root.
 - Check test coverage against the gate (see [Coverage Gate](#coverage-gate)):
   - `./gradlew jacocoTestCoverageVerification`
 - Mutation-test some classes, then summarize the result (see [Mutation Testing](#mutation-testing)):
-  - `./gradlew pitest -PpitTargets=com.wesleyhome.test.jupiter.generator.ArgumentParameters`
-  - `bash .github/scripts/pitest-summary.sh`
+  - `./gradlew pitest -PpitTargets=com.wesleyhome.test.jupiter.generator.ArgumentParameters && bash .github/scripts/pitest-summary.sh`
 - Generate docs:
   - `./gradlew dokkaGenerate`
 
@@ -114,21 +113,22 @@ about 40%.
 
 [PIT](https://pitest.org) changes a class one small step at a time, such as negating a condition,
 moving a boundary, replacing a return value or removing a call, and runs the tests that cover the
-changed line against each of these mutants. A mutant that no test fails on survived. Reviewers run it
-on the classes a pull request changes, so the routine mutants come from a repeatable run rather than
-from whichever ones a reviewer thinks of. A run over every class, to find gaps in the tests that are
-already there, is planned separately.
+changed line against each of these mutants. A mutant that no test fails on survived. Reviewers run
+it on the classes a pull request changes, so the routine mutants come from a repeatable run rather
+than from whichever ones a reviewer thinks of. A run over every class, to find gaps in the tests
+that are already there, is planned separately.
 
 `pitest` isn't part of `build` or `check`, no CI job runs it, and it adds nothing to the published
 artifacts or POMs.
 
 ### Running It for a Pull Request
 
-From the repository root, name the classes to mutate as comma-separated globs, then print the summary:
+From the repository root, name the classes to mutate as comma-separated globs, then print the
+summary if `pitest` succeeded:
 
 ```bash
-./gradlew pitest -PpitTargets='com.wesleyhome.test.jupiter.generator.ArgumentParameters,com.wesleyhome.test.jupiter.generator.ArgumentParameters$*'
-bash .github/scripts/pitest-summary.sh
+./gradlew pitest -PpitTargets='com.wesleyhome.test.jupiter.generator.ArgumentParameters,com.wesleyhome.test.jupiter.generator.ArgumentParameters$*' \
+  && bash .github/scripts/pitest-summary.sh
 ```
 
 This lists the classes declared in the Kotlin files a pull request changes, each with its nested
@@ -136,27 +136,32 @@ classes and lambdas (`Name$*`), and each file's class for its top-level function
 
 ```bash
 targets=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*/src/main/kotlin/*.kt' | xargs awk '/^package /{p=$2; f=FILENAME; sub(/.*\//,"",f); sub(/\.kt$/,"",f); print p"."f"Kt"; print p"."f"Kt$*"} /^([a-z]+ )*(class|object|interface) /{for(i=1;i<=NF;i++) if($i~/^(class|object|interface)$/){n=p"."$(i+1); sub(/[^A-Za-z0-9_.].*/,"",n); print n; print n"$*"; break}}' | sort -u | paste -sd, -)
-./gradlew pitest -PpitTargets="$targets"
+./gradlew pitest -PpitTargets="$targets" && bash .github/scripts/pitest-summary.sh
 ```
 
 It finds the classes a file declares at the top level, on a line that starts with `class`, `object`
 or `interface`, or with modifiers such as `internal data class`. Add a class whose line starts with
-an annotation by hand. Avoid a bare `Name*`: `GeneratedParameter*` also matches the five
-`GeneratedParameters…` classes, which every test covers, and turns a one-minute run into twenty.
+an annotation by hand. When `targets` is empty, the pull request changes no Kotlin file under
+`src/main`, so there's nothing to mutate: `pitest` stops and asks for the classes. Avoid a bare
+`Name*`: `com.wesleyhome.test.jupiter.generator.GeneratedParameter*` also matches
+`GeneratedParameterLayout` and the four `GeneratedParameters…` classes in that package, which
+every test goes through, and turned a one-minute run into twenty.
 
 - **Modules.** `pitest` runs in `extension` (`:junit-jupiter-params-generated`) and
   `annotation-processor`, each against its own tests, and skips a module that has none of the
   classes. `validation` has no tests of its own, so its classes are mutated in both, and the summary
   counts a mutant as killed if either module's tests kill it.
-- **Tests.** PIT first runs every `*Test` class of the module once, to find the tests that cover each
-  line, then runs only those tests against each mutant. `-PpitTests` limits that first run to some
-  test classes, such as `-PpitTests=com.wesleyhome.test.jupiter.generator.ArgumentParametersTest`.
+- **Tests.** PIT first runs every `*Test` class of the module once, to find the tests that cover
+  each line, then runs only those tests against each mutant. `-PpitTests` limits that first run to
+  some test classes, such as
+  `-PpitTests=com.wesleyhome.test.jupiter.generator.ArgumentParametersTest`.
   That's quicker for a first look while writing a test, but a mutant that only another test class
   kills then shows as surviving or not covered: with `ArgumentParametersTest` alone, 10 of
   `ArgumentParameters`' 26 mutants did. Leave it out of a review's run.
 - **Reports.** Each module's reports go to `<module>/build/reports/pitest`: `index.html`, which
-  marks each mutant in the source, and `mutations.xml` and `mutations.csv` for scripts. A run
-  deletes the module's previous report, so a module it skips has none.
+  marks each mutant in the source, and `mutations.xml` and `mutations.csv` for scripts. Before it
+  starts, a run deletes every module's previous report, so a module it skips or doesn't reach has
+  none. The summary names each report it reads, with the time PIT wrote it.
 - **JUnit.** PIT runs the tests through the JUnit Platform with `pitest-junit5-plugin`, on the JUnit
   of the tests' runtime classpath, so `-PjunitVersion` and `-PkotlinRuntime` apply to it as they do
   to `test`. The tests that run fixtures through `EngineTestKit` work under it, and the minions get
@@ -196,7 +201,7 @@ NO_COVERAGE com.wesleyhome.test.jupiter.generator.ParametersGenerator.parameters
 - **survived:** every test that covers the line passed.
 - **no coverage:** no test runs the line.
 - Other statuses, such as `memory error`, are counted at the end of the first line when there are
-  any, followed by the [Kotlin compiler checks](#kotlin) it doesn't list.
+  any, followed by the surviving [Kotlin compiler checks](#kotlin) it doesn't list.
 
 Paste the summary into the review with a verdict for each line: a missing test, or an equivalent
 mutant and why. `bash .github/scripts/test/pitest-summary-test.sh` tests the script; pull request
@@ -233,8 +238,9 @@ PIT mutates bytecode, and the Kotlin compiler writes some bytecode that has no s
   only if the value can be null, and then the missing test is the one that passes the null. A
   `sequence { }` lambda calls `ResultKt::throwOnFailure` each time it resumes, and a sequence never
   resumes it with an exception. The summary counts the surviving removals of these calls at the end
-  of its first line instead of listing them. They aren't filtered with PIT's `avoidCallsTo`, because
-  that drops every other mutant on the same line too.
+  of its first line instead of listing them. It lists one that no test covers, since then no test
+  runs its line at all. They aren't filtered with PIT's `avoidCallsTo`, because that drops every
+  other mutant on the same line too.
 - **Marked `[inlined]`.** A line number past the end of its file, or a class named `$$inlined$`, is
   code the compiler copied in from an inline function, usually the standard library's, such as the
   `throwIndexOverflow` check of `mapIndexedNotNull` in the example above. The mutant changes that
@@ -246,9 +252,10 @@ PIT mutates bytecode, and the Kotlin compiler writes some bytecode that has no s
   generated code.
 
 Of the 255 mutants in the five runs [measured above](#running-it-for-a-pull-request) without
-`-PpitTests`, the summary counted 19 surviving removals of these checks instead of listing them, and marked 5 mutants
-`[inlined]`. One `invokeSuspend` return value was left to tell apart by hand. `avoidCallsTo` would
-also have dropped 11 other mutants on the null checks' lines, one of them a mutant no test covers.
+`-PpitTests`, the summary counted 18 surviving removals of these checks instead of listing them,
+listed 1 that no test covers, and marked 5 mutants `[inlined]`. One `invokeSuspend` return value
+was left to tell apart by hand. `avoidCallsTo` would also have dropped 11 other mutants on the null
+checks' lines, one of them a mutant no test covers.
 
 ### What PIT Doesn't Do
 
