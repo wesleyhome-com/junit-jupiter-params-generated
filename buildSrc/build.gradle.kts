@@ -16,5 +16,6 @@ repositories {
 dependencies {
     implementation(libs.kotlin.gradle.plugin)
     implementation(libs.dokka.gradle.plugin)
+    implementation(libs.pitest.gradle.plugin)
     implementation("com.vanniktech:gradle-maven-publish-plugin:0.37.0")
 }

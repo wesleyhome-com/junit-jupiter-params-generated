@@ -49,6 +49,12 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 - Renovate puts Kotlin updates in a pull request of their own instead of the group of routine
   updates (#181). A Kotlin update can change which Kotlin versions the published classes can
   target, so it's planned per release. The move to Kotlin 2.5 is planned for 4.2.0 (#182).
+- Reviewers can run [PIT](https://pitest.org) mutation testing on the classes a pull request
+  changes (#163): `./gradlew pitest -PpitTargets=<classes>`, then
+  `bash .github/scripts/pitest-summary.sh` for a summary to paste into the review. It covers
+  `extension`, `validation` and `annotation-processor`. It isn't part of `build` or `check`, no CI
+  job runs it, and the published artifacts and POMs don't change. DEVELOPERS.md describes how to
+  run it for a pull request and how to tell a real survivor from an equivalent mutant.
 
 ## [4.1.1] - 2026-11-24
 
