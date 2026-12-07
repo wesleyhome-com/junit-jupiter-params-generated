@@ -79,6 +79,8 @@ class DateTimeRangeIncrementTest {
         assertThat(invocationNames(Fixture::class.java, "aDayOnATime")).isEqualTo(listOf("09:00"))
         assertThat(invocationNames(Fixture::class.java, "aMonthLessADay"))
             .isEqualTo(listOf("2024-01-31", "2024-02-28", "2024-03-27", "2024-04-26"))
+        assertThat(invocationNames(Fixture::class.java, "aMonthLessADayFromTheLastDate"))
+            .isEqualTo(listOf(LocalDate.MAX.toString()))
     }
 
     private fun assertFailsWith(methodName: String, message: String) {
@@ -198,6 +200,12 @@ class DateTimeRangeIncrementTest {
         @GeneratedParametersTest(name = "{arguments}")
         fun aMonthLessADay(
             @LocalDateRangeSource(min = "2024-01-31", max = "2024-04-30", increment = "P1M-1D") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun aMonthLessADayFromTheLastDate(
+            @LocalDateRangeSource(min = "MAX", max = "MAX", increment = "P1M-1D") date: LocalDate
         ) {
         }
     }
