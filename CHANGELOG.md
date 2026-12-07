@@ -17,6 +17,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   such as `Requested element count -4 is less than zero.` `0` failed every test as generating too
   many invocations. Both now fail with a message naming the setting and its value, such as
   `com.wesleyhome.test.jupiter.max.permutations must be at least 1, but was [-5]`.
+- **A NaN or infinite numeric range argument is reported by name** (#132). An infinite or NaN `min`,
+  `max` or `increment` in `@DoubleRangeSource` or `@FloatRangeSource` passed the annotation
+  processor, then failed at run time with an error that named neither the annotation nor the
+  argument: `Character I is neither a decimal digit number, decimal point, nor "e" notation
+  exponential mark.` A NaN `min` was reported as `Min value [NaN] cannot be greater than max value
+  [1.0]`. Each now fails, at compile time with the annotation processor and at run time, with a
+  message naming the argument and its value, such as `Max value [Infinity] must be a finite number`.
+  That replaces the message a few of them got before, such as `Increment must be greater than zero`
+  for an increment of `Double.NEGATIVE_INFINITY`.
 
 ### Build and docs
 
