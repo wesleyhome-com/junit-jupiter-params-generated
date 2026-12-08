@@ -9,6 +9,8 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+## [4.1.2] - 2026-12-08
+
 ### Fixed
 
 - **A `com.wesleyhome.test.jupiter.max.permutations` below 1 is reported as a bad setting** (#133).
@@ -424,7 +426,8 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 See the [3.0.0 release](https://github.com/wesleyhome-com/junit-jupiter-params-generated/releases/tag/junit-jupiter-params-generated-3.0.0)
 and the repository's tags.
 
-[Unreleased]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.1...HEAD
+[Unreleased]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.2...HEAD
+[4.1.2]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.1...v4.1.2
 [4.1.1]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/junit-jupiter-params-generated-3.0.0...v4.0.0
