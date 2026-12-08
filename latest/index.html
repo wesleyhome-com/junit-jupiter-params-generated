@@ -44,7 +44,7 @@
         </button>
         <div class="navigation-controls--break ui-kit_mobile-only"></div>
         <div class="library-version" id="library-version">
-4.1.1        </div>
+4.1.2        </div>
         <div class="navigation-controls">
             <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button"
                     type="button">Switch theme
@@ -129,7 +129,7 @@
             <tr>
               <td>Kotlin/JVM</td>
               <td>2.2+</td>
-              <td>2.4.21, with the full suite re-run on <code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">kotlin-stdlib</code> and <code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">kotlin-reflect</code> 2.2.21, and Kotlin 2.2.21 projects built against it: Gradle with and without Spring Boot 4.0.9's dependency management, and Maven</td>
+              <td>2.4.21, with the full suite re-run on <code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">kotlin-stdlib</code> and <code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">kotlin-reflect</code> 2.2.21, and Kotlin 2.2.21 projects built against it: Gradle with and without Spring Boot 4.0.9's dependency management, and Maven</td>
             </tr>
             <tr>
               <td>KSP, for the annotation processor</td>
@@ -148,7 +148,7 @@
             </tr>
             <tr>
               <td>Maven</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">test</code> scope for the extension</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">test</code> scope for the extension</td>
               <td>3.9.11, and the CI runner's</td>
             </tr>
           </tbody>
@@ -213,7 +213,7 @@
           <p class="paragraph">Only the uppercase words are keywords; <code class="lang-kotlin">min</code> and <code class="lang-kotlin">Max</code> are parsed like any other value.</p>
         </li>
         <li>
-          <p class="paragraph">A range can run all the way to <code class="lang-kotlin">MAX</code> and stops at the last value instead of overflowing. Mind the step, though:   <code class="lang-kotlin">min = &quot;MIN&quot;, max = &quot;MAX&quot;</code> a day at a time is about 730 billion dates.</p>
+          <p class="paragraph">A range can run all the way to <code class="lang-kotlin">MAX</code> and stops at the last value instead of overflowing. Mind the step, though:   <code class="lang-kotlin">min = &quot;MIN&quot;, max = &quot;MAX&quot;</code> a day at a time is about 730 billion dates, which the   #parameter-combinations refuses before creating any.</p>
         </li>
         <li>
           <p class="paragraph">Dates near the edges can be written out too. The default formats accept the year 0 and negative years, as in   <code class="lang-kotlin">-0500-03-15</code>. A year always has at least four digits, and one with more than four needs its sign, as in   <code class="lang-kotlin">+10000-01-01</code>.</p>
@@ -228,6 +228,48 @@
           <p class="paragraph"><code class="lang-kotlin">@RandomInstantSource</code> doesn't take the keywords, because it picks values by epoch millisecond, which can't   reach <code class="lang-kotlin">Instant.MIN</code> or <code class="lang-kotlin">Instant.MAX</code>.</p>
         </li>
       </ul>
+      <h3 class="">Date and Time Increments</h3>
+      <p class="paragraph">A date or time range's <code class="lang-kotlin">increment</code> is either an ISO-8601 period, such as <code class="lang-kotlin">P1D</code> or <code class="lang-kotlin">P1M</code>, or a duration, such as <code class="lang-kotlin">PT30M</code>, not both at once. It defaults to a day for <code class="lang-kotlin">@LocalDateRangeSource</code> and an hour for the others. Each type takes only the units it can add:</p>
+      <div class="table--container">
+        <table>
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Units</th>
+              <th>Example</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">@LocalDateRangeSource</code></td>
+              <td>days, weeks, months, years</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">P1W</code>, <code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">P1M</code></td>
+            </tr>
+            <tr>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">@LocalTimeRangeSource</code></td>
+              <td>hours, minutes, seconds</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">PT15M</code></td>
+            </tr>
+            <tr>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">@InstantRangeSource</code></td>
+              <td>days, hours, minutes, seconds</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">P1D</code>, <code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">PT1H</code></td>
+            </tr>
+            <tr>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">@LocalDateTimeRangeSource</code></td>
+              <td>any of them</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">P1M</code>, <code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">PT1H</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="paragraph">The increment has to move each value forward. Zero and negative increments are refused, and so is a period whose parts pull against each other until a step stops moving forward, such as <code class="lang-kotlin">P1M-30D</code>. For values in descending order, give a positive increment with <code class="lang-kotlin">ascending = false</code>:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-kotlin" theme="idea">@GeneratedParametersTest<br>fun countdown(@LocalTimeRangeSource(min = &quot;09:00&quot;, max = &quot;10:00&quot;, increment = &quot;PT15M&quot;, ascending = false) time: LocalTime) {<br>    // 10:00, 09:45, 09:30, 09:15, 09:00<br>}</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <p class="paragraph">The annotation processor reports a bad increment at compile time, except a period that only stops moving forward partway through the range, which is found when the values are created.</p>
       <h2 class="">Parameter Combinations</h2>
       <p class="paragraph">When multiple parameters are generated, the extension uses a <strong>Cartesian product</strong>.</p>
       <p class="paragraph">Invocation count:</p>
@@ -243,7 +285,7 @@
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
       <p class="paragraph">CI warning: two larger ranges can multiply quickly (for example, <code class="lang-kotlin">100 x 100 = 10,000</code> invocations).</p>
-      <p class="paragraph">A product above one million invocations is refused before any test runs, with a message naming each parameter and its option count. Raise or lower that with a configuration parameter:</p>
+      <p class="paragraph">A product above one million invocations is refused before any test runs, with a message naming each parameter and its option count. Raise or lower that with a configuration parameter, a whole number of at least 1:</p>
       <div class="sample-container">
         <pre><code class="block lang-properties" theme="idea"># junit-platform.properties<br>com.wesleyhome.test.jupiter.max.permutations=5000000</code></pre>
 <span class="copy-tooltip">
@@ -409,23 +451,23 @@
           </thead>
           <tbody>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">{index}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">{index}</code></td>
               <td>the 1-based invocation number</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">{arguments}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">{arguments}</code></td>
               <td>the generated values, comma separated</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">{argumentsWithNames}</code></td>
-              <td>the generated values as <code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">name=value</code>, comma separated</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">{argumentsWithNames}</code></td>
+              <td>the generated values as <code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">name=value</code>, comma separated</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">{displayName}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">{displayName}</code></td>
               <td>the test method's own display name</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">{0}</code>, <code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">{1}</code>, ...</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">{0}</code>, <code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">{1}</code>, ...</td>
               <td>a single generated value, by position</td>
             </tr>
           </tbody>
@@ -616,7 +658,10 @@
       <p class="paragraph">Generation model:</p>
       <ul>
         <li>
-          <p class="paragraph">Parameter value lists are generated eagerly per parameter.</p>
+          <p class="paragraph">Range sources count their values first. If the product of the counts is above the   #parameter-combinations, the test fails with the ceiling's message before any values are   created, so a range too large to run can't exhaust memory.</p>
+        </li>
+        <li>
+          <p class="paragraph">Below the ceiling, each parameter's values are created once, up front.</p>
         </li>
         <li>
           <p class="paragraph">Test invocations are iterated lazily across the Cartesian product.</p>
@@ -640,7 +685,7 @@
           <thead>
             <tr>
               <th>Concern</th>
-              <th><code class="org.jetbrains.dokka.pages.commenttable@3b56fb7d lang-kotlin">@MethodSource</code></th>
+              <th><code class="org.jetbrains.dokka.pages.commenttable@420d1469 lang-kotlin">@MethodSource</code></th>
               <th>Generated Sources</th>
             </tr>
           </thead>
