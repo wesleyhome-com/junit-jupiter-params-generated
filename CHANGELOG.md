@@ -9,6 +9,11 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Build and docs
+
+- KSP 2.3.15, Dokka 2.3.1 and Gradle 9.9.3. The annotation processor's POM asks for
+  `symbol-processing-api` 2.3.15.
+
 ## [4.1.2] - 2026-12-08
 
 ### Fixed
