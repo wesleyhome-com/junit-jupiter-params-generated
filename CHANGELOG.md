@@ -9,6 +9,11 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Build and docs
+
+- Kotlin 2.5.0 (#182). The POMs ask for `kotlin-stdlib` and `kotlin-reflect` 2.5.0, up from 2.4.21.
+  The published classes are still built for Kotlin 2.2, so Kotlin 2.2 projects can still use them.
+
 ## [4.1.2] - 2026-12-08
 
 ### Fixed
