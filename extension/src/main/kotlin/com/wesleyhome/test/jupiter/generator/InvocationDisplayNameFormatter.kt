@@ -90,23 +90,29 @@ internal class InvocationDisplayNameFormatter private constructor(
                 target.append(values[i].display())
             }
         }
+    }
+}
 
-        /** As `@ParameterizedTest` shows an argument, so the two kinds of test read alike. */
-        private fun Any?.display(): String = if (this == null) "null" else try {
-            when (this) {
-                is Array<*> -> contentDeepToString()
-                is IntArray -> contentToString()
-                is LongArray -> contentToString()
-                is ByteArray -> contentToString()
-                is ShortArray -> contentToString()
-                is CharArray -> contentToString()
-                is BooleanArray -> contentToString()
-                is FloatArray -> contentToString()
-                is DoubleArray -> contentToString()
-                else -> toString()
-            }
-        } catch (e: Exception) {
-            "${javaClass.name}@${Integer.toHexString(System.identityHashCode(this))}"
+/**
+ * A generated value as `@ParameterizedTest` shows an argument, so the two kinds of test read
+ * alike. A Java `toString()` can return null despite its Kotlin signature.
+ */
+internal fun Any?.display(): String = if (this == null) "null" else try {
+    when (this) {
+        is Array<*> -> contentDeepToString()
+        is IntArray -> contentToString()
+        is LongArray -> contentToString()
+        is ByteArray -> contentToString()
+        is ShortArray -> contentToString()
+        is CharArray -> contentToString()
+        is BooleanArray -> contentToString()
+        is FloatArray -> contentToString()
+        is DoubleArray -> contentToString()
+        else -> {
+            val text: String? = toString()
+            text ?: "null"
         }
     }
+} catch (e: Exception) {
+    "${javaClass.name}@${Integer.toHexString(System.identityHashCode(this))}"
 }

@@ -6,11 +6,15 @@ import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
+import assertk.assertions.matches
 import com.wesleyhome.test.jupiter.GeneratedParametersReport
 import com.wesleyhome.test.jupiter.MAX_PERMUTATIONS_PROPERTY
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
+import com.wesleyhome.test.jupiter.annotations.StringSource
+import com.wesleyhome.test.jupiter.annotations.ValuesFrom
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
 import com.wesleyhome.test.jupiter.testkit.executionFailure
+import com.wesleyhome.test.jupiter.testkit.invocationCounts
 import com.wesleyhome.test.jupiter.testkit.reportEntries
 import org.junit.jupiter.api.Test
 
@@ -79,6 +83,32 @@ class ReportEntryTest {
         )
     }
 
+    /** JUnit refused a blank value, which failed the invocation before the test body ran. */
+    @Test
+    fun testBlankValuesAreQuotedAndTheirInvocationsRun() {
+        val enabled = arrayOf(summary to "false", values to "true")
+        assertThat(reportEntries(Fixture::class.java, "blankValues", *enabled).map { it["generated.value"] })
+            .isEqualTo(listOf("\"\"", "\" \"", "\"\\t\\n\\r\"", "\"\\u2003\"", "\u00A0", "x"))
+        assertThat(invocationCounts(Fixture::class.java, "blankValues", *enabled)).isEqualTo(6L to 6L)
+    }
+
+    @Test
+    fun testArraysAreReportedByContent() {
+        assertThat(reportEntries(Fixture::class.java, "arrays", summary to "false", values to "true")).isEqualTo(
+            listOf(mapOf("generated.ints" to "[1, 2, 3]", "generated.strings" to "[a, b]"))
+        )
+    }
+
+    @Test
+    fun testAThrowingOrNullToStringDoesNotFailTheInvocation() {
+        val enabled = arrayOf(summary to "false", values to "true")
+        val reported = reportEntries(Fixture::class.java, "awkwardToString", *enabled).map { it.getValue("generated.value") }
+        assertThat(reported).hasSize(2)
+        assertThat(reported[0]).matches(Regex("""${Regex.escape(Exploding::class.java.name)}@\p{XDigit}+"""))
+        assertThat(reported[1]).isEqualTo("null")
+        assertThat(invocationCounts(Fixture::class.java, "awkwardToString", *enabled)).isEqualTo(2L to 2L)
+    }
+
     @Test
     fun testAMalformedFlagIsReported() {
         assertThat(executionFailure(Fixture::class.java, "product", summary to "yes please"))
@@ -123,5 +153,32 @@ class ReportEntryTest {
             testInfo: org.junit.jupiter.api.TestInfo
         ) {
         }
+
+        @GeneratedParametersTest(name = "{index}")
+        fun blankValues(@StringSource(["", " ", "\t\n\r", " ", " ", "x"]) value: String) {
+        }
+
+        @GeneratedParametersTest(name = "{index}")
+        fun arrays(@ValuesFrom("ints") ints: IntArray, @ValuesFrom("strings") strings: Array<String>) {
+        }
+
+        @GeneratedParametersTest(name = "{index}")
+        fun awkwardToString(@ValuesFrom("awkward") value: Any) {
+        }
+
+        companion object {
+            @JvmStatic
+            fun ints() = listOf(intArrayOf(1, 2, 3))
+
+            @JvmStatic
+            fun strings() = listOf(arrayOf("a", "b"))
+
+            @JvmStatic
+            fun awkward() = listOf(Exploding(), NullToString())
+        }
+    }
+
+    class Exploding {
+        override fun toString(): String = throw IllegalStateException("toString exploded")
     }
 }
