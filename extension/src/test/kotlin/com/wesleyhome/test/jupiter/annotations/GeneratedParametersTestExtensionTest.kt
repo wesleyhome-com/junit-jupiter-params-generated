@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.params.ParameterizedTest
+import java.util.Optional
 import kotlin.reflect.full.declaredFunctions
 import kotlin.reflect.full.hasAnnotation
 import kotlin.reflect.jvm.javaMethod
@@ -32,13 +33,15 @@ class GeneratedParametersTestExtensionTest {
 
     @GeneratedParametersTest
     fun testSupportsTestTemplate(isPresent: Boolean, isAnnotated: Boolean, isParameterizedTest: Boolean) {
-        every { context.testMethod.isPresent } returns isPresent
-        if (isPresent) {
+        if (!isPresent) {
+            every { context.testMethod } returns Optional.empty()
+        } else {
             val testFunction = this::class.declaredFunctions
                 .filter { it.hasAnnotation<Disabled>() }
                 .filter { it.hasAnnotation<GeneratedParametersTest>() == isAnnotated }
                 .firstOrNull { it.hasAnnotation<ParameterizedTest>() == isParameterizedTest }
             val method = testFunction?.javaMethod!!
+            every { context.testMethod } returns Optional.of(method)
             every { context.requiredTestMethod } returns method
             if (isAnnotated && !isParameterizedTest) {
                 every { context.requiredTestClass } returns this::class.java
