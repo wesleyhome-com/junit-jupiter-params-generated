@@ -9,6 +9,18 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Display names show a primitive array's contents, and a value whose `toString()` throws no longer
+  aborts the run** (#113). A primitive array value, such as an `IntArray` from `@ValuesFrom`, was
+  named by its identity hash, as in `[1] value=[I@642614b7`, which changed on every run, so test
+  history tools saw a new test each time. It's now named by its contents, `[1] value=[1, 2, 3]`, as
+  `@ParameterizedTest` names it. Arrays of objects were already named by their contents, and still
+  are. A value whose `toString()` threw failed the whole test method with that exception, such as
+  `IllegalStateException: toString exploded`: the invocations before it passed, and it and every
+  one after it never ran. Such a value is now named by its class and identity hash, such as
+  `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs.
+
 ### Build and docs
 
 - KSP 2.3.15, Dokka 2.3.1 and Gradle 9.9.3. The annotation processor's POM asks for
