@@ -9,6 +9,21 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Fixed
+
+- **A display name that comes out blank no longer drops the rest of the test's invocations**
+  (#111). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
+  the whole test method with `PreconditionViolationException: displayName must not be null or
+  blank`. The invocations before it passed, and every one after it never ran, with nothing in the
+  report to say so. With `name = "{0}"` and `@StringSource(["x", "", "y"])`, `x` ran, the method
+  failed at `""`, and `y` was never run. A value of `" "` or `"\t"` did the same, since trailing
+  whitespace is trimmed from the name. Such an invocation is now named after its index, such as
+  `[2]`, and runs, as do the ones after it. `{arguments}` on a test with no generated parameters,
+  which failed the same way, now names its one invocation `[1]`. A `name` that is blank as written,
+  such as `name = ""` or `name = "   "`, fails the test before any invocation with
+  `Configuration error: @GeneratedParametersTest on method [...] must be declared with a non-empty
+  name.`, as `@ParameterizedTest` does, and the annotation processor reports it at compile time.
+
 ### Build and docs
 
 - KSP 2.3.15, Dokka 2.3.1 and Gradle 9.9.3. The annotation processor's POM asks for
