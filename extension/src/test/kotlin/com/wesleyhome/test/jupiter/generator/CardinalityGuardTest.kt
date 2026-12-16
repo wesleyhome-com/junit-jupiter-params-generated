@@ -14,6 +14,7 @@ import com.wesleyhome.test.jupiter.annotations.datetime.InstantRangeSource
 import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateRangeSource
 import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateTimeRangeSource
 import com.wesleyhome.test.jupiter.annotations.datetime.LocalTimeRangeSource
+import com.wesleyhome.test.jupiter.annotations.datetime.RandomInstantSource
 import com.wesleyhome.test.jupiter.annotations.number.DoubleRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.FloatRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
@@ -195,6 +196,29 @@ class CardinalityGuardTest {
         assertRefused("valueClassRange", "more invocations than can be counted", "money" to "9223372036854775808")
     }
 
+    @Test
+    fun testARandomSourceWithAHugeSizeIsRefused() {
+        assertRefused("hugeRandomInstants", "2147483647 invocations", "instant" to "2147483647")
+    }
+
+    /** An offset range is counted from its size alone, and the null of a nullable parameter with it. */
+    @Test
+    fun testANullableOffsetRandomSourceWithAHugeSizeIsRefused() {
+        assertRefused("hugeOffsetRandomInstants", "2147483648 invocations", "instant" to "2147483648")
+    }
+
+    @Test
+    fun testARandomSourceIsCountedIntoTheProduct() {
+        assertRefused("randomInstantsTimesARange", "1001000 invocations", "instant" to "1001", "value" to "1000")
+    }
+
+    @Test
+    fun testAnInvalidRandomSourceAfterAHugeRangeIsReportedFirst() {
+        assertThat(executionFailure(HugeRangesFixture::class.java, "hugeRangeThenInvalidRandomInstants"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("[size] must be greater than 0")
+    }
+
     /** Every parameter's own error still comes before the ceiling, as when every range was built first. */
     @Test
     fun testAnInvalidParameterAfterAHugeRangeIsReportedFirst() {
@@ -306,6 +330,34 @@ class CardinalityGuardTest {
         fun hugeRangeThenInvalidRange(
             @IntRangeSource(min = 0, max = Int.MAX_VALUE) first: Int,
             @IntRangeSource(min = 5, max = 1) second: Int
+        ) {
+        }
+
+        @GeneratedParametersTest
+        fun hugeRandomInstants(
+            @RandomInstantSource(min = "2024-01-01T00:00:00Z", max = "2024-12-31T00:00:00Z", size = Int.MAX_VALUE)
+            instant: Instant
+        ) {
+        }
+
+        @GeneratedParametersTest
+        fun hugeOffsetRandomInstants(
+            @RandomInstantSource(min = "-P1D", max = "P1D", useOffset = true, size = Int.MAX_VALUE) instant: Instant?
+        ) {
+        }
+
+        @GeneratedParametersTest
+        fun randomInstantsTimesARange(
+            @RandomInstantSource(min = "2024-01-01T00:00:00Z", max = "2024-12-31T00:00:00Z", size = 1001)
+            instant: Instant,
+            @IntRangeSource(min = 1, max = 1000) value: Int
+        ) {
+        }
+
+        @GeneratedParametersTest
+        fun hugeRangeThenInvalidRandomInstants(
+            @IntRangeSource(min = 0, max = Int.MAX_VALUE) first: Int,
+            @RandomInstantSource(min = "2024-01-01T00:00:00Z", max = "2024-12-31T00:00:00Z", size = 0) second: Instant
         ) {
         }
     }
