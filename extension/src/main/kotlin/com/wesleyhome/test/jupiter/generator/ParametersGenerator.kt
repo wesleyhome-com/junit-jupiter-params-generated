@@ -62,6 +62,9 @@ internal class ParametersGenerator(
      * the default providers handle belongs to another resolver, not to us.
      */
     private fun optionsFor(testParameter: TestParameter, declaredName: String): CountedOptions? {
+        if (!generates(testParameter)) {
+            return null
+        }
         val annotatedProviders = testParameter.annotations.mapNotNull { annotation ->
             val annotationClass = annotation.annotationClass
             val sourceProvider: SourceProvider = annotationClass.findAnnotation() ?: return@mapNotNull null
@@ -76,9 +79,6 @@ internal class ParametersGenerator(
             .ifEmpty { DataProviderRegistry.defaultDataProviders }
             .filter { it.providesDataFor(testParameter) }
         val values = if (providers.isEmpty()) {
-            if (annotatedProviders.isEmpty()) {
-                return null
-            }
             valueClassOptionsFor(testParameter, annotatedProviders) ?: throw InvalidParameterException(testParameter)
         } else {
             providers.map { optionsFrom(it, testParameter, declaredName) }.reduce(CountedOptions::plus)
@@ -117,6 +117,13 @@ internal class ParametersGenerator(
             providers.map { CountedOptions.from(it, underlying) }.reduce(CountedOptions::plus)
         }
         return raws.map { raw -> if (raw == null || raw is RejectedValue) raw else shape.wrap(raw) }
+    }
+
+    companion object {
+        /** Whether [parameters] includes [testParameter], decided without creating a provider or a value. */
+        fun generates(testParameter: TestParameter): Boolean =
+            testParameter.annotations.any { it.annotationClass.findAnnotation<SourceProvider>() != null } ||
+                DataProviderRegistry.defaultDataProviders.any { it.providesDataFor(testParameter) }
     }
 }
 
