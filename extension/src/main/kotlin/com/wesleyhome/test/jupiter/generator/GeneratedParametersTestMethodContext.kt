@@ -158,7 +158,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         if (isMarkedNullable) return false
         val classifier = classifier
         if (classifier is KTypeParameter) return classifier.upperBounds.any { it.refusesNull() }
-        val shape = ValueClassShape.of(this) ?: return classifier is KClass<*>
+        val shape = ValueClassShape.of(this) ?: return true
         return shape.underlyingType.refusesNull()
     }
 
