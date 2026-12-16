@@ -71,7 +71,7 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   base class. `T` now takes the type the test class binds it to, through any number of classes in
   between, or its upper bound when nothing binds it, such as `Any` on a generic function. Without a
   source annotation, a `T` parameter is left to other parameter resolvers, even when it's bound to
-  `Boolean` or an enum, so it doesn't make `@RepeatedTest` refused (#140) either.
+  `Boolean` or an enum, and a `@RepeatedTest` method isn't refused for one (#140).
 - **A test function with an extension receiver or context parameters gets its generated values in
   the right places, and a `@JvmOverloads` test fails with a reason** (#136). The generated values
   were matched to the JVM parameters by Kotlin value-parameter position, but a receiver or a context
