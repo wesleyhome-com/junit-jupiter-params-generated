@@ -93,7 +93,7 @@ class InvocationDisplayNameFormatterTest {
     @Test
     fun testNestedArraysAreRenderedByContent() {
         val single = layoutOf(intArrayOf(0), "value")
-        assertThat(format("{0}", arrayOf(arrayOf(intArrayOf(1), arrayOf("a"))), single)).isEqualTo("[[1], [a]]")
+        assertThat(format("{0}", arrayOf(arrayOf<Any>(intArrayOf(1), arrayOf("a"))), single)).isEqualTo("[[1], [a]]")
     }
 
     @Test
