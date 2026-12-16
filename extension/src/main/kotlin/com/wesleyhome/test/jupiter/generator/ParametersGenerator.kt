@@ -63,6 +63,9 @@ internal class ParametersGenerator(
      * generated, as one typed by a type parameter isn't.
      */
     private fun optionsFor(testParameter: TestParameter, declaredName: String, byDefault: Boolean): CountedOptions? {
+        if (!generates(testParameter, byDefault)) {
+            return null
+        }
         val annotatedProviders = testParameter.annotations.mapNotNull { annotation ->
             val annotationClass = annotation.annotationClass
             val sourceProvider: SourceProvider = annotationClass.findAnnotation() ?: return@mapNotNull null
@@ -74,12 +77,9 @@ internal class ParametersGenerator(
             createInstance(annotationClass.qualifiedName!!, providerClass as KClass<ParameterDataProvider<Any>>)
         }
         val providers = annotatedProviders
-            .ifEmpty { if (byDefault) DataProviderRegistry.defaultDataProviders else emptyList() }
+            .ifEmpty { DataProviderRegistry.defaultDataProviders }
             .filter { it.providesDataFor(testParameter) }
         val values = if (providers.isEmpty()) {
-            if (annotatedProviders.isEmpty()) {
-                return null
-            }
             valueClassOptionsFor(testParameter, annotatedProviders) ?: throw InvalidParameterException(testParameter)
         } else {
             providers.map { optionsFrom(it, testParameter, declaredName) }.reduce(CountedOptions::plus)
@@ -118,6 +118,18 @@ internal class ParametersGenerator(
             providers.map { CountedOptions.from(it, underlying) }.reduce(CountedOptions::plus)
         }
         return raws.map { raw -> if (raw == null || raw is RejectedValue) raw else shape.wrap(raw) }
+    }
+
+    companion object {
+        /** The parameters of [testModel] that [parameters] includes, decided without creating a provider or a value. */
+        fun generatedIn(testModel: TestModel): List<TestParameter> =
+            testModel.testParameters.filterIndexed { index, parameter ->
+                generates(parameter, index !in testModel.sourcedOnly)
+            }
+
+        private fun generates(testParameter: TestParameter, byDefault: Boolean): Boolean =
+            testParameter.annotations.any { it.annotationClass.findAnnotation<SourceProvider>() != null } ||
+                byDefault && DataProviderRegistry.defaultDataProviders.any { it.providesDataFor(testParameter) }
     }
 }
 

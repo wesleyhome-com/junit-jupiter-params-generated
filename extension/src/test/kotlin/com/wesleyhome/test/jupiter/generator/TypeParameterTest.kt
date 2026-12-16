@@ -67,6 +67,25 @@ class TypeParameterTest {
             .hasMessage("Unable to find a suitable data provider for parameter [value] with type 'kotlin.Any'")
     }
 
+    /** A receiver or a context parameter comes first on the JVM; the value parameters after it are still bound. */
+    @Test
+    fun testATypeParameterAfterAReceiverOrAContextParameterIsBound() {
+        assertThat(invocationNames(LeadingFixture::class.java, "receiver")).containsExactly("1", "2")
+        assertThat(invocationNames(LeadingFixture::class.java, "inContext")).containsExactly("1", "2")
+    }
+
+    @Test
+    fun testAnUnannotatedTypeParameterAfterAReceiverIsStillLeftToAnotherResolver() {
+        assertThat(invocationNames(LeadingFixture::class.java, "flagAfterReceiver")).containsExactly("1", "2")
+    }
+
+    /** `F` is bound to Boolean, but a receiver or a context parameter is never generated, whatever its type. */
+    @Test
+    fun testAReceiverOrAContextParameterTypedByATypeParameterIsNotGenerated() {
+        assertThat(invocationNames(LeadingFixture::class.java, "typedReceiver")).containsExactly("1", "2")
+        assertThat(invocationNames(LeadingFixture::class.java, "typedContext")).containsExactly("1", "2")
+    }
+
     class ObjectResolver : ParameterResolver {
         override fun supportsParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext) =
             parameterContext.parameter.type == Any::class.java
@@ -117,6 +136,37 @@ class TypeParameterTest {
     }
 
     class BooleanContractFixture : FlagContract<Boolean>()
+
+    abstract class LeadingContract<V, F> {
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        @GeneratedParametersTest(name = "{arguments}")
+        fun String.receiver(@IntSource([1, 2]) value: V) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        context(greeting: String)
+        @GeneratedParametersTest(name = "{arguments}")
+        fun inContext(@IntSource([1, 2]) value: V) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class, ObjectResolver::class)
+        @GeneratedParametersTest(name = "{arguments}")
+        fun String.flagAfterReceiver(@IntSource([1, 2]) count: Int, flag: F) {
+        }
+
+        @ExtendWith(ObjectResolver::class)
+        @GeneratedParametersTest(name = "{arguments}")
+        fun F.typedReceiver(@IntSource([1, 2]) count: Int) {
+        }
+
+        @ExtendWith(ObjectResolver::class)
+        context(flag: F)
+        @GeneratedParametersTest(name = "{arguments}")
+        fun typedContext(@IntSource([1, 2]) count: Int) {
+        }
+    }
+
+    class LeadingFixture : LeadingContract<Int, Boolean>()
 
     class MethodLevelFixture {
         @ExtendWith(ObjectResolver::class)

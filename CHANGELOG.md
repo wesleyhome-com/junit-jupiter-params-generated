@@ -71,7 +71,28 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   base class. `T` now takes the type the test class binds it to, through any number of classes in
   between, or its upper bound when nothing binds it, such as `Any` on a generic function. Without a
   source annotation, a `T` parameter is left to other parameter resolvers, even when it's bound to
-  `Boolean` or an enum.
+  `Boolean` or an enum, so it doesn't make `@RepeatedTest` refused (#140) either.
+- **A test function with an extension receiver or context parameters gets its generated values in
+  the right places, and a `@JvmOverloads` test fails with a reason** (#136). The generated values
+  were matched to the JVM parameters by Kotlin value-parameter position, but a receiver or a context
+  parameter comes first on the JVM. In `fun Int.t(@IntSource([1, 2]) v: Int)`, the value went to the
+  receiver, and each invocation failed with `No ParameterResolver registered for parameter [int v]`,
+  or with `Discovered multiple competing ParameterResolvers for parameter [int $this$t]` when another
+  resolver supplied the receiver. `@WithNull` on an `Int?` after a receiver of type `Int` failed with
+  `@WithNull cannot be applied to [v]: int cannot hold null`. Both now work, and the receiver or
+  context parameter is left to other parameter resolvers, as it always was when nothing was
+  generated. The overloads `@JvmOverloads` adds also carry `@GeneratedParametersTest`, and each one
+  failed with a bare `NullPointerException`; it now fails with `@GeneratedParametersTest can't run
+  [...]: Kotlin reflection doesn't describe it, as happens for the overloads @JvmOverloads adds.
+  Remove @JvmOverloads from the test.` The full overload runs as before.
+- **`@RepeatedTest` on a `@GeneratedParametersTest` method that generates parameters is refused up
+  front** (#140). Both annotations added invocations to the same method, and the repetitions had no
+  values for the generated parameters, so each failed with `No ParameterResolver registered for
+  parameter [int v]` while the generated invocations ran. The test now fails before anything runs,
+  as it does with `@ParameterizedTest`, with `Test annotated with @GeneratedParametersTest cannot be
+  annotated with @RepeatedTest: its repetitions can't resolve the generated parameters [v]`. A
+  method that generates no parameters runs its repetitions and its one generated invocation as
+  before.
 
 ### Build and docs
 
