@@ -98,10 +98,24 @@ internal class InvocationDisplayNameFormatter private constructor(
             }
         }
 
-        private fun Any?.display(): String = when (this) {
-            null -> "null"
-            is Array<*> -> contentDeepToString()
-            else -> toString()
+        /** As `@ParameterizedTest` shows an argument, so the two kinds of test read alike. */
+        private fun Any?.display(): String = if (this == null) "null" else try {
+            when (this) {
+                is Array<*> -> contentDeepToString()
+                is IntArray -> contentToString()
+                is LongArray -> contentToString()
+                is ByteArray -> contentToString()
+                is ShortArray -> contentToString()
+                is CharArray -> contentToString()
+                is BooleanArray -> contentToString()
+                is FloatArray -> contentToString()
+                is DoubleArray -> contentToString()
+                else -> toString()
+            }
+        } catch (e: Throwable) {
+            // JUnit's StringUtils.nullSafeToString rethrows only what can't be recovered from.
+            if (e is OutOfMemoryError) throw e
+            "${javaClass.name}@${Integer.toHexString(System.identityHashCode(this))}"
         }
     }
 }
