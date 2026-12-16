@@ -1,8 +1,10 @@
 package com.wesleyhome.test.jupiter.generator
 
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import assertk.assertions.matches
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
@@ -28,6 +30,20 @@ class ArgumentDisplayTest {
         assertThat(names[0]).isEqualTo("[1] value=fine")
         assertThat(names[1]).matches(Regex("""\[2] value=${Regex.escape(Exploding::class.java.name)}@\p{XDigit}+"""))
         assertThat(names[2]).isEqualTo("[3] value=also fine")
+    }
+
+    @Test
+    fun testAToStringThrowingAnErrorDoesNotAbortTheRun() {
+        val names = invocationNames(Fixture::class.java, "erroringToString")
+        assertThat(names).hasSize(2)
+        assertThat(names[0]).matches(Regex("""\[1] value=${Regex.escape(NotImplemented::class.java.name)}@\p{XDigit}+"""))
+        assertThat(names[1]).isEqualTo("[2] value=fine")
+    }
+
+    @Test
+    fun testAToStringOutOfMemoryIsNotSwallowed() {
+        assertFailure { invocationNames(Fixture::class.java, "outOfMemoryToString") }
+            .isInstanceOf(OutOfMemoryError::class)
     }
 
     class Fixture {
@@ -56,10 +72,32 @@ class ArgumentDisplayTest {
 
             @JvmStatic
             fun values() = listOf<Any>("fine", Exploding(), "also fine")
+
+            @JvmStatic
+            fun erroring() = listOf<Any>(NotImplemented(), "fine")
+
+            @JvmStatic
+            fun outOfMemory() = listOf<Any>(OutOfMemory())
+        }
+
+        @GeneratedParametersTest
+        fun erroringToString(@ValuesFrom("erroring") value: Any) {
+        }
+
+        @GeneratedParametersTest
+        fun outOfMemoryToString(@ValuesFrom("outOfMemory") value: Any) {
         }
     }
 
     class Exploding {
         override fun toString(): String = throw IllegalStateException("toString exploded")
+    }
+
+    class NotImplemented {
+        override fun toString(): String = TODO("toString")
+    }
+
+    class OutOfMemory {
+        override fun toString(): String = throw OutOfMemoryError("simulated")
     }
 }

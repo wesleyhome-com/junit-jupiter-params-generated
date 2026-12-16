@@ -19,7 +19,8 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   are. A value whose `toString()` threw failed the whole test method with that exception, such as
   `IllegalStateException: toString exploded`: the invocations before it passed, and it and every
   one after it never ran. Such a value is now named by its class and identity hash, such as
-  `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs.
+  `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs. Only
+  an `OutOfMemoryError` still stops the run, as it does in `@ParameterizedTest`.
 - **`com.wesleyhome.test.jupiter.report.values=true` no longer fails invocations, and reports arrays
   by their contents** (#112). JUnit refuses a blank report entry, so an invocation whose value was
   blank, such as `""`, `" "` or `"\t"` from `@StringSource`, or whose `toString()` returned null,
@@ -31,6 +32,18 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   reported by identity hash, as in `generated.value=[I@25fcdcc6` or
   `[Ljava.lang.String;@2a9e7b4d`, which changed on every run; they're now reported by contents,
   `[1, 2, 3]` and `[a, b]`, as the display name shows them. Other values are reported as before.
+- **A display name that comes out blank no longer drops the rest of the test's invocations**
+  (#111). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
+  the whole test method with `PreconditionViolationException: displayName must not be null or
+  blank`. The invocations before it passed, and every one after it never ran, with nothing in the
+  report to say so. With `name = "{0}"` and `@StringSource(["x", "", "y"])`, `x` ran, the method
+  failed at `""`, and `y` was never run. A value of `" "` or `"\t"` did the same, since trailing
+  whitespace is trimmed from the name. Such an invocation is now named after its index, such as
+  `[2]`, and runs, as do the ones after it. `{arguments}` on a test with no generated parameters,
+  which failed the same way, now names its one invocation `[1]`. A `name` that is blank as written,
+  such as `name = ""` or `name = "   "`, fails the test before any invocation with
+  `Configuration error: @GeneratedParametersTest on method [...] must be declared with a non-empty
+  name.`, as `@ParameterizedTest` does, and the annotation processor reports it at compile time.
 - **`@RandomInstantSource` refuses a month or year offset with a message naming it** (#191). With
   `useOffset = true`, an offset with months or years, such as `max = "P1M"` or `min = "-P1Y"`, failed
   when the values were created with java.time's `Unsupported unit: Months`, which named neither the
@@ -52,6 +65,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format
   [yyyy-MM-dd]`. The rest of each message is unchanged, and the annotation processor reports the
   same messages as before.
+- **A random source with a huge `size` is refused at the invocation ceiling instead of exhausting the
+  heap** (#186). `@RandomInstantSource` created all of its `size` values before the ceiling was
+  checked, so a size such as `Int.MAX_VALUE` could fail the test with
+  `java.lang.OutOfMemoryError: Java heap space`, or crash the test JVM, as an oversized range did
+  before #129. It's now counted from its `size` without creating any value, so it's refused with the
+  ceiling's message naming the parameter, such as `@GeneratedParametersTest would generate 2147483647
+  invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
+  greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
+  values as before, in the same order for the same seed.
 
 ### Build and docs
 
