@@ -416,6 +416,10 @@ fun squares(
 Only generated parameters are listed. A parameter resolved by another extension - `TestInfo`,
 `@TempDir`, an injected mock - is not named and does not shift the `{0}`, `{1}` positions.
 
+`name` can't be blank: a blank one fails the test, and the annotation processor reports it at
+compile time. An invocation whose name comes out blank, such as `{0}` for an empty string, is named
+`[index]` instead, such as `[2]`.
+
 ### Parameter Names
 
 Filters and `{argumentsWithNames}` both use the names parameters were declared with, which have to
