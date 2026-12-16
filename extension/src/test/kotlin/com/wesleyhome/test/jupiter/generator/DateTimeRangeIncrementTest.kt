@@ -23,23 +23,23 @@ class DateTimeRangeIncrementTest {
     @Test
     fun testZeroIncrementIsRefused() {
         listOf("zeroDays", "zeroDateTime", "zeroTime", "zeroInstant").forEach {
-            assertFailsWith(it, "Increment must be greater than zero")
+            assertRefused(it, "Increment must be greater than zero")
         }
     }
 
     @Test
     fun testNegativeIncrementIsRefused() {
         listOf("negativeDays", "negativeDaysDescending", "negativeDateTime", "negativeTime", "negativeInstant")
-            .forEach { assertFailsWith(it, "Increment must be greater than zero") }
+            .forEach { assertRefused(it, "Increment must be greater than zero") }
     }
 
     @Test
     fun testPeriodThatDoesNotMoveMinForwardIsRefused() {
-        assertFailsWith(
+        assertRefused(
             "stallsOnMin",
             "Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to [2024-01-30]"
         )
-        assertFailsWith(
+        assertRefused(
             "movesMinBack",
             "Increment [P1M-30D] must move each value forward, but takes [2024-01-31] to [2024-01-30]"
         )
@@ -48,15 +48,15 @@ class DateTimeRangeIncrementTest {
     /** The step's month takes the first date past `MAX`, though the step ends before it. The others pass `MIN`. */
     @Test
     fun testPeriodThatMovesMinBackNearTheFirstOrLastDateIsRefused() {
-        assertFailsWith(
+        assertRefused(
             "movesBackFromNearTheLastDate",
             "Increment [P1M-40D] must move each value forward, but takes [+999999999-12-15] to [+999999999-12-06]"
         )
-        assertFailsWith(
+        assertRefused(
             "movesBackFromTheFirstDate",
             "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01] back 9 days"
         )
-        assertFailsWith(
+        assertRefused(
             "movesBackFromTheFirstDateTime",
             "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01T00:00] back 9 days"
         )
@@ -77,15 +77,15 @@ class DateTimeRangeIncrementTest {
 
     @Test
     fun testUnitTheTypeCantTakeIsRefused() {
-        assertFailsWith(
+        assertRefused(
             "hoursOnADate",
             "Increment [PT24H] can't be added to a LocalDate: use days, weeks, months or years, such as P1D"
         )
-        assertFailsWith(
+        assertRefused(
             "daysOnATime",
             "Increment [P1D] can't be added to a LocalTime: use hours, minutes or seconds, such as PT1H"
         )
-        assertFailsWith(
+        assertRefused(
             "monthsOnAnInstant",
             "Increment [P1M] can't be added to an Instant: use days, hours, minutes or seconds, such as P1D or PT1H"
         )
@@ -102,6 +102,13 @@ class DateTimeRangeIncrementTest {
             .isEqualTo(listOf("2024-01-31", "2024-02-28", "2024-03-27", "2024-04-26"))
         assertThat(invocationNames(Fixture::class.java, "aMonthLessADayFromTheLastDate"))
             .isEqualTo(listOf(LocalDate.MAX.toString()))
+    }
+
+    /** Refused before any value is created, so the message starts with the source and its parameter. */
+    private fun assertRefused(methodName: String, message: String) {
+        val parameter = Fixture::class.java.declaredMethods.single { it.name == methodName }.parameters.single()
+        val source = "@${parameter.annotations.single().annotationClass.simpleName} on [${parameter.name}]"
+        assertFailsWith(methodName, "$source: $message")
     }
 
     private fun assertFailsWith(methodName: String, message: String) {

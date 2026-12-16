@@ -10,6 +10,6 @@ internal class InstantValueSourceDataProvider : AbstractAnnotatedParameterDataPr
 
     override fun createParameterOptionsData(testParameter: TestParameter): List<Instant?> {
         val instantSource = findAnnotation(testParameter)!!
-        return instantSource.values.map { it.toInstant() }
+        return instantSource.parseValues(testParameter, instantSource.values, null) { it.toInstant() }
     }
 }

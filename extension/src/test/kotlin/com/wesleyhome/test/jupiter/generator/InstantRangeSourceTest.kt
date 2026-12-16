@@ -36,7 +36,7 @@ class InstantRangeSourceTest {
     fun testUnparseableBoundIsReportedWithoutAFormat() {
         assertThat(executionFailure(Fixture::class.java, "unparseable"))
             .isInstanceOf(IllegalArgumentException::class)
-            .hasMessage("Unable to parse min string [2024-01-01]")
+            .hasMessage("@InstantRangeSource on [instant]: Unable to parse min string [2024-01-01]")
     }
 
     class Fixture {

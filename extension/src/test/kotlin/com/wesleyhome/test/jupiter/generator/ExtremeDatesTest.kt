@@ -1,9 +1,11 @@
 package com.wesleyhome.test.jupiter.generator
 
 import assertk.assertThat
+import assertk.assertions.cause
 import assertk.assertions.isEqualTo
 import assertk.assertions.isIn
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.datetime.InstantSource
 import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateRangeSource
@@ -42,7 +44,8 @@ class ExtremeDatesTest {
     @Test
     fun testCustomYearOfEraFormatStillRejectsNegativeYears() {
         assertThat(executionFailure(Fixture::class.java, "customFormatNegativeYear"))
-            .isInstanceOf(DateTimeParseException::class)
+            .isInstanceOf(IllegalArgumentException::class)
+            .cause().isNotNull().isInstanceOf(DateTimeParseException::class)
     }
 
     @Test
@@ -100,7 +103,9 @@ class ExtremeDatesTest {
 
     @Test
     fun testKeywordsAreCaseSensitive() {
-        assertThat(executionFailure(Fixture::class.java, "lowercaseKeyword")).isInstanceOf(DateTimeParseException::class)
+        assertThat(executionFailure(Fixture::class.java, "lowercaseKeyword"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .cause().isNotNull().isInstanceOf(DateTimeParseException::class)
     }
 
     @Test

@@ -2,7 +2,6 @@ package com.wesleyhome.test.jupiter.provider.datetime
 
 import com.wesleyhome.test.jupiter.annotations.datetime.RandomInstantSource
 import com.wesleyhome.test.jupiter.annotations.validation.datetime.RandomDateTimeValidator
-import com.wesleyhome.test.jupiter.temporalAmount
 import java.time.Clock
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -32,14 +31,11 @@ internal class RandomInstanceSourceDataProvider : AbstractAnnotatedRandomDateTim
         Instant.ofEpochMilli(longValue)
 
     override fun validate(
+        parameterName: String,
         minString: String,
         maxString: String,
         size: Int,
         useOffset: Boolean
-    ): List<String> {
-        return RandomDateTimeValidator.validate(minString, maxString, size, useOffset, { Instant.parse(it) }) { it ->
-            it.temporalAmount()
-        }
-    }
+    ): List<String> = RandomDateTimeValidator.validateInstant(parameterName, minString, maxString, size, useOffset)
 
 }

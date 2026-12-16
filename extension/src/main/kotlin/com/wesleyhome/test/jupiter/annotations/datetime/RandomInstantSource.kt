@@ -21,13 +21,15 @@ import com.wesleyhome.test.jupiter.provider.datetime.RandomInstanceSourceDataPro
 annotation class RandomInstantSource(
     /**
      * This minimum value that is used to generate random values.
-     * If [useOffset] is true, this value needs to be parsable to a [java.time.Period]
+     * If [useOffset] is true, this value needs to be parsable to a [java.time.Period] or [java.time.Duration]
+     * in days, weeks, hours, minutes or seconds, such as `P1D` or `PT1H`. Months and years are refused.
      * Otherwise this value needs to be parseable to a [java.time.Instant]
      */
     val min: String = "",
     /**
      * The maximum value that is used to generate random values.
-     * If [useOffset] is true, this value needs to be parsable to a [java.time.Period]
+     * If [useOffset] is true, this value needs to be parsable to a [java.time.Period] or [java.time.Duration]
+     * in days, weeks, hours, minutes or seconds, such as `P1D` or `PT1H`. Months and years are refused.
      * Otherwise this value needs to be parseable to a [java.time.Instant]
      */
     val max: String = "",

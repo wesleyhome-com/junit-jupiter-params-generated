@@ -10,9 +10,10 @@ internal class LocalDateTimeValueSourceDataProvider :
     AbstractAnnotatedParameterDataProvider<LocalDateTime, LocalDateTimeSource>() {
 
     override fun createParameterOptionsData(testParameter: TestParameter): List<LocalDateTime?> {
-        val localDateSource = findAnnotation(testParameter)!!
-        return localDateSource.values
-            .map { it.toLocalDateTime(localDateSource.dateTimeFormat) }
-            .toList()
+        val localDateTimeSource = findAnnotation(testParameter)!!
+        val format = localDateTimeSource.dateTimeFormat
+        return localDateTimeSource.parseValues(testParameter, localDateTimeSource.values, format) {
+            it.toLocalDateTime(format)
+        }
     }
 }
