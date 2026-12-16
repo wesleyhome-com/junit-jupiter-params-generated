@@ -1,0 +1,171 @@
+package com.wesleyhome.test.jupiter.generator
+
+import assertk.all
+import assertk.assertThat
+import assertk.assertions.cause
+import assertk.assertions.hasMessage
+import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
+import assertk.assertions.isNull
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
+import com.wesleyhome.test.jupiter.annotations.datetime.InstantSource
+import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateRangeSource
+import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateSource
+import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateTimeRangeSource
+import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateTimeSource
+import com.wesleyhome.test.jupiter.annotations.datetime.LocalTimeRangeSource
+import com.wesleyhome.test.jupiter.annotations.datetime.LocalTimeSource
+import com.wesleyhome.test.jupiter.testkit.executionFailure
+import com.wesleyhome.test.jupiter.testkit.invocationNames
+import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeParseException
+
+/** A value that didn't parse used to fail the test with java.time's message alone, naming no source or parameter. */
+class DateTimeParseErrorTest {
+
+    @Test
+    fun testLocalDateValueNamesTheSourceParameterValueAndPattern() {
+        assertParseFailure(
+            "localDate",
+            "@LocalDateSource on [date]: cannot parse \"2024/01/01\" with \"yyyy-MM-dd\": " +
+                "Text '2024/01/01' could not be parsed at index 4"
+        )
+    }
+
+    @Test
+    fun testLocalDateValueWithACustomPatternNamesIt() {
+        assertParseFailure(
+            "localDateCustomPattern",
+            "@LocalDateSource on [date]: cannot parse \"2024-01-02\" with \"dd/MM/yyyy\": " +
+                "Text '2024-01-02' could not be parsed at index 2"
+        )
+    }
+
+    @Test
+    fun testLocalDateTimeValueNamesTheSourceParameterValueAndPattern() {
+        assertParseFailure(
+            "localDateTime",
+            "@LocalDateTimeSource on [dateTime]: cannot parse \"2024-01-01T10:00\" with \"yyyy-MM-dd HH:mm\": " +
+                "Text '2024-01-01T10:00' could not be parsed at index 10"
+        )
+    }
+
+    @Test
+    fun testLocalTimeValueNamesTheSourceParameterValueAndPattern() {
+        assertParseFailure(
+            "localTime",
+            "@LocalTimeSource on [time]: cannot parse \" 09:00\" with \"HH:mm\": Text ' 09:00' could not be parsed at index 0"
+        )
+    }
+
+    @Test
+    fun testInstantValueSaysItWantsAnIsoInstant() {
+        assertParseFailure(
+            "instant",
+            "@InstantSource on [at]: cannot parse \"2024-01-01\" as an ISO-8601 instant: " +
+                "Text '2024-01-01' could not be parsed at index 10"
+        )
+    }
+
+    @Test
+    fun testOnlyTheBadValueIsNamed() {
+        assertParseFailure(
+            "secondValueBad",
+            "@LocalDateSource on [date]: cannot parse \"2024-13-01\" with \"yyyy-MM-dd\": " +
+                "Text '2024-13-01' could not be parsed: Invalid value for MonthOfYear (valid values 1 - 12): 13"
+        )
+    }
+
+    @Test
+    fun testRangeBoundsNameTheSourceAndParameter() {
+        assertRefused(
+            "localDateRange",
+            "@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format [yyyy-MM-dd]"
+        )
+        assertRefused(
+            "localDateTimeRange",
+            "@LocalDateTimeRangeSource on [dateTime]: Unable to parse max string [tomorrow] using format " +
+                "[yyyy-MM-dd HH:mm]"
+        )
+        assertRefused(
+            "localTimeRange",
+            "@LocalTimeRangeSource on [time]: Unable to parse min string [9am] using format [HH:mm], " +
+                "Unable to parse max string [5pm] using format [HH:mm]"
+        )
+    }
+
+    @Test
+    fun testValuesThatParseRunAsBefore() {
+        assertThat(invocationNames(Fixture::class.java, "parses"))
+            .isEqualTo(listOf("2024-01-01, 2024-01-01T10:00, 09:00, 2024-01-01T00:00:00Z"))
+    }
+
+    private fun assertParseFailure(methodName: String, message: String) {
+        assertThat(executionFailure(Fixture::class.java, methodName), methodName).all {
+            isInstanceOf(IllegalArgumentException::class).hasMessage(message)
+            cause().isNotNull().isInstanceOf(DateTimeParseException::class)
+        }
+    }
+
+    private fun assertRefused(methodName: String, message: String) {
+        assertThat(executionFailure(Fixture::class.java, methodName), methodName).all {
+            isInstanceOf(IllegalArgumentException::class).hasMessage(message)
+            cause().isNull()
+        }
+    }
+
+    class Fixture {
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDate(@LocalDateSource(["2024/01/01"]) date: LocalDate) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateCustomPattern(@LocalDateSource(["2024-01-02"], dateFormat = "dd/MM/yyyy") date: LocalDate) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateTime(@LocalDateTimeSource(["2024-01-01T10:00"]) dateTime: LocalDateTime) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localTime(@LocalTimeSource([" 09:00"]) time: LocalTime) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun instant(@InstantSource(["2024-01-01"]) at: Instant) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun secondValueBad(@LocalDateSource(["2024-01-01", "2024-13-01"]) date: LocalDate) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateRange(@LocalDateRangeSource(min = "2024/01/01", max = "2024-01-03") date: LocalDate) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateTimeRange(
+            @LocalDateTimeRangeSource(min = "2024-01-01 00:00", max = "tomorrow") dateTime: LocalDateTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localTimeRange(@LocalTimeRangeSource(min = "9am", max = "5pm") time: LocalTime) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun parses(
+            @LocalDateSource(["2024-01-01"]) date: LocalDate,
+            @LocalDateTimeSource(["2024-01-01 10:00"]) dateTime: LocalDateTime,
+            @LocalTimeSource(["09:00"]) time: LocalTime,
+            @InstantSource(["2024-01-01T00:00:00Z"]) at: Instant
+        ) {
+        }
+    }
+}

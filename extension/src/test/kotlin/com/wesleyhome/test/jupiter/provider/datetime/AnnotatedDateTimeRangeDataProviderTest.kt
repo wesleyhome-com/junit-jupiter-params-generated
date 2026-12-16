@@ -106,13 +106,15 @@ internal abstract class AnnotatedDateTimeRangeDataProviderTest
             }
             assertThat(provider.countParameterOptions(testParameter)).isEqualTo(expected.size.toBigInteger())
         } else {
+            val message = "@${testParameter.annotations.first().annotationClass.simpleName} on [${testParameter.name}]: " +
+                errorList.joinToString(", ")
             testCreateParameterOptionsDataWithException(testParameter) {
                 it.isInstanceOf(IllegalArgumentException::class.java)
-                    .hasMessage(errorList.joinToString(", "))
+                    .hasMessage(message)
             }
             assertThatThrownBy { provider.countParameterOptions(testParameter) }
                 .isInstanceOf(IllegalArgumentException::class.java)
-                .hasMessage(errorList.joinToString(", "))
+                .hasMessage(message)
         }
     }
 

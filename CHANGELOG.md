@@ -9,6 +9,23 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Date and time values that don't parse are reported with the source, the parameter and the
+  value** (#151). A value in `@LocalDateSource`, `@LocalDateTimeSource`, `@LocalTimeSource` or
+  `@InstantSource` that didn't parse failed the test with java.time's `DateTimeParseException` alone,
+  such as `Text ' 2024-01-01' could not be parsed at index 0`, which named neither the annotation,
+  the parameter nor the pattern. It now fails with an `IllegalArgumentException` that names them,
+  with the `DateTimeParseException` as its cause, such as `@LocalDateSource on [date]: cannot parse
+  "2024/01/01" with "yyyy-MM-dd": Text '2024/01/01' could not be parsed at index 4`. An
+  `@InstantSource` value is said to need an ISO-8601 instant instead of a pattern.
+
+  A refused `@LocalDateRangeSource`, `@LocalDateTimeRangeSource`, `@LocalTimeRangeSource` or
+  `@InstantRangeSource` now starts its message with the source and the parameter too, such as
+  `@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format
+  [yyyy-MM-dd]`. The rest of each message is unchanged, and the annotation processor reports the
+  same messages as before.
+
 ### Build and docs
 
 - KSP 2.3.15, Dokka 2.3.1 and Gradle 9.9.3. The annotation processor's POM asks for
