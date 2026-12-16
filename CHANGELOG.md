@@ -44,6 +44,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format
   [yyyy-MM-dd]`. The rest of each message is unchanged, and the annotation processor reports the
   same messages as before.
+- **A random source with a huge `size` is refused at the invocation ceiling instead of exhausting the
+  heap** (#186). `@RandomInstantSource` created all of its `size` values before the ceiling was
+  checked, so a size such as `Int.MAX_VALUE` could fail the test with
+  `java.lang.OutOfMemoryError: Java heap space`, or crash the test JVM, as an oversized range did
+  before #129. It's now counted from its `size` without creating any value, so it's refused with the
+  ceiling's message naming the parameter, such as `@GeneratedParametersTest would generate 2147483647
+  invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
+  greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
+  values as before, in the same order for the same seed.
 
 ### Build and docs
 
