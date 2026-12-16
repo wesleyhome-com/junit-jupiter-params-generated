@@ -32,7 +32,8 @@ import org.junit.jupiter.api.extension.ExtendWith
  * `@ParameterizedTest`: `{index}` for the 1-based invocation number, `{arguments}` for the generated
  * values, `{argumentsWithNames}` for `name=value` pairs, `{displayName}` for the test method's own
  * display name, and `{0}`, `{1}` and so on for a single generated value by position. Only generated
- * parameters are listed; parameters resolved by other extensions are not.
+ * parameters are listed; parameters resolved by other extensions are not. It must not be blank. An
+ * invocation whose name comes out blank, such as `{0}` for an empty string, is named `[index]`.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
