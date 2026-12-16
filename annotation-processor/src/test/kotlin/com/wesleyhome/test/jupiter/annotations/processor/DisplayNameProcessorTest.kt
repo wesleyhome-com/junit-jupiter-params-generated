@@ -20,14 +20,18 @@ class DisplayNameProcessorTest {
         )
     }
 
-    /** Only the name as declared is checked; one that formats blank for some values falls back at run time. */
+    /**
+     * Only the name as declared is checked; one that formats blank for some values falls back at run
+     * time. Another annotation's `name` is not this one's.
+     */
     @Test
     fun testDefaultAndPlaceholderNamesCompile() {
         assertThat(
             errorsFor(
                 """@GeneratedParametersTest fun defaulted(@IntRangeSource(min = 1, max = 2) a: Int) {}""",
                 """@GeneratedParametersTest(name = "{arguments}") fun noArguments() {}""",
-                """@GeneratedParametersTest(strategy = GenerationStrategy.PAIRWISE) fun otherArgument() {}"""
+                """@GeneratedParametersTest(strategy = GenerationStrategy.PAIRWISE) fun otherArgument() {}""",
+                """@Labeled(name = "") @GeneratedParametersTest fun otherAnnotation() {}"""
             )
         ).isEmpty()
     }
@@ -39,6 +43,8 @@ class DisplayNameProcessorTest {
         import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
         import com.wesleyhome.test.jupiter.annotations.GenerationStrategy
         import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
+
+        annotation class Labeled(val name: String)
 
         class Sample {
             ${functions.joinToString("\n    ")}
