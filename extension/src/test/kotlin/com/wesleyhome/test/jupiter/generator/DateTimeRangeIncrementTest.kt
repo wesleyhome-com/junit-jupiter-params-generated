@@ -60,6 +60,10 @@ class DateTimeRangeIncrementTest {
             "movesBackFromTheFirstDateTime",
             "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01T00:00] back 9 days"
         )
+        assertRefused(
+            "movesBackADayFromTheFirstDate",
+            "Increment [P1M-32D] must move each value forward, but takes [-999999999-01-01] back 1 day"
+        )
     }
 
     /** The values reach 2024-01-30 a day at a time, and a month after it, less 30 days, is 2024-01-30 again. */
@@ -102,6 +106,18 @@ class DateTimeRangeIncrementTest {
             .isEqualTo(listOf("2024-01-31", "2024-02-28", "2024-03-27", "2024-04-26"))
         assertThat(invocationNames(Fixture::class.java, "aMonthLessADayFromTheLastDate"))
             .isEqualTo(listOf(LocalDate.MAX.toString()))
+    }
+
+    /**
+     * Each step's month passes `MAX`, but its days bring the value back. These ran once, with `min`
+     * alone, before #193.
+     */
+    @Test
+    fun testAStepWhoseMonthsPassTheLastDateGoesOnToWhereItEnds() {
+        assertThat(invocationNames(Fixture::class.java, "monthsPastTheLastDate"))
+            .isEqualTo(listOf("+999999999-12-01", "+999999999-12-12", "+999999999-12-23"))
+        assertThat(invocationNames(Fixture::class.java, "monthsPastTheLastDateTime"))
+            .isEqualTo(listOf("+999999999-12-01T10:00", "+999999999-12-12T10:00", "+999999999-12-23T10:00"))
     }
 
     /** Refused before any value is created, so the message starts with the source and its parameter. */
@@ -260,6 +276,25 @@ class DateTimeRangeIncrementTest {
         @GeneratedParametersTest(name = "{arguments}")
         fun aMonthLessADayFromTheLastDate(
             @LocalDateRangeSource(min = "MAX", max = "MAX", increment = "P1M-1D") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun monthsPastTheLastDate(
+            @LocalDateRangeSource(min = "+999999999-12-01", max = "MAX", increment = "P1M-20D") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun monthsPastTheLastDateTime(
+            @LocalDateTimeRangeSource(min = "+999999999-12-01 10:00", max = "MAX", increment = "P1M-20D")
+            dateTime: LocalDateTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun movesBackADayFromTheFirstDate(
+            @LocalDateRangeSource(min = "MIN", max = "-999999999-03-01", increment = "P1M-32D") date: LocalDate
         ) {
         }
     }
