@@ -59,14 +59,14 @@ class GeneratedParametersFailureTest {
     fun testDateRangeWithMinGreaterThanMax() {
         assertThat(failure("dateMinGreaterThanMax"))
             .isInstanceOf(IllegalArgumentException::class)
-            .hasMessage("Min value [2024-06-01] cannot be greater than max value [2024-01-01]")
+            .hasMessage("@LocalDateRangeSource on [value]: Min value [2024-06-01] cannot be greater than max value [2024-01-01]")
     }
 
     @Test
     fun testDateRangeWithAnUnparseableFormat() {
         assertThat(failure("unparseableDateFormat"))
             .isInstanceOf(IllegalArgumentException::class)
-            .hasMessage("Invalid date format: [yyyy-MM-dd']")
+            .hasMessage("@LocalDateRangeSource on [value]: Invalid date format: [yyyy-MM-dd']")
     }
 
     /**

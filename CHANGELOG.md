@@ -23,6 +23,27 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   such as `name = ""` or `name = "   "`, fails the test before any invocation with
   `Configuration error: @GeneratedParametersTest on method [...] must be declared with a non-empty
   name.`, as `@ParameterizedTest` does, and the annotation processor reports it at compile time.
+- **`@RandomInstantSource` refuses a month or year offset with a message naming it** (#191). With
+  `useOffset = true`, an offset with months or years, such as `max = "P1M"` or `min = "-P1Y"`, failed
+  when the values were created with java.time's `Unsupported unit: Months`, which named neither the
+  annotation, the parameter nor the offset. It's now refused before any value is created, with
+  `@RandomInstantSource on [value]: [max] offset [P1M] can't be added to an Instant: use days, hours,
+  minutes or seconds, such as P1D or PT1H`, alongside the source's other errors. Offsets in days,
+  weeks, hours, minutes or seconds generate the same values as before.
+- **Date and time values that don't parse are reported with the source, the parameter and the
+  value** (#151). A value in `@LocalDateSource`, `@LocalDateTimeSource`, `@LocalTimeSource` or
+  `@InstantSource` that didn't parse failed the test with java.time's `DateTimeParseException` alone,
+  such as `Text ' 2024-01-01' could not be parsed at index 0`, which named neither the annotation,
+  the parameter nor the pattern. It now fails with an `IllegalArgumentException` that names them,
+  with the `DateTimeParseException` as its cause, such as `@LocalDateSource on [date]: cannot parse
+  "2024/01/01" with "yyyy-MM-dd": Text '2024/01/01' could not be parsed at index 4`. An
+  `@InstantSource` value is said to need an ISO-8601 instant instead of a pattern.
+
+  A refused `@LocalDateRangeSource`, `@LocalDateTimeRangeSource`, `@LocalTimeRangeSource` or
+  `@InstantRangeSource` now starts its message with the source and the parameter too, such as
+  `@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format
+  [yyyy-MM-dd]`. The rest of each message is unchanged, and the annotation processor reports the
+  same messages as before.
 
 ### Build and docs
 

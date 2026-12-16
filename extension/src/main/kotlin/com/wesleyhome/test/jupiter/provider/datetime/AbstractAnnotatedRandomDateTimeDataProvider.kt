@@ -22,7 +22,7 @@ internal abstract class AbstractAnnotatedRandomDateTimeDataProvider<T : Comparab
         val maxString = annotation.propertyValue<String>("max")
         val size = annotation.propertyValue<Int>("size")
         val useOffset = annotation.propertyValue<Boolean>("useOffset")
-        val errors = validate(minString, maxString, size, useOffset)
+        val errors = validate(testParameter.name, minString, maxString, size, useOffset)
         if (errors.isNotEmpty()) {
             throw IllegalArgumentException(errors.joinToString("\n"))
         }
@@ -53,7 +53,13 @@ internal abstract class AbstractAnnotatedRandomDateTimeDataProvider<T : Comparab
             .toList()
     }
 
-    abstract fun validate(minString: String, maxString: String, size: Int, useOffset: Boolean): List<String>
+    abstract fun validate(
+        parameterName: String,
+        minString: String,
+        maxString: String,
+        size: Int,
+        useOffset: Boolean
+    ): List<String>
 
     open fun getFormatString(annotation: A): String = annotation.propertyValue<String>(formatPropertyName)
 
