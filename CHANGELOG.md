@@ -19,7 +19,8 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   are. A value whose `toString()` threw failed the whole test method with that exception, such as
   `IllegalStateException: toString exploded`: the invocations before it passed, and it and every
   one after it never ran. Such a value is now named by its class and identity hash, such as
-  `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs.
+  `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs. Only
+  an `OutOfMemoryError` still stops the run, as it does in `@ParameterizedTest`.
 - **`@RandomInstantSource` refuses a month or year offset with a message naming it** (#191). With
   `useOffset = true`, an offset with months or years, such as `max = "P1M"` or `min = "-P1Y"`, failed
   when the values were created with java.time's `Unsupported unit: Months`, which named neither the

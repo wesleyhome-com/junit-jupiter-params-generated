@@ -105,7 +105,9 @@ internal class InvocationDisplayNameFormatter private constructor(
                 is DoubleArray -> contentToString()
                 else -> toString()
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // JUnit's StringUtils.nullSafeToString rethrows only what can't be recovered from.
+            if (e is OutOfMemoryError) throw e
             "${javaClass.name}@${Integer.toHexString(System.identityHashCode(this))}"
         }
     }
