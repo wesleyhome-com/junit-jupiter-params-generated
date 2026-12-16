@@ -10,6 +10,7 @@ import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import com.wesleyhome.test.jupiter.step
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -50,6 +51,9 @@ class ProgressionsTest {
     fun testUnsupportedStepStillThrows() {
         val start = Instant.parse("2024-01-01T00:00:00Z")
         assertFailure { (start..start.plusSeconds(86_400) step "P1m").toList() }
+            .isInstanceOf(UnsupportedTemporalTypeException::class)
+        val date = LocalDate.of(2024, 1, 1)
+        assertFailure { LocalDateProgression(date, date.plusDays(2), Duration.ofHours(24)).toList() }
             .isInstanceOf(UnsupportedTemporalTypeException::class)
     }
 

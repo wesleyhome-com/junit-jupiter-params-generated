@@ -85,7 +85,11 @@ object DateTimeRangeValidator {
             return null
         }
         val next = min.plusDaysOrNull(days)
-        val moved = if (next == null) "back ${-days} days" else "to [$next]"
+        val moved = when {
+            next != null -> "to [$next]"
+            days == -1L -> "back 1 day"
+            else -> "back ${-days} days"
+        }
         return "Increment [$increment] must move each value forward, but takes [$min] $moved"
     }
 

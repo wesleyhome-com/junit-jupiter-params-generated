@@ -58,14 +58,18 @@ class ProgressionCountsTest {
     }
 
     /**
-     * Near `LocalDate.MAX` the months of a step can pass it while its days would have brought the
-     * value back, and the progression ends there. The second range has a value on the first day that
-     * ends it, November 1st, whose next value would have been December 2nd.
+     * Near `LocalDate.MAX` the months of a step can pass it while its days bring the value back, and
+     * the progression goes on to the values the step ends on. Near `MIN`, months back and days forward
+     * do the same.
      */
     @Test
-    fun testLocalDateCountsStopWhereAStepsMonthsPassTheLastDate() {
+    fun testLocalDateCountsContinueWhereAStepsMonthsPassTheLastDate() {
         assertCountMatches(LocalDate.of(999_997_365, 6, 1), LocalDate.of(999_999_999, 2, 14), "P1000M-30000D")
         assertCountMatches(LocalDate.of(999_998_309, 9, 9), LocalDate.MAX, "P2M-30D")
+        assertCountMatches(LocalDate.of(999_999_999, 12, 1), LocalDate.MAX, "P1M-20D")
+        assertCountMatches(LocalDate.MIN, LocalDate.of(-999_999_998, 1, 1), "P-1M40D")
+        assertThat(countSteps(LocalDate.of(999_999_999, 12, 1), LocalDate.MAX, "P1M-20D".temporalAmount()))
+            .isEqualTo(3.toBigInteger())
     }
 
     /** A step back below `min` ends the progression there, as stepping past `max` does. */
@@ -107,6 +111,11 @@ class ProgressionCountsTest {
             LocalDateTime.of(999_999_999, 2, 14, 19, 54),
             "P1000M-30000D"
         )
+        val nearTheLastDate = LocalDateTime.of(999_999_999, 12, 1, 10, 0)
+        assertCountMatches(nearTheLastDate, LocalDateTime.MAX, "P1M-20D")
+        assertCountMatches(nearTheLastDate, LocalDateTime.of(999_999_999, 12, 23, 9, 0), "P1M-20D")
+        assertThat(countSteps(nearTheLastDate, LocalDateTime.MAX, "P1M-20D".temporalAmount()))
+            .isEqualTo(3.toBigInteger())
     }
 
     @Test
