@@ -71,8 +71,7 @@ object DateTimeRangeValidator {
         val (type, units) = when {
             min is LocalDate && amount !is Period -> "a LocalDate" to "days, weeks, months or years, such as P1D"
             min is LocalTime && amount !is Duration -> "a LocalTime" to "hours, minutes or seconds, such as PT1H"
-            min is Instant && amount is Period && amount.toTotalMonths() != 0L ->
-                "an Instant" to "days, hours, minutes or seconds, such as P1D or PT1H"
+            min is Instant && !amount.fitsAnInstant() -> "an Instant" to INSTANT_UNITS
             else -> return null
         }
         return "Increment [$increment] can't be added to $type: use $units"
@@ -125,3 +124,8 @@ object DateTimeRangeValidator {
     private const val MONTHS_PER_CYCLE = 12L * YEARS_PER_CYCLE
     private const val DAYS_PER_CYCLE = 146_097L
 }
+
+internal const val INSTANT_UNITS = "days, hours, minutes or seconds, such as P1D or PT1H"
+
+/** An `Instant` takes no months or years: their length depends on a calendar and a time zone it doesn't have. */
+internal fun TemporalAmount.fitsAnInstant(): Boolean = this !is Period || toTotalMonths() == 0L
