@@ -59,6 +59,11 @@ class InvocationDisplayNameFormatterTest {
     }
 
     @Test
+    fun testPlaceholderJustPastTheLastSlotIsLeftAlone() {
+        assertThat(format("{1} {2} {-1}")).isEqualTo("b {2} {-1}")
+    }
+
+    @Test
     fun testNullValueIsRendered() {
         val single = layoutOf(intArrayOf(0), "value")
         assertThat(format("[{index}] {argumentsWithNames}", arrayOf(null), single))
@@ -70,6 +75,42 @@ class InvocationDisplayNameFormatterTest {
         val single = layoutOf(intArrayOf(0), "value")
         assertThat(format("[{index}] {arguments}", arrayOf(arrayOf(1, 2)), single))
             .isEqualTo("[7] [1, 2]")
+    }
+
+    /** As `@ParameterizedTest` shows them; an identity hash such as `[I@642614b7` changed every run. */
+    @Test
+    fun testPrimitiveArraysAreRenderedByContent() {
+        val eight = layoutOf(IntArray(8) { it }, "i", "l", "b", "s", "c", "z", "f", "d")
+        val arrays: Array<Any?> = arrayOf(
+            intArrayOf(1, 2),
+            longArrayOf(3),
+            byteArrayOf(4),
+            shortArrayOf(5),
+            charArrayOf('a', 'b'),
+            booleanArrayOf(true),
+            floatArrayOf(1.5f),
+            doubleArrayOf(2.5)
+        )
+        assertThat(format("{arguments}", arrays, eight))
+            .isEqualTo("[1, 2], [3], [4], [5], [a, b], [true], [1.5], [2.5]")
+    }
+
+    @Test
+    fun testNestedArraysAreRenderedByContent() {
+        val single = layoutOf(intArrayOf(0), "value")
+        assertThat(format("{0}", arrayOf(arrayOf<Any>(intArrayOf(1), arrayOf("a"))), single)).isEqualTo("[[1], [a]]")
+    }
+
+    @Test
+    fun testAThrowingToStringFallsBackToTheClassAndIdentityHash() {
+        val single = layoutOf(intArrayOf(0), "value")
+        val exploding = Exploding()
+        assertThat(format("{0}", arrayOf(exploding), single))
+            .isEqualTo("${Exploding::class.java.name}@${Integer.toHexString(System.identityHashCode(exploding))}")
+    }
+
+    private class Exploding {
+        override fun toString(): String = throw IllegalStateException("toString exploded")
     }
 
     @Test
