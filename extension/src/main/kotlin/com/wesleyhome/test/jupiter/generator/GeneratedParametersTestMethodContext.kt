@@ -12,6 +12,7 @@ import org.junit.platform.commons.support.AnnotationSupport
 import java.lang.reflect.Method
 import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
+import kotlin.reflect.KType
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.jvm.kotlinFunction
 
@@ -19,6 +20,12 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
     val testModel: TestModel
     val namePattern: String
     val strategy: GenerationStrategy
+
+    /**
+     * Why each Kotlin parameter marked [WithNull] can't take its null, by position. Kotlin checks a
+     * non-null parameter on entry, so the null invocation fails there.
+     */
+    val nullsRefused: Map<Int, String>
     private val testClass: Class<*> = context.requiredTestClass
     private val explicitFilterNames: Set<String>
     private val conventionalFilterClasses: List<Class<*>>
@@ -49,6 +56,15 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
             },
             declaredNames = context.requiredTestMethod.declaredParameterNames()
         )
+        nullsRefused = if (context.requiredTestMethod.declaringClass.isAnnotationPresent(Metadata::class.java)) {
+            parameters.withIndex()
+                .filter { (_, parameter) -> parameter.refusesItsNull() }
+                .associate { (index, parameter) ->
+                    index to "@WithNull cannot be applied to [${parameter.name}]: ${parameter.type} cannot hold null"
+                }
+        } else {
+            emptyMap()
+        }
     }
 
     /**
@@ -120,6 +136,18 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
             }
         }
         return withNull || parameter.type.isMarkedNullable
+    }
+
+    private fun KParameter.refusesItsNull(): Boolean = annotations.any { it is WithNull } && type.refusesNull()
+
+    /**
+     * A value class compiles to the type it wraps, so one over a nullable type, or over a type
+     * parameter, takes a null without a check.
+     */
+    private fun KType.refusesNull(): Boolean {
+        if (isMarkedNullable) return false
+        val shape = ValueClassShape.of(this) ?: return classifier is KClass<*>
+        return shape.underlyingType.refusesNull()
     }
 
     companion object {

@@ -8,7 +8,9 @@ internal class GeneratedParametersTemplate(
     private val testMethod: Method,
     val formatter: InvocationDisplayNameFormatter,
     private val layout: GeneratedParameterLayout,
-    val reportValues: Boolean = false
+    val reportValues: Boolean = false,
+    /** Why a null generated for a slot can't reach the test method, for the slots where it can't. */
+    private val nullsRefused: Map<Int, String> = emptyMap()
 ) {
 
     /**
@@ -40,6 +42,9 @@ internal class GeneratedParametersTemplate(
                     "${value.valueClass.simpleName}: ${value.cause.javaClass.simpleName}: ${value.cause.message}",
                 value.cause
             )
+        }
+        if (value == null) {
+            nullsRefused[slot]?.let { throw ParameterResolutionException(it) }
         }
         val unboxing = unboxing ?: return value.adaptedTo(parameterContext.parameter.type)
         return value.unboxedFrom(unboxing[parameterContext.index])

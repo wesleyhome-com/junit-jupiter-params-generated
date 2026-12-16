@@ -32,6 +32,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format
   [yyyy-MM-dd]`. The rest of each message is unchanged, and the annotation processor reports the
   same messages as before.
+- **`@WithNull` on a Kotlin type that isn't nullable is refused with a message naming the
+  parameter** (#117). On a non-null `String`, or a non-null value class over one, the null invocation
+  failed inside the test method with `NullPointerException: Parameter specified as non-null is null:
+  method …, parameter value`, while `@WithNull` on an `Int` was already refused by name. The test now
+  fails before anything runs, with `@WithNull cannot be applied to [value]: kotlin.String cannot hold
+  null`. When a filter applies, the test runs as before, since a filter may drop the null case; a null
+  the filter lets through fails its own invocation with the same message instead of the
+  `NullPointerException`. A value class over a nullable type or a type parameter, which takes a null,
+  and Java parameters are unchanged.
 
 ### Build and docs
 
