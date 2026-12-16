@@ -38,6 +38,10 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
         val methodContext =
             getStore(extensionContext).get(METHOD_CONTEXT_KEY, GeneratedParametersTestMethodContext::class.java)
                 ?: return Stream.empty()
+        Preconditions.condition(methodContext.namePattern.isNotBlank()) {
+            "Configuration error: @GeneratedParametersTest on method " +
+                "[${extensionContext.requiredTestMethod.toGenericString()}] must be declared with a non-empty name."
+        }
         val generator = ParametersGenerator(
             methodContext.testModel,
             GeneratedParametersClock.resolve(extensionContext),

@@ -10,6 +10,7 @@ import assertk.assertions.isTrue
 import com.wesleyhome.test.jupiter.GeneratedParametersClock
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.datetime.RandomInstantSource
+import com.wesleyhome.test.jupiter.annotations.validation.datetime.TruncateChronoUnit
 import com.wesleyhome.test.jupiter.testkit.executionFailure
 import com.wesleyhome.test.jupiter.testkit.invocationNames
 import org.junit.jupiter.api.Test
@@ -56,6 +57,27 @@ class RandomInstantDeterminismTest {
         assertThat(withClock).isEqualTo(withoutClock)
     }
 
+    /** Pinned so that a change to how the values are counted or created can't change a seeded run. */
+    @Test
+    fun testTheDefaultSeedGivesTheSameValuesAsEveryEarlierRun() {
+        assertThat(invocationNames(Fixture::class.java, "absolute")).isEqualTo(
+            listOf(
+                "2024-10-05T10:54:49.837Z",
+                "2024-06-13T18:05:23.505Z",
+                "2024-11-18T21:20:16.357Z",
+                "2024-05-18T23:17:07.603Z",
+                "2024-10-25T12:33:44.961Z"
+            )
+        )
+    }
+
+    /** An offset is added to the clock truncated to [RandomInstantSource.truncateTo], not to the millisecond. */
+    @Test
+    fun testOffsetsStartFromTheClockTruncatedToTheUnit() {
+        assertThat(invocationNames(Fixture::class.java, "offsetTruncatedToDays", fixedAt to "2024-01-01T10:30:00Z"))
+            .isEqualTo(listOf("2024-01-01T00:00:00Z"))
+    }
+
     @Test
     fun testSeedChangesTheSequence() {
         val defaultSeed = invocationNames(Fixture::class.java, "absolute")
@@ -72,6 +94,19 @@ class RandomInstantDeterminismTest {
     }
 
     class Fixture {
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun offsetTruncatedToDays(
+            @RandomInstantSource(
+                min = "P0D",
+                max = "P0D",
+                size = 1,
+                useOffset = true,
+                truncateTo = TruncateChronoUnit.DAYS
+            )
+            value: Instant
+        ) {
+        }
 
         @GeneratedParametersTest(name = "{arguments}")
         fun offset(

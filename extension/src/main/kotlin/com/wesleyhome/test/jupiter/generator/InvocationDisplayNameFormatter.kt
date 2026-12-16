@@ -4,6 +4,10 @@ internal class InvocationDisplayNameFormatter private constructor(
     private val segments: List<Segment>
 ) {
 
+    /**
+     * JUnit fails the whole method on a blank display name, and drops every later invocation without
+     * reporting it, so a name that comes out blank becomes `[index]` instead.
+     */
     fun format(invocationIndex: Int, values: Array<Any?>): String {
         val target = StringBuilder()
         for (segment in segments) {
@@ -12,6 +16,9 @@ internal class InvocationDisplayNameFormatter private constructor(
         var length = target.length
         while (length > 0 && target[length - 1].isWhitespace()) {
             length--
+        }
+        if (length == 0) {
+            return "[$invocationIndex]"
         }
         target.setLength(length)
         return target.toString()
@@ -91,10 +98,24 @@ internal class InvocationDisplayNameFormatter private constructor(
             }
         }
 
-        private fun Any?.display(): String = when (this) {
-            null -> "null"
-            is Array<*> -> contentDeepToString()
-            else -> toString()
+        /** As `@ParameterizedTest` shows an argument, so the two kinds of test read alike. */
+        private fun Any?.display(): String = if (this == null) "null" else try {
+            when (this) {
+                is Array<*> -> contentDeepToString()
+                is IntArray -> contentToString()
+                is LongArray -> contentToString()
+                is ByteArray -> contentToString()
+                is ShortArray -> contentToString()
+                is CharArray -> contentToString()
+                is BooleanArray -> contentToString()
+                is FloatArray -> contentToString()
+                is DoubleArray -> contentToString()
+                else -> toString()
+            }
+        } catch (e: Throwable) {
+            // JUnit's StringUtils.nullSafeToString rethrows only what can't be recovered from.
+            if (e is OutOfMemoryError) throw e
+            "${javaClass.name}@${Integer.toHexString(System.identityHashCode(this))}"
         }
     }
 }
