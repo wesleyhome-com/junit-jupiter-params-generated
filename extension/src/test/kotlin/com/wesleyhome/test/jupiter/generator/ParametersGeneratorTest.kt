@@ -45,7 +45,9 @@ class ParametersGeneratorTest {
             )
         )
         assertFailure { ParametersGenerator(testModel).arguments() }
-            .hasMessage("Unable to find a suitable data provider for parameter [Parameter] with type 'com.wesleyhome.test.jupiter.generator.TestClass'")
+            .hasMessage("Unable to find a suitable data provider for parameter [Parameter] with type 'com.wesleyhome.test.jupiter.generator.TestClass': " +
+                "@InvalidSourceProviderAnnotation's provider [com.wesleyhome.test.jupiter.generator.TestClass] isn't a " +
+                "ParameterDataProvider")
     }
 
     @Test
@@ -60,7 +62,7 @@ class ParametersGeneratorTest {
             )
         )
         assertFailure { ParametersGenerator(testModel).arguments() }
-            .hasMessage("Unable to find a suitable data provider for parameter [Parameter] with type 'kotlin.String'")
+            .hasMessage("Unable to find a suitable data provider for parameter [Parameter] with type 'kotlin.String': @IntRangeSource provides kotlin.Int")
     }
 
     @Test
