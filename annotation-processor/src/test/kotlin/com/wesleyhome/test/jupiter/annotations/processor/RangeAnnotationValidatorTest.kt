@@ -253,6 +253,9 @@ class RangeAnnotationValidatorTest {
         assertThat(dateTimeIncrement("P1M-40D", min = "MIN")).containsExactly(
             "Increment [P1M-40D] must move each value forward, but takes [-999999999-01-01T00:00] back 9 days"
         )
+        assertThat(dateIncrement("P1M-32D", min = "MIN")).containsExactly(
+            "Increment [P1M-32D] must move each value forward, but takes [-999999999-01-01] back 1 day"
+        )
     }
 
     @Test

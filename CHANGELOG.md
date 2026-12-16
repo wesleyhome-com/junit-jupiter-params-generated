@@ -32,6 +32,18 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format
   [yyyy-MM-dd]`. The rest of each message is unchanged, and the annotation processor reports the
   same messages as before.
+- **A date range whose step's months pass the last date goes on to the values the step ends on**
+  (#193). A `@LocalDateRangeSource` or `@LocalDateTimeRangeSource` whose increment moves months and
+  days in opposite directions stopped as soon as a step's months alone passed `MAX`, or `MIN`, even
+  though the whole step ended within the range. `@LocalDateRangeSource(min = "+999999999-12-01", max
+  = "MAX", increment = "P1M-20D")` ran once, with `min`, and passed; it now runs three times, with
+  `+999999999-12-01`, `+999999999-12-12` and `+999999999-12-23`. A step now moves each value by the
+  days the whole period adds, as the validator already measured it, and the ceiling counts the same
+  values. This changes the invocation count of such a test, which ran fewer values only because of
+  the bug. Wherever adding the period doesn't pass `MIN` or `MAX` part way, the values are the same
+  date as before, so no range away from the first and last dates changes its values or count. An
+  increment refused for stepping back past `MIN` by a single day now says `back 1 day` rather than
+  `back 1 days`.
 
 ### Build and docs
 

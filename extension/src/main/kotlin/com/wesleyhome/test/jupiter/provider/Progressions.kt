@@ -1,19 +1,21 @@
 package com.wesleyhome.test.jupiter.provider
 
+import com.wesleyhome.test.jupiter.annotations.validation.datetime.daysAddedTo
 import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.Period
 import java.time.temporal.TemporalAmount
 import java.time.temporal.UnsupportedTemporalTypeException
 
 internal class LocalDateTimeProgression(min: LocalDateTime, max: LocalDateTime, step: TemporalAmount) :
-    Iterable<LocalDateTime> by TemporalProgression(min..max, { it.stepOrNull { value -> value + step } })
+    Iterable<LocalDateTime> by TemporalProgression(min..max, { it.stepOrNull { value -> value.plusStep(step) } })
 
 internal class LocalDateProgression(min: LocalDate, max: LocalDate, step: TemporalAmount) :
-    Iterable<LocalDate> by TemporalProgression(min..max, { it.stepOrNull { value -> value + step } })
+    Iterable<LocalDate> by TemporalProgression(min..max, { it.stepOrNull { value -> value.plusStep(step) } })
 
 internal class LocalTimeProgression(min: LocalTime, max: LocalTime, step: TemporalAmount) :
     Iterable<LocalTime> by TemporalProgression(min..max, { it.plusWithinDay(step) })
@@ -65,3 +67,13 @@ private fun LocalTime.plusWithinDay(step: TemporalAmount): LocalTime? {
     val elapsed = Duration.ofNanos(toNanoOfDay()).stepOrNull { it + Duration.from(step) } ?: return null
     return if (elapsed.isNegative || elapsed >= ONE_DAY) null else LocalTime.ofNanoOfDay(elapsed.toNanos())
 }
+
+/**
+ * A period moves a date by its months first, which can pass `LocalDate.MIN` or `MAX` even where its
+ * days bring the date back within them, so a period moves it by the days it adds in all instead.
+ */
+private fun LocalDate.plusStep(step: TemporalAmount): LocalDate =
+    if (step is Period) plusDays(step.daysAddedTo(this)) else this + step
+
+private fun LocalDateTime.plusStep(step: TemporalAmount): LocalDateTime =
+    if (step is Period) plusDays(step.daysAddedTo(toLocalDate())) else this + step
