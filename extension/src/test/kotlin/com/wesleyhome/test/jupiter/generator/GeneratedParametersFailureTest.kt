@@ -31,14 +31,15 @@ class GeneratedParametersFailureTest {
     fun testSourceAnnotationOnAnUnsupportedParameterType() {
         assertThat(failure("sourceAnnotationOnUnsupportedType"))
             .isInstanceOf(InvalidParameterException::class)
-            .hasMessage("Unable to find a suitable data provider for parameter [value] with type 'kotlin.String'")
+            .hasMessage("Unable to find a suitable data provider for parameter [value] with type 'kotlin.String': @IntRangeSource provides kotlin.Int")
     }
 
     @Test
     fun testSourceProviderPointingAtSomethingThatIsNotAProvider() {
         assertThat(failure("sourceProviderThatIsNotAProvider"))
             .isInstanceOf(InvalidParameterException::class)
-            .hasMessage("Unable to find a suitable data provider for parameter [value] with type 'kotlin.Int'")
+            .hasMessage("Unable to find a suitable data provider for parameter [value] with type 'kotlin.Int': " +
+                "@NotAProviderSource's provider [com.wesleyhome.test.jupiter.generator.Unresolvable] isn't a ParameterDataProvider")
     }
 
     @Test

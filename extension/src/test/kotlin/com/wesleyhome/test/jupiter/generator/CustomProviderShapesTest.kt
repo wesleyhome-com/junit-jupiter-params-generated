@@ -1,0 +1,235 @@
+package com.wesleyhome.test.jupiter.generator
+
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.hasMessage
+import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
+import assertk.assertions.prop
+import com.wesleyhome.test.jupiter.InvalidParameterException
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
+import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
+import com.wesleyhome.test.jupiter.annotations.number.IntSource
+import com.wesleyhome.test.jupiter.provider.AbstractParameterDataProvider
+import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
+import com.wesleyhome.test.jupiter.provider.TestParameter
+import com.wesleyhome.test.jupiter.testkit.executionFailure
+import com.wesleyhome.test.jupiter.testkit.invocationNames
+import org.junit.jupiter.api.Test
+
+/** The shapes a custom provider class takes, and what a test sees when one can't be used. */
+class CustomProviderShapesTest {
+
+    @Test
+    fun testAProviderWhoseParametersAllHaveDefaultsIsBuilt() {
+        assertThat(names("optionalOnly")).containsExactly("1", "2")
+    }
+
+    @Test
+    fun testANoArgumentSecondaryConstructorIsUsed() {
+        assertThat(names("secondaryNoArg")).containsExactly("5")
+    }
+
+    @Test
+    fun testANoArgumentPrimaryConstructorIsStillUsed() {
+        assertThat(names("primaryNoArg")).containsExactly("9")
+    }
+
+    @Test
+    fun testAnObjectIsUsedAsItIs() {
+        assertThat(names("objectProvider")).containsExactly("3")
+    }
+
+    @Test
+    fun testAPrivateNoArgumentConstructorIsUsed() {
+        assertThat(names("privateConstructor")).containsExactly("4")
+    }
+
+    @Test
+    fun testAProviderWithoutANoArgumentConstructorIsNamed() {
+        assertThat(executionFailure(Fixture::class.java, "requiredArgument"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage(
+                "Provider [${RequiredArgumentProvider::class.qualifiedName}] for @RequiredArgumentSource needs a " +
+                    "no-argument constructor or must be an object"
+            )
+        assertThat(executionFailure(Fixture::class.java, "innerProvider"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage(
+                "Provider [${Fixture.InnerProvider::class.qualifiedName}] for @InnerSource needs a " +
+                    "no-argument constructor or must be an object"
+            )
+    }
+
+    @Test
+    fun testAProviderThatFailsToInitializeIsNamedWithItsCause() {
+        val failure = executionFailure(Fixture::class.java, "initThrows")
+        assertThat(failure)
+            .isInstanceOf(IllegalStateException::class)
+            .hasMessage(
+                "Provider [${ThrowingProvider::class.qualifiedName}] for @ThrowingSource failed to initialize: " +
+                    "IllegalStateException: no database"
+            )
+        assertThat(failure).prop(Throwable::cause).isNotNull().hasMessage("no database")
+    }
+
+    @Test
+    fun testAProviderForAnotherTypeSaysWhatItProvides() {
+        assertThat(executionFailure(Fixture::class.java, "numberOnInt"))
+            .isInstanceOf(InvalidParameterException::class)
+            .hasMessage(
+                "Unable to find a suitable data provider for parameter [v] with type 'kotlin.Int': " +
+                    "@NumberSource provides kotlin.Number"
+            )
+    }
+
+    @Test
+    fun testEverySourceThatRefusedIsNamed() {
+        assertThat(executionFailure(Fixture::class.java, "twoSources"))
+            .isInstanceOf(InvalidParameterException::class)
+            .hasMessage(
+                "Unable to find a suitable data provider for parameter [v] with type 'kotlin.String': " +
+                    "@NumberSource provides kotlin.Number; @IntSource provides kotlin.Int"
+            )
+    }
+
+    @Test
+    fun testAProviderThatDecidesForItselfIsNamed() {
+        assertThat(executionFailure(Fixture::class.java, "choosy"))
+            .isInstanceOf(InvalidParameterException::class)
+            .hasMessage(
+                "Unable to find a suitable data provider for parameter [v] with type 'kotlin.Int': " +
+                    "@ChoosySource's provider [${ChoosyProvider::class.qualifiedName}] doesn't take it"
+            )
+    }
+
+    private fun names(methodName: String) = invocationNames(Fixture::class.java, methodName)
+
+    class Fixture {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun optionalOnly(@OptionalOnlySource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun secondaryNoArg(@SecondaryNoArgSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun primaryNoArg(@PrimaryNoArgSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun objectProvider(@ObjectSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun privateConstructor(@PrivateSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun initThrows(@ThrowingSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun requiredArgument(@RequiredArgumentSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun numberOnInt(@NumberSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun twoSources(@NumberSource @IntSource([1]) v: String) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun choosy(@ChoosySource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun innerProvider(@InnerSource v: Int) {
+        }
+
+        inner class InnerProvider : AbstractParameterDataProvider<Int>() {
+            override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(6)
+        }
+    }
+}
+
+class OptionalOnlyProvider(private val step: Int = 1) : AbstractParameterDataProvider<Int>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(step, step + 1)
+}
+
+class SecondaryNoArgProvider(private val start: Int) : AbstractParameterDataProvider<Int>() {
+    constructor() : this(5)
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(start)
+}
+
+class PrimaryNoArgProvider() : AbstractParameterDataProvider<Int>() {
+    constructor(start: Int) : this()
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(9)
+}
+
+object ObjectProvider : AbstractParameterDataProvider<Int>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(3)
+}
+
+class PrivateProvider private constructor() : AbstractParameterDataProvider<Int>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(4)
+}
+
+class ThrowingProvider : AbstractParameterDataProvider<Int>() {
+    init {
+        throw IllegalStateException("no database")
+    }
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(4)
+}
+
+class RequiredArgumentProvider(private val start: Int) : AbstractParameterDataProvider<Int>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(start)
+}
+
+class NumberProvider : AbstractParameterDataProvider<Number>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Number> = listOf(1)
+}
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(OptionalOnlyProvider::class)
+annotation class OptionalOnlySource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(SecondaryNoArgProvider::class)
+annotation class SecondaryNoArgSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(PrimaryNoArgProvider::class)
+annotation class PrimaryNoArgSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(ObjectProvider::class)
+annotation class ObjectSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(PrivateProvider::class)
+annotation class PrivateSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(ThrowingProvider::class)
+annotation class ThrowingSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(RequiredArgumentProvider::class)
+annotation class RequiredArgumentSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(NumberProvider::class)
+annotation class NumberSource
+
+class ChoosyProvider : ParameterDataProvider<Int> {
+    override fun providesDataFor(testParameter: TestParameter): Boolean = false
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(1)
+}
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(ChoosyProvider::class)
+annotation class ChoosySource
+
+@Target(AnnotationTarget.VALUE_PARAMETER)
+@Retention(AnnotationRetention.RUNTIME)
+@SourceProvider(CustomProviderShapesTest.Fixture.InnerProvider::class)
+annotation class InnerSource

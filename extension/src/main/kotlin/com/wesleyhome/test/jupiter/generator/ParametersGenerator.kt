@@ -5,6 +5,8 @@ import com.wesleyhome.test.jupiter.InvalidParameterException
 import com.wesleyhome.test.jupiter.TooManyPermutationsException
 import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.generator.DataProviderRegistry.createInstance
+import com.wesleyhome.test.jupiter.resolveTypeArgument
+import com.wesleyhome.test.jupiter.provider.AbstractParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.CountableParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestModel
@@ -62,16 +64,24 @@ internal class ParametersGenerator(
      * the default providers handle belongs to another resolver, not to us.
      */
     private fun optionsFor(testParameter: TestParameter, declaredName: String): CountedOptions? {
-        val annotatedProviders = testParameter.annotations.mapNotNull { annotation ->
+        val sources = testParameter.annotations.mapNotNull { annotation ->
             val annotationClass = annotation.annotationClass
             val sourceProvider: SourceProvider = annotationClass.findAnnotation() ?: return@mapNotNull null
             val providerClass: KClass<*> = sourceProvider.value
             if (!providerClass.isSubclassOf(ParameterDataProvider::class)) {
-                throw InvalidParameterException(testParameter)
+                throw InvalidParameterException(
+                    testParameter,
+                    listOf(
+                        "@${annotationClass.simpleName}'s provider [${providerClass.qualifiedName}] isn't a " +
+                            "ParameterDataProvider"
+                    )
+                )
             }
             @Suppress("UNCHECKED_CAST")
-            createInstance(annotationClass.qualifiedName!!, providerClass as KClass<ParameterDataProvider<Any>>)
+            annotationClass to
+                createInstance(annotationClass.qualifiedName!!, providerClass as KClass<ParameterDataProvider<Any>>)
         }
+        val annotatedProviders = sources.map { it.second }
         val providers = annotatedProviders
             .ifEmpty { DataProviderRegistry.defaultDataProviders }
             .filter { it.providesDataFor(testParameter) }
@@ -79,11 +89,28 @@ internal class ParametersGenerator(
             if (annotatedProviders.isEmpty()) {
                 return null
             }
-            valueClassOptionsFor(testParameter, annotatedProviders) ?: throw InvalidParameterException(testParameter)
+            valueClassOptionsFor(testParameter, annotatedProviders)
+                ?: throw InvalidParameterException(testParameter, sources.map(::refusal))
         } else {
             providers.map { optionsFrom(it, testParameter, declaredName) }.reduce(CountedOptions::plus)
         }
         return if (testParameter.isNullable) values + CountedOptions.of(listOf(null)) else values
+    }
+
+    /**
+     * What a provider serves, when it says: providers are matched on the parameter's class alone, so
+     * the type it was written for is usually the whole story.
+     */
+    private fun refusal(source: Pair<KClass<out Annotation>, ParameterDataProvider<*>>): String {
+        val (annotationClass, provider) = source
+        val provided = (provider as? AbstractParameterDataProvider<*>)?.let {
+            runCatching { it.resolveTypeArgument<Any>(AbstractParameterDataProvider::class.java, 0) }.getOrNull()
+        }
+        return if (provided == null) {
+            "@${annotationClass.simpleName}'s provider [${provider::class.qualifiedName}] doesn't take it"
+        } else {
+            "@${annotationClass.simpleName} provides ${provided.qualifiedName}"
+        }
     }
 
     /** `@ValuesFrom` messages name the parameter as declared, where a display name may say `arg0`. */

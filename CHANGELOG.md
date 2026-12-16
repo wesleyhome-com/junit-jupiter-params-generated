@@ -63,6 +63,24 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
   greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
   values as before, in the same order for the same seed.
+- **A custom provider is built from an `object` or any no-argument constructor, and one that can't be
+  used is named** (#137). The provider was built through whichever constructor Kotlin reflection
+  listed first, called with no arguments. A provider that is an `object` failed with
+  `java.util.NoSuchElementException: List is empty.`, one whose only constructor has default
+  arguments, or whose no-argument constructor is a secondary one, with `IllegalArgumentException:
+  Callable expects 1 arguments, but 0 were provided.`, and one with a private constructor with
+  `IllegalCallableAccessException`. These are now built: an `object` as it is, otherwise through a
+  constructor that takes no arguments, or one whose parameters all have defaults. A provider with
+  neither, such as an inner class, fails with `Provider [com.example.EvenProvider] for @EvenSource
+  needs a no-argument constructor or must be an object`, and one whose `init` throws fails with
+  `Provider [...] for @EvenSource failed to initialize: IllegalStateException: …`, with the
+  exception as its cause, instead of an `InvocationTargetException` with no message. A provider
+  built today is built through the same constructor as before.
+
+  When no source annotation on a parameter has a provider that takes it, the message now says why,
+  after the same start as before, such as `Unable to find a suitable data provider for parameter [v]
+  with type 'kotlin.Int': @EvenSource provides kotlin.Number`. Which providers take which parameters
+  is unchanged.
 
 ### Build and docs
 

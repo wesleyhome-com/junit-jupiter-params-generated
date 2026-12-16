@@ -1,15 +1,21 @@
 package com.wesleyhome.test.jupiter.generator
 
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isSameInstanceAs
+import assertk.assertions.messageContains
+import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.number.IntRangeDataProvider
 import com.wesleyhome.test.jupiter.provider.number.LongRangeDataProvider
 import org.junit.jupiter.api.Test
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.reflect.KClass
 
 class DataProviderRegistryTest {
 
@@ -19,6 +25,31 @@ class DataProviderRegistryTest {
         val second = DataProviderRegistry.createInstance("cache.key.Single", IntRangeDataProvider::class)
         assertThat(second).isSameInstanceAs(first)
     }
+
+    /**
+     * Each key is new, so the provider is built here rather than read from the cache that every test
+     * in the JVM shares.
+     */
+    @Test
+    fun testEachProviderShapeIsBuilt() {
+        assertThat(build(PrivateProvider::class)).isInstanceOf(PrivateProvider::class)
+        assertThat(build(ObjectProvider::class)).isSameInstanceAs(ObjectProvider)
+        assertThat(build(OptionalOnlyProvider::class)).isInstanceOf(OptionalOnlyProvider::class)
+        assertThat(build(SecondaryNoArgProvider::class)).isInstanceOf(SecondaryNoArgProvider::class)
+    }
+
+    @Test
+    fun testAProviderThatCanNotBeBuiltIsNamed() {
+        assertFailure { build(RequiredArgumentProvider::class) }
+            .isInstanceOf(IllegalArgumentException::class)
+            .messageContains("needs a no-argument constructor or must be an object")
+        assertFailure { build(ThrowingProvider::class) }
+            .isInstanceOf(IllegalStateException::class)
+            .messageContains("failed to initialize: IllegalStateException: no database")
+    }
+
+    private fun build(providerClass: KClass<out ParameterDataProvider<*>>) =
+        DataProviderRegistry.createInstance("fresh.${UUID.randomUUID()}.Source", providerClass)
 
     /**
      * The registry is shared by every test method in the JVM, and parallel engine threads reach it
