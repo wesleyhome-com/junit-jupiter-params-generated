@@ -9,6 +9,16 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Fixed
+
+- **`@RandomInstantSource` refuses a month or year offset with a message naming it** (#191). With
+  `useOffset = true`, an offset with months or years, such as `max = "P1M"` or `min = "-P1Y"`, failed
+  when the values were created with java.time's `Unsupported unit: Months`, which named neither the
+  annotation, the parameter nor the offset. It's now refused before any value is created, with
+  `@RandomInstantSource on [value]: [max] offset [P1M] can't be added to an Instant: use days, hours,
+  minutes or seconds, such as P1D or PT1H`, alongside the source's other errors. Offsets in days,
+  weeks, hours, minutes or seconds generate the same values as before.
+
 ### Build and docs
 
 - KSP 2.3.15, Dokka 2.3.1 and Gradle 9.9.3. The annotation processor's POM asks for
