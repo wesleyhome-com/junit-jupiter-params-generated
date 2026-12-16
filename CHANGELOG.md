@@ -74,6 +74,14 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
   greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
   values as before, in the same order for the same seed.
+- **`@RepeatedTest` on a `@GeneratedParametersTest` method that generates parameters is refused up
+  front** (#140). Both annotations added invocations to the same method, and the repetitions had no
+  values for the generated parameters, so each failed with `No ParameterResolver registered for
+  parameter [int v]` while the generated invocations ran. The test now fails before anything runs,
+  as it does with `@ParameterizedTest`, with `Test annotated with @GeneratedParametersTest cannot be
+  annotated with @RepeatedTest: its repetitions can't resolve the generated parameters [v]`. A
+  method that generates no parameters runs its repetitions and its one generated invocation as
+  before.
 
 ### Build and docs
 
