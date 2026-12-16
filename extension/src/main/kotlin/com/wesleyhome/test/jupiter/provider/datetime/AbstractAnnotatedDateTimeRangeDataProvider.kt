@@ -37,7 +37,7 @@ internal abstract class AbstractAnnotatedDateTimeRangeDataProvider<T : Comparabl
         val increment = annotation.propertyValue<String>("increment")
         DateTimeRangeValidator.validate(minString, maxString, increment, format, parse).apply {
             if (isNotEmpty()) {
-                throw IllegalArgumentException(joinToString(", "))
+                throw IllegalArgumentException("${annotation.on(testParameter)}: ${joinToString(", ")}")
             }
         }
         return Range(parse(minString), parse(maxString), increment, annotation.propertyValue("ascending"))
