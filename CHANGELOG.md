@@ -11,6 +11,18 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ### Fixed
 
+- **A display name that comes out blank no longer drops the rest of the test's invocations**
+  (#111). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
+  the whole test method with `PreconditionViolationException: displayName must not be null or
+  blank`. The invocations before it passed, and every one after it never ran, with nothing in the
+  report to say so. With `name = "{0}"` and `@StringSource(["x", "", "y"])`, `x` ran, the method
+  failed at `""`, and `y` was never run. A value of `" "` or `"\t"` did the same, since trailing
+  whitespace is trimmed from the name. Such an invocation is now named after its index, such as
+  `[2]`, and runs, as do the ones after it. `{arguments}` on a test with no generated parameters,
+  which failed the same way, now names its one invocation `[1]`. A `name` that is blank as written,
+  such as `name = ""` or `name = "   "`, fails the test before any invocation with
+  `Configuration error: @GeneratedParametersTest on method [...] must be declared with a non-empty
+  name.`, as `@ParameterizedTest` does, and the annotation processor reports it at compile time.
 - **`@RandomInstantSource` refuses a month or year offset with a message naming it** (#191). With
   `useOffset = true`, an offset with months or years, such as `max = "P1M"` or `min = "-P1Y"`, failed
   when the values were created with java.time's `Unsupported unit: Months`, which named neither the

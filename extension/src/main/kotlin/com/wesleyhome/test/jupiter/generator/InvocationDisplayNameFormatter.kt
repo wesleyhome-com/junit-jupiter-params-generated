@@ -4,6 +4,10 @@ internal class InvocationDisplayNameFormatter private constructor(
     private val segments: List<Segment>
 ) {
 
+    /**
+     * JUnit fails the whole method on a blank display name, and drops every later invocation without
+     * reporting it, so a name that comes out blank becomes `[index]` instead.
+     */
     fun format(invocationIndex: Int, values: Array<Any?>): String {
         val target = StringBuilder()
         for (segment in segments) {
@@ -12,6 +16,9 @@ internal class InvocationDisplayNameFormatter private constructor(
         var length = target.length
         while (length > 0 && target[length - 1].isWhitespace()) {
             length--
+        }
+        if (length == 0) {
+            return "[$invocationIndex]"
         }
         target.setLength(length)
         return target.toString()

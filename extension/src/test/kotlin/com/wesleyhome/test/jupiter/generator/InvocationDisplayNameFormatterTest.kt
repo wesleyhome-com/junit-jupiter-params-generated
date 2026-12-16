@@ -77,4 +77,15 @@ class InvocationDisplayNameFormatterTest {
         val none = layoutOf(IntArray(0))
         assertThat(format("[{index}] {argumentsWithNames}", emptyArray(), none)).isEqualTo("[7]")
     }
+
+    @Test
+    fun testANameThatComesOutBlankFallsBackToTheIndex() {
+        assertThat(format("{1}", arrayOf(1, ""))).isEqualTo("[7]")
+        assertThat(format("{1} ", arrayOf(1, "\t"))).isEqualTo("[7]")
+    }
+
+    @Test
+    fun testOnlyTrailingWhitespaceIsTrimmed() {
+        assertThat(format(" {1}", arrayOf(1, "x "))).isEqualTo(" x")
+    }
 }
