@@ -59,6 +59,11 @@ class InvocationDisplayNameFormatterTest {
     }
 
     @Test
+    fun testPlaceholderJustPastTheLastSlotIsLeftAlone() {
+        assertThat(format("{1} {2} {-1}")).isEqualTo("b {2} {-1}")
+    }
+
+    @Test
     fun testNullValueIsRendered() {
         val single = layoutOf(intArrayOf(0), "value")
         assertThat(format("[{index}] {argumentsWithNames}", arrayOf(null), single))
