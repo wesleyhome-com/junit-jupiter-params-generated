@@ -86,6 +86,18 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
   greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
   values as before, in the same order for the same seed.
+- **`@WithNull` on a Kotlin type that isn't nullable is refused with a message naming the
+  parameter** (#117). On a non-null `String`, or a non-null value class over one, the null invocation
+  failed inside the test method with `NullPointerException: Parameter specified as non-null is null:
+  method …, parameter value`, while `@WithNull` on an `Int` was already refused by name. The test now
+  fails before anything runs, with `@WithNull cannot be applied to [value]: kotlin.String cannot hold
+  null`. When a filter applies, the test runs as before, since a filter may drop the null case; a null
+  the filter lets through fails its own invocation with the same message instead of the
+  `NullPointerException`. A type parameter `T` with a non-null bound, such as `T : Any`, is refused
+  the same way. A `T` with no bound or a nullable one takes its null whatever the test class binds it
+  to, as Kotlin doesn't check it, and still does; so do a value class over a nullable type or such a
+  `T`, and Java parameters. A project compiled with `-Xno-param-assertions` has no null check on
+  entry, so a `@WithNull` test on a `String` without a filter could pass there; it's now refused too.
 - **A test parameter typed by a type parameter works, so generic contract tests can generate
   values** (#135). Any `@GeneratedParametersTest` method with a parameter of type `T`, generated or
   not, failed before generating anything with `ClassCastException: class

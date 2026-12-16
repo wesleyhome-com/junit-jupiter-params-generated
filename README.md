@@ -543,7 +543,9 @@ inference is Kotlin-only - a Java `Integer` is nullable and never receives one -
 at the use site about what the test will run. It still works, but the annotation processor warns
 where it is relied on, and it will be removed in a future release. Prefer `@WithNull`.
 
-`@WithNull` on a type that cannot hold null, such as a Kotlin `Int` or a Java `int`, is an error.
+`@WithNull` on a type that cannot hold null, such as a Kotlin `Int` or `String` or a Java `int`, is an
+error. On a Kotlin type such as `String`, a filter that drops every null case keeps the test running,
+and a null the filter lets through fails its own invocation with the same message.
 
 ## Value Classes
 

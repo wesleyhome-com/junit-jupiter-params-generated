@@ -22,6 +22,12 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
     val testModel: TestModel
     val namePattern: String
     val strategy: GenerationStrategy
+
+    /**
+     * Why each Kotlin parameter marked [WithNull] can't take its null, by JVM position. Kotlin checks a
+     * non-null parameter on entry, so the null invocation fails there.
+     */
+    val nullsRefused: Map<Int, String>
     private val testClass: Class<*> = context.requiredTestClass
     private val explicitFilterNames: Set<String>
     private val conventionalFilterClasses: List<Class<*>>
@@ -58,6 +64,16 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
                 .filter { it.value.type.classifier is KTypeParameter }
                 .mapTo(mutableSetOf()) { leading.size + it.index }
         )
+        nullsRefused = if (context.requiredTestMethod.declaringClass.isAnnotationPresent(Metadata::class.java)) {
+            parameters.withIndex()
+                .filter { (_, parameter) -> parameter.refusesItsNull() }
+                .associate { (valueIndex, parameter) ->
+                    leading.size + valueIndex to
+                        "@WithNull cannot be applied to [${parameter.name}]: ${parameter.type} cannot hold null"
+                }
+        } else {
+            emptyMap()
+        }
     }
 
     /**
@@ -129,6 +145,21 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
             }
         }
         return withNull || parameter.type.isMarkedNullable
+    }
+
+    private fun KParameter.refusesItsNull(): Boolean = annotations.any { it is WithNull } && type.refusesNull()
+
+    /**
+     * A value class compiles to the type it wraps, so one over a nullable type takes a null without a
+     * check. So does a type parameter whose bound is nullable, as an unbounded one's is, whatever the
+     * test class binds it to: Kotlin checks only what the declaration rules out.
+     */
+    private fun KType.refusesNull(): Boolean {
+        if (isMarkedNullable) return false
+        val classifier = classifier
+        if (classifier is KTypeParameter) return classifier.upperBounds.any { it.refusesNull() }
+        val shape = ValueClassShape.of(this) ?: return true
+        return shape.underlyingType.refusesNull()
     }
 
     /**

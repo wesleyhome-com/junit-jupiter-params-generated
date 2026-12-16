@@ -76,14 +76,23 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
             extensionContext.requiredTestClass
         )
         val layout = generator.layout
+        val nullsRefusedBySlot = generator.parameters.withIndex()
+            .mapNotNull { (slot, parameter) -> methodContext.nullsRefused[parameter.index]?.let { slot to it } }
+            .toMap()
         val template = GeneratedParametersTemplate(
             extensionContext.requiredTestMethod,
             InvocationDisplayNameFormatter.compile(methodContext.namePattern, extensionContext.displayName, layout),
             layout,
-            GeneratedParametersReport.valuesEnabled(extensionContext)
+            GeneratedParametersReport.valuesEnabled(extensionContext),
+            nullsRefusedBySlot
         )
         val arguments = generator.arguments()
         val filters = methodContext.filters(layout)
+        // A filter may drop every null combination, which lets such a test pass, so only an
+        // unfiltered one is sure to fail and is refused before it runs.
+        if (filters.isEmpty()) {
+            nullsRefusedBySlot.values.firstOrNull()?.let { throw IllegalArgumentException(it) }
+        }
         if (GeneratedParametersReport.summaryEnabled(extensionContext)) {
             extensionContext.publishReportEntry(
                 summary(generator, arguments, namesOf(filters), methodContext.strategy)
