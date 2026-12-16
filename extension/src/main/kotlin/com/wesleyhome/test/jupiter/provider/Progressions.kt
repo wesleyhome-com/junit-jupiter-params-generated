@@ -1,6 +1,5 @@
 package com.wesleyhome.test.jupiter.provider
 
-import com.wesleyhome.test.jupiter.annotations.validation.datetime.daysAddedTo
 import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
@@ -8,6 +7,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAmount
 import java.time.temporal.UnsupportedTemporalTypeException
 
@@ -77,3 +77,20 @@ private fun LocalDate.plusStep(step: TemporalAmount): LocalDate =
 
 private fun LocalDateTime.plusStep(step: TemporalAmount): LocalDateTime =
     if (step is Period) plusDays(step.daysAddedTo(toLocalDate())) else this + step
+
+/**
+ * How many days the period moves [date], without passing `LocalDate.MIN` or `MAX` on the way. The
+ * calendar repeats every 400 years (146,097 days), so whole cycles of months count as that many days,
+ * and the rest are added to the same date in a cycle near the year 2000. The validation module's
+ * `DateTimeRangeValidator` computes its offsets the same way; the two are kept apart so that this
+ * isn't public API of that published module.
+ */
+private fun Period.daysAddedTo(date: LocalDate): Long {
+    val start = date.withYear(2000 + date.year % YEARS_PER_CYCLE)
+    val end = start.plusMonths(toTotalMonths() % MONTHS_PER_CYCLE)
+    return toTotalMonths() / MONTHS_PER_CYCLE * DAYS_PER_CYCLE + ChronoUnit.DAYS.between(start, end) + days
+}
+
+private const val YEARS_PER_CYCLE = 400
+private const val MONTHS_PER_CYCLE = 12L * YEARS_PER_CYCLE
+private const val DAYS_PER_CYCLE = 146_097L

@@ -11,7 +11,7 @@ import java.time.temporal.ChronoUnit
  * added to the same date in a cycle near the year 2000. Wherever adding the period doesn't throw, the
  * date it gives is [date] plus these days.
  */
-fun Period.daysAddedTo(date: LocalDate): Long {
+internal fun Period.daysAddedTo(date: LocalDate): Long {
     val start = date.withYear(2000 + date.year % YEARS_PER_CYCLE)
     val end = start.plusMonths(toTotalMonths() % MONTHS_PER_CYCLE)
     return toTotalMonths() / MONTHS_PER_CYCLE * DAYS_PER_CYCLE + ChronoUnit.DAYS.between(start, end) + days
