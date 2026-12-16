@@ -21,6 +21,17 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   one after it never ran. Such a value is now named by its class and identity hash, such as
   `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs. Only
   an `OutOfMemoryError` still stops the run, as it does in `@ParameterizedTest`.
+- **`com.wesleyhome.test.jupiter.report.values=true` no longer fails invocations, and reports arrays
+  by their contents** (#112). JUnit refuses a blank report entry, so an invocation whose value was
+  blank, such as `""`, `" "` or `"\t"` from `@StringSource`, or whose `toString()` returned null,
+  failed with `PreconditionViolationException: value must not be null or blank` before the test
+  body ran, and one whose `toString()` threw failed with that exception. Turning on the flag made
+  passing tests fail. A blank value is now reported quoted, with anything but spaces escaped, such
+  as `generated.value=""` or `generated.value="\t"`, a `toString()` that returns null as `null`,
+  and one that throws as the class and identity hash, as the display name now shows it. Arrays were
+  reported by identity hash, as in `generated.value=[I@25fcdcc6` or
+  `[Ljava.lang.String;@2a9e7b4d`, which changed on every run; they're now reported by contents,
+  `[1, 2, 3]` and `[a, b]`, as the display name shows them. Other values are reported as before.
 - **A display name that comes out blank no longer drops the rest of the test's invocations**
   (#111). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
   the whole test method with `PreconditionViolationException: displayName must not be null or
