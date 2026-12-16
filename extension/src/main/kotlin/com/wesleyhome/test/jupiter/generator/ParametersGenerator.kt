@@ -34,7 +34,7 @@ internal class ParametersGenerator(
         testModel.testParameters.mapIndexedNotNull { index, declared ->
             val testParameter = declared.copy(clock = clock)
             val declaredName = testModel.declaredNames?.get(index) ?: testParameter.name
-            optionsFor(testParameter, declaredName)?.let {
+            optionsFor(testParameter, declaredName, index !in testModel.sourcedOnly)?.let {
                 GeneratedParameter(index, testParameter.name, declaredName, testParameter.type, testParameter.isNullable, it)
             }
         }
@@ -58,10 +58,11 @@ internal class ParametersGenerator(
      * Returns the values to generate for [testParameter], or `null` when the parameter is not ours.
      *
      * A parameter carrying an explicit source annotation is always ours: if no provider accepts it the
-     * annotation is misapplied and that is reported. A parameter with no source annotation that none of
-     * the default providers handle belongs to another resolver, not to us.
+     * annotation is misapplied and that is reported. A parameter with no source annotation belongs to
+     * another resolver, not to us, when none of the default providers handle it or it's not [byDefault]
+     * generated, as one typed by a type parameter isn't.
      */
-    private fun optionsFor(testParameter: TestParameter, declaredName: String): CountedOptions? {
+    private fun optionsFor(testParameter: TestParameter, declaredName: String, byDefault: Boolean): CountedOptions? {
         val annotatedProviders = testParameter.annotations.mapNotNull { annotation ->
             val annotationClass = annotation.annotationClass
             val sourceProvider: SourceProvider = annotationClass.findAnnotation() ?: return@mapNotNull null
@@ -73,7 +74,7 @@ internal class ParametersGenerator(
             createInstance(annotationClass.qualifiedName!!, providerClass as KClass<ParameterDataProvider<Any>>)
         }
         val providers = annotatedProviders
-            .ifEmpty { DataProviderRegistry.defaultDataProviders }
+            .ifEmpty { if (byDefault) DataProviderRegistry.defaultDataProviders else emptyList() }
             .filter { it.providesDataFor(testParameter) }
         val values = if (providers.isEmpty()) {
             if (annotatedProviders.isEmpty()) {

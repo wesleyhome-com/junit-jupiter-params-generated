@@ -11,6 +11,12 @@ internal data class TestModel(
      * compiled without `-parameters` is `arg0`, `arg1` even when these are known.
      */
     val declaredNames: List<String>? = testParameters.map { it.name },
+    /**
+     * Positions generated only through a source annotation: a type parameter's, which without one is
+     * left to another resolver even when it's bound to a type such as Boolean that would otherwise be
+     * generated.
+     */
+    val sourcedOnly: Set<Int> = emptySet(),
 )
 
 /**

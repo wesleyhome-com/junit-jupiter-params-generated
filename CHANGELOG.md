@@ -44,6 +44,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format
   [yyyy-MM-dd]`. The rest of each message is unchanged, and the annotation processor reports the
   same messages as before.
+- **A test parameter typed by a type parameter works, so generic contract tests can generate
+  values** (#135). Any `@GeneratedParametersTest` method with a parameter of type `T`, generated or
+  not, failed before generating anything with `ClassCastException: class
+  kotlin.reflect.jvm.internal.KTypeParameterImpl cannot be cast to class kotlin.reflect.KClass`. This
+  included an inherited test in `abstract class Contract<T>`, a generic function, and a Java generic
+  base class. `T` now takes the type the test class binds it to, through any number of classes in
+  between, or its upper bound when nothing binds it, such as `Any` on a generic function. Without a
+  source annotation, a `T` parameter is left to other parameter resolvers, even when it's bound to
+  `Boolean` or an enum.
 
 ### Build and docs
 
