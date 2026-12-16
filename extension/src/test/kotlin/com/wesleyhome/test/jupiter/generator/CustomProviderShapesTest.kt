@@ -3,6 +3,7 @@ package com.wesleyhome.test.jupiter.generator
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.hasMessage
+import assertk.assertions.isIn
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.prop
@@ -10,6 +11,8 @@ import com.wesleyhome.test.jupiter.InvalidParameterException
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
+import com.wesleyhome.test.jupiter.generator.otherpackage.OtherPackagePrivateConstructorSource
+import com.wesleyhome.test.jupiter.generator.otherpackage.PrivateObjectSource
 import com.wesleyhome.test.jupiter.provider.AbstractParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestParameter
@@ -46,6 +49,7 @@ class CustomProviderShapesTest {
     @Test
     fun testAPrivateNoArgumentConstructorIsUsed() {
         assertThat(names("privateConstructor")).containsExactly("4")
+        assertThat(names("otherPackagePrivateConstructor")).containsExactly("10")
     }
 
     @Test
@@ -133,6 +137,61 @@ class CustomProviderShapesTest {
             )
     }
 
+    @Test
+    fun testAPrivateObjectIsUsed() {
+        assertThat(names("privateObject")).containsExactly("7")
+    }
+
+    @Test
+    fun testAnAbstractProviderIsNamed() {
+        listOf(
+            Triple("abstractProvider", AbstractIntProvider::class.qualifiedName, "AbstractSource"),
+            Triple("javaAbstractProvider", JavaAbstractProvider::class.qualifiedName, "JavaAbstractSource"),
+            Triple("interfaceProvider", InterfaceProvider::class.qualifiedName, "InterfaceSource")
+        ).forEach { (method, provider, annotation) ->
+            assertThat(executionFailure(Fixture::class.java, method))
+                .isInstanceOf(IllegalArgumentException::class)
+                .hasMessage("Provider [$provider] for @$annotation must be a concrete class or an object")
+        }
+    }
+
+    /**
+     * An object's initializer runs once per JVM, so a rerun in the same JVM, as PIT does, sees the
+     * NoClassDefFoundError that follows instead.
+     */
+    @Test
+    fun testAnObjectThatFailsToInitializeIsNamedWithItsCause() {
+        val failure = executionFailure(Fixture::class.java, "objectInitThrows")
+        val prefix =
+            "Provider [${ThrowingObjectProvider::class.qualifiedName}] for @ThrowingObjectSource failed to initialize: "
+        assertThat(failure).isInstanceOf(IllegalStateException::class)
+        assertThat(failure).prop(Throwable::cause).isNotNull()
+        assertThat(failure.message).isIn(
+            "${prefix}IllegalStateException: no cache",
+            "${prefix}NoClassDefFoundError: Could not initialize class ${ThrowingObjectProvider::class.qualifiedName}"
+        )
+    }
+
+    @Test
+    fun testTwoConstructorsWithOnlyDefaultsAreNamed() {
+        assertThat(executionFailure(Fixture::class.java, "twoDefaults"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage(
+                "Provider [${TwoDefaultsProvider::class.qualifiedName}] for @TwoDefaultsSource has more than one " +
+                    "constructor whose parameters all have defaults, and none that takes no arguments"
+            )
+    }
+
+    @Test
+    fun testAProviderForTheParametersOwnTypeThatRefusesItIsNamed() {
+        assertThat(executionFailure(Fixture::class.java, "refusingSameType"))
+            .isInstanceOf(InvalidParameterException::class)
+            .hasMessage(
+                "Unable to find a suitable data provider for parameter [v] with type 'kotlin.Int': " +
+                    "@RefusingIntSource's provider [${RefusingIntProvider::class.qualifiedName}] doesn't take it"
+            )
+    }
+
     private fun names(methodName: String) = invocationNames(Fixture::class.java, methodName)
 
     class Fixture {
@@ -178,6 +237,38 @@ class CustomProviderShapesTest {
 
         @GeneratedParametersTest(name = "{arguments}")
         fun innerProvider(@InnerSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun abstractProvider(@AbstractSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun javaAbstractProvider(@JavaAbstractSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun interfaceProvider(@InterfaceSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun otherPackagePrivateConstructor(@OtherPackagePrivateConstructorSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun privateObject(@PrivateObjectSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun objectInitThrows(@ThrowingObjectSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun twoDefaults(@TwoDefaultsSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun refusingSameType(@RefusingIntSource v: Int) {
         }
 
         inner class InnerProvider : AbstractParameterDataProvider<Int>() {
@@ -287,3 +378,45 @@ annotation class ChoosySource
 @Retention(AnnotationRetention.RUNTIME)
 @SourceProvider(CustomProviderShapesTest.Fixture.InnerProvider::class)
 annotation class InnerSource
+
+abstract class AbstractIntProvider : AbstractParameterDataProvider<Int>()
+
+interface InterfaceProvider : ParameterDataProvider<Int>
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(AbstractIntProvider::class)
+annotation class AbstractSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(JavaAbstractProvider::class)
+annotation class JavaAbstractSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(InterfaceProvider::class)
+annotation class InterfaceSource
+
+object ThrowingObjectProvider : AbstractParameterDataProvider<Int>() {
+    init {
+        if (true) throw IllegalStateException("no cache")
+    }
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(8)
+}
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(ThrowingObjectProvider::class)
+annotation class ThrowingObjectSource
+
+class TwoDefaultsProvider(private val start: Int = 1) : AbstractParameterDataProvider<Int>() {
+    constructor(label: String = "two") : this(label.length)
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(start)
+}
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(TwoDefaultsProvider::class)
+annotation class TwoDefaultsSource
+
+class RefusingIntProvider : AbstractParameterDataProvider<Int>() {
+    override fun providesDataFor(testParameter: TestParameter): Boolean = false
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(1)
+}
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(RefusingIntProvider::class)
+annotation class RefusingIntSource

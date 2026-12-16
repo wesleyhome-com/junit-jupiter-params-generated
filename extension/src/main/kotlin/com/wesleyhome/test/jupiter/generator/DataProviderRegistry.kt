@@ -4,6 +4,7 @@ import com.wesleyhome.test.jupiter.provider.BooleanParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.EnumParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Modifier
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
@@ -39,22 +40,53 @@ internal object DataProviderRegistry {
         annotationClassName: String,
         providerClass: KClass<out ParameterDataProvider<*>>
     ): ParameterDataProvider<*> {
-        providerClass.objectInstance?.let { return it }
         val source = "Provider [${providerClass.qualifiedName}] for @${annotationClassName.substringAfterLast('.')}"
-        val constructor: KFunction<ParameterDataProvider<*>> =
-            providerClass.constructors.singleOrNull { it.parameters.isEmpty() }
-                ?: providerClass.constructors.singleOrNull { it.parameters.all(KParameter::isOptional) }
-                ?: throw IllegalArgumentException("$source needs a no-argument constructor or must be an object")
         return try {
-            callWithoutArguments(constructor)
+            objectInstance(providerClass) ?: construct(source, providerClass)
         } catch (e: InvocationTargetException) {
-            val cause = e.targetException
-            throw IllegalStateException(
-                "$source failed to initialize: ${cause.javaClass.simpleName}: ${cause.message}",
-                cause
-            )
+            throw initializationFailure(source, e.targetException)
+        } catch (e: ExceptionInInitializerError) {
+            throw initializationFailure(source, e.cause ?: e)
+        } catch (e: NoClassDefFoundError) {
+            // What every later use of a class whose static initializer threw sees.
+            throw initializationFailure(source, e)
         }
     }
+
+    private fun construct(
+        source: String,
+        providerClass: KClass<out ParameterDataProvider<*>>
+    ): ParameterDataProvider<*> {
+        // Interfaces and sealed classes are abstract in bytecode too.
+        require(!Modifier.isAbstract(providerClass.java.modifiers)) { "$source must be a concrete class or an object" }
+        val constructor: KFunction<ParameterDataProvider<*>> =
+            providerClass.constructors.singleOrNull { it.parameters.isEmpty() }
+                ?: providerClass.constructors.filter { it.parameters.all(KParameter::isOptional) }.let {
+                    require(it.size < 2) {
+                        "$source has more than one constructor whose parameters all have defaults, and none " +
+                            "that takes no arguments"
+                    }
+                    it.singleOrNull()
+                }
+                ?: throw IllegalArgumentException("$source needs a no-argument constructor or must be an object")
+        return callWithoutArguments(constructor)
+    }
+
+    /**
+     * A private object, such as one nested in a test class, has a public `INSTANCE` field that
+     * [KClass.objectInstance] still can't read.
+     */
+    private fun objectInstance(providerClass: KClass<out ParameterDataProvider<*>>): ParameterDataProvider<*>? =
+        try {
+            providerClass.objectInstance
+        } catch (_: IllegalAccessException) {
+            val field = providerClass.java.getDeclaredField("INSTANCE")
+            field.isAccessible = true
+            field.get(null) as ParameterDataProvider<*>
+        }
+
+    private fun initializationFailure(source: String, cause: Throwable) =
+        IllegalStateException("$source failed to initialize: ${cause.javaClass.simpleName}: ${cause.message}", cause)
 
     /**
      * Made accessible only when it has to be, since that fails for a class in a named module that

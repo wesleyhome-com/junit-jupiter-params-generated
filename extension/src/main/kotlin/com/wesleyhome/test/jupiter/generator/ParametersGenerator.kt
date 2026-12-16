@@ -91,7 +91,7 @@ internal class ParametersGenerator(
             .filter { it.providesDataFor(testParameter) }
         val values = if (providers.isEmpty()) {
             valueClassOptionsFor(testParameter, annotatedProviders)
-                ?: throw InvalidParameterException(testParameter, sources.map(::refusal))
+                ?: throw InvalidParameterException(testParameter, sources.map { refusal(it, testParameter) })
         } else {
             providers.map { optionsFrom(it, testParameter, declaredName) }.reduce(CountedOptions::plus)
         }
@@ -102,12 +102,15 @@ internal class ParametersGenerator(
      * What a provider serves, when it says: providers are matched on the parameter's class alone, so
      * the type it was written for is usually the whole story.
      */
-    private fun refusal(source: Pair<KClass<out Annotation>, ParameterDataProvider<*>>): String {
+    private fun refusal(
+        source: Pair<KClass<out Annotation>, ParameterDataProvider<*>>,
+        testParameter: TestParameter
+    ): String {
         val (annotationClass, provider) = source
         val provided = (provider as? AbstractParameterDataProvider<*>)?.let {
             runCatching { it.resolveTypeArgument<Any>(AbstractParameterDataProvider::class.java, 0) }.getOrNull()
         }
-        return if (provided == null) {
+        return if (provided == null || provided == testParameter.type) {
             "@${annotationClass.simpleName}'s provider [${provider::class.qualifiedName}] doesn't take it"
         } else {
             "@${annotationClass.simpleName} provides ${provided.qualifiedName}"

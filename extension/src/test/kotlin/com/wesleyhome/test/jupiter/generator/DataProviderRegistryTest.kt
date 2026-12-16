@@ -7,6 +7,9 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.messageContains
+import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
+import com.wesleyhome.test.jupiter.generator.otherpackage.OtherPackagePrivateConstructorProvider
+import com.wesleyhome.test.jupiter.generator.otherpackage.PrivateObjectSource
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.number.IntRangeDataProvider
 import com.wesleyhome.test.jupiter.provider.number.LongRangeDataProvider
@@ -16,6 +19,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KClass
+import kotlin.reflect.full.findAnnotation
 
 class DataProviderRegistryTest {
 
@@ -36,6 +40,11 @@ class DataProviderRegistryTest {
         assertThat(build(ObjectProvider::class)).isSameInstanceAs(ObjectProvider)
         assertThat(build(OptionalOnlyProvider::class)).isInstanceOf(OptionalOnlyProvider::class)
         assertThat(build(SecondaryNoArgProvider::class)).isInstanceOf(SecondaryNoArgProvider::class)
+        assertThat(build(OtherPackagePrivateConstructorProvider::class))
+            .isInstanceOf(OtherPackagePrivateConstructorProvider::class)
+        val privateObject = PrivateObjectSource::class.findAnnotation<SourceProvider>()!!.value
+        @Suppress("UNCHECKED_CAST")
+        assertThat(build(privateObject as KClass<out ParameterDataProvider<*>>)).isInstanceOf(privateObject)
     }
 
     @Test
@@ -46,6 +55,15 @@ class DataProviderRegistryTest {
         assertFailure { build(ThrowingProvider::class) }
             .isInstanceOf(IllegalStateException::class)
             .messageContains("failed to initialize: IllegalStateException: no database")
+        assertFailure { build(AbstractIntProvider::class) }
+            .isInstanceOf(IllegalArgumentException::class)
+            .messageContains("must be a concrete class or an object")
+        assertFailure { build(InterfaceProvider::class) }
+            .isInstanceOf(IllegalArgumentException::class)
+            .messageContains("must be a concrete class or an object")
+        assertFailure { build(TwoDefaultsProvider::class) }
+            .isInstanceOf(IllegalArgumentException::class)
+            .messageContains("more than one constructor whose parameters all have defaults")
     }
 
     private fun build(providerClass: KClass<out ParameterDataProvider<*>>) =
