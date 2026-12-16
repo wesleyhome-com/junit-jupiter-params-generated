@@ -53,6 +53,19 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
   greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
   values as before, in the same order for the same seed.
+- **A test function with an extension receiver or context parameters gets its generated values in
+  the right places, and a `@JvmOverloads` test fails with a reason** (#136). The generated values
+  were matched to the JVM parameters by Kotlin value-parameter position, but a receiver or a context
+  parameter comes first on the JVM. In `fun Int.t(@IntSource([1, 2]) v: Int)`, the value went to the
+  receiver, and each invocation failed with `No ParameterResolver registered for parameter [int v]`,
+  or with `Discovered multiple competing ParameterResolvers for parameter [int $this$t]` when another
+  resolver supplied the receiver. `@WithNull` on an `Int?` after a receiver of type `Int` failed with
+  `@WithNull cannot be applied to [v]: int cannot hold null`. Both now work, and the receiver or
+  context parameter is left to other parameter resolvers, as it always was when nothing was
+  generated. The overloads `@JvmOverloads` adds also carry `@GeneratedParametersTest`, and each one
+  failed with a bare `NullPointerException`; it now fails with `@GeneratedParametersTest can't run
+  [...]: Kotlin reflection doesn't describe it, as happens for the overloads @JvmOverloads adds.
+  Remove @JvmOverloads from the test.` The full overload runs as before.
 
 ### Build and docs
 

@@ -34,10 +34,13 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         conventionalFilterClasses = conventionalFilterClasses(requiredTestMethod.name)
         conventionalFilterNames = conventionalFilterNames(requiredTestMethod.name, conventionalFilterClasses)
         strategy = generated?.strategy ?: GenerationStrategy.CARTESIAN
+        val leading = requiredTestMethod.parameters
+            .filter { it.kind != KParameter.Kind.INSTANCE && it.kind != KParameter.Kind.VALUE }
         val parameters = requiredTestMethod.parameters.filter { it.kind == KParameter.Kind.VALUE }
         val jvmTypes = context.requiredTestMethod.parameterTypes
         testModel = TestModel(
-            testParameters = parameters.mapIndexed { index, parameter ->
+            testParameters = leading.map(::notGenerated) + parameters.mapIndexed { valueIndex, parameter ->
+                val index = leading.size + valueIndex
                 TestParameter(
                     // Java parameter names need -parameters at compile time; fall back to the
                     // position so a display name stays readable without it.
@@ -121,6 +124,14 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         }
         return withNull || parameter.type.isMarkedNullable
     }
+
+    /**
+     * An extension receiver or a context parameter is a JVM parameter ahead of the value parameters,
+     * so it holds its position in the model, where it's never generated: no provider takes an
+     * unannotated `Any`. Generating one was never supported, and another resolver supplies it.
+     */
+    private fun notGenerated(parameter: KParameter): TestParameter =
+        TestParameter(name = parameter.name ?: "\$receiver", type = Any::class)
 
     companion object {
         const val FILTER_SUFFIX: String = "_filter"
