@@ -11,6 +11,7 @@ import com.wesleyhome.test.jupiter.provider.TestParameter
 import com.wesleyhome.test.jupiter.temporalAmount
 import com.wesleyhome.test.jupiter.toInstant
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -51,6 +52,7 @@ internal class RandomInstanceSourceDataProviderTest :
             expectedErrors.add("Invalid [max] value: [$maxString]")
         }
         if (expectedErrors.isNotEmpty()) {
+            assertCountRefused(testParameter, expectedErrors.joinToString("\n"))
             testCreateParameterOptionsDataWithException(testParameter) {
                 it.isInstanceOf(IllegalArgumentException::class.java)
                     .hasMessage(expectedErrors.joinToString("\n"))
@@ -75,6 +77,7 @@ internal class RandomInstanceSourceDataProviderTest :
                 expectedErrors.add("[size] must be greater than 0")
             }
             if (expectedErrors.isNotEmpty()) {
+                assertCountRefused(testParameter, expectedErrors.joinToString("\n"))
                 testCreateParameterOptionsDataWithException(testParameter) {
                     it.isInstanceOf(IllegalArgumentException::class.java)
                         .hasMessage(expectedErrors.joinToString("\n"))
@@ -91,6 +94,7 @@ internal class RandomInstanceSourceDataProviderTest :
                 } else {
                     maxString.toInstant()
                 }
+                assertThat(provider.countParameterOptions(testParameter)).isEqualTo(size.toBigInteger())
                 testCreateParameterOptionsData(testParameter, false) {
                     it.allSatisfy() { value ->
                         value.isBetween(minValue, maxValue)
@@ -126,6 +130,12 @@ internal class RandomInstanceSourceDataProviderTest :
         val second = provider.createParameterOptionsData(testParameter)
 
         assertThat(first).containsExactlyElementsOf(second)
+    }
+
+    private fun assertCountRefused(testParameter: TestParameter, message: String) {
+        assertThatThrownBy { provider.countParameterOptions(testParameter) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessage(message)
     }
 }
 

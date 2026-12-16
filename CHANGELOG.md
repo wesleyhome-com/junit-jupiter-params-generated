@@ -11,6 +11,16 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ### Fixed
 
+- **Display names show a primitive array's contents, and a value whose `toString()` throws no longer
+  aborts the run** (#113). A primitive array value, such as an `IntArray` from `@ValuesFrom`, was
+  named by its identity hash, as in `[1] value=[I@642614b7`, which changed on every run, so test
+  history tools saw a new test each time. It's now named by its contents, `[1] value=[1, 2, 3]`, as
+  `@ParameterizedTest` names it. Arrays of objects were already named by their contents, and still
+  are. A value whose `toString()` threw failed the whole test method with that exception, such as
+  `IllegalStateException: toString exploded`: the invocations before it passed, and it and every
+  one after it never ran. Such a value is now named by its class and identity hash, such as
+  `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs. Only
+  an `OutOfMemoryError` still stops the run, as it does in `@ParameterizedTest`.
 - **A display name that comes out blank no longer drops the rest of the test's invocations**
   (#111). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
   the whole test method with `PreconditionViolationException: displayName must not be null or
@@ -56,6 +66,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   date as before, so no range away from the first and last dates changes its values or count. An
   increment refused for stepping back past `MIN` by a single day now says `back 1 day` rather than
   `back 1 days`.
+- **A random source with a huge `size` is refused at the invocation ceiling instead of exhausting the
+  heap** (#186). `@RandomInstantSource` created all of its `size` values before the ceiling was
+  checked, so a size such as `Int.MAX_VALUE` could fail the test with
+  `java.lang.OutOfMemoryError: Java heap space`, or crash the test JVM, as an oversized range did
+  before #129. It's now counted from its `size` without creating any value, so it's refused with the
+  ceiling's message naming the parameter, such as `@GeneratedParametersTest would generate 2147483647
+  invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
+  greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
+  values as before, in the same order for the same seed.
 
 ### Build and docs
 
