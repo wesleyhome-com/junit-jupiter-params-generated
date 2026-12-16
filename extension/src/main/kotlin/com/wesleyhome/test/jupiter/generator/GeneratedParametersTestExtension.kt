@@ -53,7 +53,7 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
         if (!AnnotationSupport.isAnnotated(context.requiredTestMethod, RepeatedTest::class.java)) {
             return
         }
-        val generated = methodContext.testModel.testParameters.filter(ParametersGenerator::generates)
+        val generated = ParametersGenerator.generatedIn(methodContext.testModel)
         Preconditions.condition(generated.isEmpty()) {
             "Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its " +
                 "repetitions can't resolve the generated parameters " +

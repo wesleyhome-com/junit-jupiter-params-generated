@@ -75,6 +75,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
   greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
   values as before, in the same order for the same seed.
+- **A test parameter typed by a type parameter works, so generic contract tests can generate
+  values** (#135). Any `@GeneratedParametersTest` method with a parameter of type `T`, generated or
+  not, failed before generating anything with `ClassCastException: class
+  kotlin.reflect.jvm.internal.KTypeParameterImpl cannot be cast to class kotlin.reflect.KClass`. This
+  included an inherited test in `abstract class Contract<T>`, a generic function, and a Java generic
+  base class. `T` now takes the type the test class binds it to, through any number of classes in
+  between, or its upper bound when nothing binds it, such as `Any` on a generic function. Without a
+  source annotation, a `T` parameter is left to other parameter resolvers, even when it's bound to
+  `Boolean` or an enum, and a `@RepeatedTest` method isn't refused for one (#140).
 - **A test function with an extension receiver or context parameters gets its generated values in
   the right places, and a `@JvmOverloads` test fails with a reason** (#136). The generated values
   were matched to the JVM parameters by Kotlin value-parameter position, but a receiver or a context

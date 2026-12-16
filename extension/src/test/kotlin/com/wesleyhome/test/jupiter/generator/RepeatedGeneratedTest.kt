@@ -61,6 +61,25 @@ class RepeatedGeneratedTest {
             .containsExactly("repetition 1 of 2", "repetition 2 of 2", "[3]")
     }
 
+    /** Bound to Boolean or an enum, a type parameter without a source annotation is still not generated. */
+    @Test
+    fun testAnUnannotatedTypeParameterIsNotCountedAsGenerated() {
+        val repeated = arrayOf("repetition 1 of 2", "repetition 2 of 2", "[3]")
+        assertThat(invocationNames(TypeParameterFixture::class.java, "unannotatedBoolean")).containsExactly(*repeated)
+        assertThat(invocationNames(TypeParameterFixture::class.java, "unannotatedEnum")).containsExactly(*repeated)
+        assertThat(invocationNames(TypeParameterFixture::class.java, "unannotatedAfterReceiver")).containsExactly(*repeated)
+    }
+
+    @Test
+    fun testATypeParameterWithASourceAnnotationIsRefused() {
+        assertThat(executionFailure(TypeParameterFixture::class.java, "annotated"))
+            .isInstanceOf(PreconditionViolationException::class)
+            .hasMessage(
+                "Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its " +
+                    "repetitions can't resolve the generated parameters [v]"
+            )
+    }
+
     private fun assertRefused(methodName: String, parameters: String) {
         assertThat(executionFailure(RepeatedFixture::class.java, methodName))
             .isInstanceOf(PreconditionViolationException::class)
@@ -127,6 +146,34 @@ class RepeatedGeneratedTest {
         fun booleanContextOnly() {
         }
     }
+
+    @ExtendWith(TypeParameterTest.ObjectResolver::class)
+    abstract class TypeParameterContract<B, E, I> {
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun unannotatedBoolean(flag: B) {
+        }
+
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun unannotatedEnum(choice: E) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun String.unannotatedAfterReceiver(flag: B) {
+        }
+
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun annotated(@IntSource([1]) v: I) {
+        }
+    }
+
+    enum class Choice { ONE, TWO }
+
+    class TypeParameterFixture : TypeParameterContract<Boolean, Choice, Int>()
 
     @Target(AnnotationTarget.FUNCTION)
     @Retention(AnnotationRetention.RUNTIME)
