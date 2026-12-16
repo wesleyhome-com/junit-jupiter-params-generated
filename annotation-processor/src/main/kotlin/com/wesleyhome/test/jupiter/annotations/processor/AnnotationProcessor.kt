@@ -32,9 +32,29 @@ class AnnotationProcessor(private val environment: SymbolProcessorEnvironment) :
                 .forEach { parameter -> validate(parameter, simpleName) }
         }
         validateValuesFrom(resolver)
+        validateDisplayNames(resolver)
         warnAboutInferredNulls(resolver)
         warnAboutOrphanedFilters(resolver)
         return emptyList()
+    }
+
+    private fun validateDisplayNames(resolver: Resolver) {
+        resolver.getSymbolsWithAnnotation(GeneratedParametersTest::class.qualifiedName ?: return)
+            .filterIsInstance<KSFunctionDeclaration>()
+            .forEach { function ->
+                val name = function.annotations
+                    .filter { it.shortName.asString() == GENERATED_TEST }
+                    .flatMap { it.arguments }
+                    .firstOrNull { it.name?.asString() == "name" }
+                    ?.value as? String
+                if (name != null && name.isBlank()) {
+                    environment.logger.error(
+                        "@GeneratedParametersTest on [${function.simpleName.asString()}] must be declared " +
+                            "with a non-empty name.",
+                        function
+                    )
+                }
+            }
     }
 
     private fun validateValuesFrom(resolver: Resolver) {
