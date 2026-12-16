@@ -80,7 +80,7 @@ object DateTimeRangeValidator {
     private fun directionError(min: Any, increment: String, amount: TemporalAmount): String? {
         amount.direction()?.let { return if (it > 0) null else "Increment must be greater than zero" }
         // Only a LocalDate or a LocalDateTime takes a period with months, so only they get this far.
-        val days = (amount as Period).daysAddedTo((min as? LocalDateTime)?.toLocalDate() ?: min as LocalDate)
+        val days = (amount as Period).daysAdded((min as? LocalDateTime)?.toLocalDate() ?: min as LocalDate)
         if (days > 0) {
             return null
         }
@@ -105,12 +105,28 @@ object DateTimeRangeValidator {
         return if (months * days.sign < 0) null else (months + days.sign).sign
     }
 
+    /**
+     * How many days the period moves [date], even where adding its months first, as `Period` does, would
+     * pass `LocalDate.MIN` or `MAX` before its days bring the date back. The calendar repeats every 400
+     * years, which are 146,097 days, so whole cycles of months count as that many days, and the rest are
+     * added to the same date in a cycle near the year 2000.
+     */
+    private fun Period.daysAdded(date: LocalDate): Long {
+        val start = date.withYear(2000 + date.year % YEARS_PER_CYCLE)
+        val end = start.plusMonths(toTotalMonths() % MONTHS_PER_CYCLE)
+        return toTotalMonths() / MONTHS_PER_CYCLE * DAYS_PER_CYCLE + ChronoUnit.DAYS.between(start, end) + days
+    }
+
     private fun Any.plusDaysOrNull(days: Long): Any? =
         try {
             (this as Temporal).plus(days, ChronoUnit.DAYS)
         } catch (_: DateTimeException) {
             null
         }
+
+    private const val YEARS_PER_CYCLE = 400
+    private const val MONTHS_PER_CYCLE = 12L * YEARS_PER_CYCLE
+    private const val DAYS_PER_CYCLE = 146_097L
 }
 
 internal const val INSTANT_UNITS = "days, hours, minutes or seconds, such as P1D or PT1H"
