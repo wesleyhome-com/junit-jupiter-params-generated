@@ -50,6 +50,25 @@ class DateProgressionStepTest {
     }
 
     @Test
+    fun testAStepOfWholeCalendarCyclesMovesByThem() {
+        assertThat(dates(LocalDate.of(2000, 1, 1), LocalDate.of(2800, 1, 1), "P400Y")).containsExactly(
+            LocalDate.of(2000, 1, 1),
+            LocalDate.of(2400, 1, 1),
+            LocalDate.of(2800, 1, 1)
+        )
+    }
+
+    @Test
+    fun testAStepOfCalendarCyclesAndMoreFromALeapDayMovesByAll() {
+        assertThat(dates(LocalDate.of(2000, 2, 29), LocalDate.of(3300, 1, 1), "P401Y1M1D")).containsExactly(
+            LocalDate.of(2000, 2, 29),
+            LocalDate.of(2401, 3, 30),
+            LocalDate.of(2802, 5, 1),
+            LocalDate.of(3203, 6, 2)
+        )
+    }
+
+    @Test
     fun testOrdinaryDateRangesGiveTheSameValuesAsAddingThePeriod() {
         val random = Random(193)
         repeat(SAMPLES) {
@@ -104,7 +123,7 @@ class DateProgressionStepTest {
     }
 
     private fun dates(min: LocalDate, max: LocalDate, step: String) =
-        LocalDateProgression(min, max, Period.parse(step)).toList()
+        LocalDateProgression(min, max, Period.parse(step)).take(TAKEN)
 
     private class Added<T>(val values: List<T>, val threw: Boolean)
 
