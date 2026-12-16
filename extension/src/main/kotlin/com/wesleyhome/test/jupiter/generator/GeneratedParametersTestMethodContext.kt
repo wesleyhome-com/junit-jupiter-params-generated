@@ -12,6 +12,9 @@ import org.junit.platform.commons.support.AnnotationSupport
 import java.lang.reflect.Method
 import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
+import kotlin.reflect.KType
+import kotlin.reflect.KTypeParameter
+import kotlin.reflect.full.allSupertypes
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.jvm.kotlinFunction
 
@@ -34,20 +37,26 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         conventionalFilterClasses = conventionalFilterClasses(requiredTestMethod.name)
         conventionalFilterNames = conventionalFilterNames(requiredTestMethod.name, conventionalFilterClasses)
         strategy = generated?.strategy ?: GenerationStrategy.CARTESIAN
+        val leading = requiredTestMethod.parameters
+            .filter { it.kind != KParameter.Kind.INSTANCE && it.kind != KParameter.Kind.VALUE }
         val parameters = requiredTestMethod.parameters.filter { it.kind == KParameter.Kind.VALUE }
         val jvmTypes = context.requiredTestMethod.parameterTypes
         testModel = TestModel(
-            testParameters = parameters.mapIndexed { index, parameter ->
+            testParameters = leading.map(::notGenerated) + parameters.mapIndexed { valueIndex, parameter ->
+                val index = leading.size + valueIndex
                 TestParameter(
                     // Java parameter names need -parameters at compile time; fall back to the
                     // position so a display name stays readable without it.
                     name = parameter.name ?: "arg$index",
-                    type = parameter.type.classifier as KClass<*>,
+                    type = classOf(parameter.type),
                     isNullable = generatesNull(parameter, jvmTypes[index]),
                     annotations = parameter.annotations.toList()
                 )
             },
-            declaredNames = context.requiredTestMethod.declaredParameterNames()
+            declaredNames = context.requiredTestMethod.declaredParameterNames(),
+            sourcedOnly = parameters.withIndex()
+                .filter { it.value.type.classifier is KTypeParameter }
+                .mapTo(mutableSetOf()) { leading.size + it.index }
         )
     }
 
@@ -121,6 +130,31 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         }
         return withNull || parameter.type.isMarkedNullable
     }
+
+    /**
+     * A type parameter takes the type the test class binds it to, so a contract test inherited from a
+     * generic base generates for its subclass's type. Unbound, as on a generic function, it takes its
+     * upper bound.
+     */
+    private fun classOf(type: KType): KClass<*> = when (val classifier = type.classifier) {
+        is KClass<*> -> classifier
+        is KTypeParameter -> classOf(bindingOf(classifier) ?: classifier.upperBounds.first())
+        else -> Any::class
+    }
+
+    private fun bindingOf(typeParameter: KTypeParameter): KType? =
+        testClass.kotlin.allSupertypes.firstNotNullOfOrNull { supertype ->
+            val index = (supertype.classifier as? KClass<*>)?.typeParameters?.indexOf(typeParameter) ?: -1
+            if (index < 0) null else supertype.arguments[index].type
+        }
+
+    /**
+     * An extension receiver or a context parameter is a JVM parameter ahead of the value parameters,
+     * so it holds its position in the model, where it's never generated: no provider takes an
+     * unannotated `Any`. Generating one was never supported, and another resolver supplies it.
+     */
+    private fun notGenerated(parameter: KParameter): TestParameter =
+        TestParameter(name = parameter.name ?: "\$receiver", type = Any::class)
 
     companion object {
         const val FILTER_SUFFIX: String = "_filter"

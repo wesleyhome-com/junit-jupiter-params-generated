@@ -19,7 +19,7 @@ internal fun countSteps(min: Instant, max: Instant, step: TemporalAmount): BigIn
 internal fun countSteps(min: LocalDateTime, max: LocalDateTime, step: TemporalAmount): BigInteger? {
     step.fixedLength()?.let { return countFixedSteps(min.nanos(), max.nanos(), it.nanos()) }
     val lastDay = max.toLocalDate().toEpochDay() - if (min.toLocalTime() > max.toLocalTime()) 1 else 0
-    return countCalendarSteps(step as Period, lastDay) {
+    return countCalendarSteps(lastDay) {
         LocalDateTimeProgression(min, max, step).asSequence().map { it.toLocalDate().toEpochDay() }
     }
 }
@@ -28,7 +28,7 @@ internal fun countSteps(min: LocalDate, max: LocalDate, step: TemporalAmount): B
     step !is Period -> null
     step.toTotalMonths() == 0L ->
         countFixedSteps(min.toEpochDay().toBigInteger(), max.toEpochDay().toBigInteger(), step.days.toBigInteger())
-    else -> countCalendarSteps(step, max.toEpochDay()) {
+    else -> countCalendarSteps(max.toEpochDay()) {
         LocalDateProgression(min, max, step).asSequence().map { it.toEpochDay() }
     }
 }
@@ -61,7 +61,7 @@ private const val DAYS_IN_400_YEARS = 146_097
  *
  * [epochDays] are the progression's values, as days, which fall on or before [lastDay].
  */
-private fun countCalendarSteps(step: Period, lastDay: Long, epochDays: () -> Sequence<Long>): BigInteger? {
+private fun countCalendarSteps(lastDay: Long, epochDays: () -> Sequence<Long>): BigInteger? {
     val firstIndexOfDayInCycle = HashMap<Int, Int>()
     val days = ArrayList<Long>()
     for (day in epochDays()) {
@@ -72,25 +72,12 @@ private fun countCalendarSteps(step: Period, lastDay: Long, epochDays: () -> Seq
         if (earlier != null) {
             val repeating = days.subList(earlier, days.size)
             val cycle = day - days[earlier]
-            fun countUpTo(last: Long) = days.size + repeating.sumOf { Math.floorDiv(last - it, cycle) }
-            val count = if (step.toTotalMonths() > 0) {
-                minOf(countUpTo(lastDay), countUpTo(firstDayItsMonthsOverflow(step) - 1) + 1)
-            } else {
-                countUpTo(lastDay)
-            }
-            return count.toBigInteger()
+            return (days.size + repeating.sumOf { Math.floorDiv(lastDay - it, cycle) }).toBigInteger()
         }
         days += day
     }
     return days.size.toBigInteger()
 }
-
-/**
- * Stepping from this day on throws once the months pass `LocalDate.MAX`, which ends the progression,
- * even where the step's negative days would have brought the value back on or before it.
- */
-private fun firstDayItsMonthsOverflow(step: Period): Long =
-    LocalDate.MAX.withDayOfMonth(1).minusMonths(step.toTotalMonths() - 1).toEpochDay()
 
 private val NANOS_PER_SECOND: BigInteger = BigInteger.valueOf(1_000_000_000)
 

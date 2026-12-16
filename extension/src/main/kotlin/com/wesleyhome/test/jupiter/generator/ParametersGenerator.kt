@@ -36,7 +36,7 @@ internal class ParametersGenerator(
         testModel.testParameters.mapIndexedNotNull { index, declared ->
             val testParameter = declared.copy(clock = clock)
             val declaredName = testModel.declaredNames?.get(index) ?: testParameter.name
-            optionsFor(testParameter, declaredName)?.let {
+            optionsFor(testParameter, declaredName, index !in testModel.sourcedOnly)?.let {
                 GeneratedParameter(index, testParameter.name, declaredName, testParameter.type, testParameter.isNullable, it)
             }
         }
@@ -60,10 +60,14 @@ internal class ParametersGenerator(
      * Returns the values to generate for [testParameter], or `null` when the parameter is not ours.
      *
      * A parameter carrying an explicit source annotation is always ours: if no provider accepts it the
-     * annotation is misapplied and that is reported. A parameter with no source annotation that none of
-     * the default providers handle belongs to another resolver, not to us.
+     * annotation is misapplied and that is reported. A parameter with no source annotation belongs to
+     * another resolver, not to us, when none of the default providers handle it or it's not [byDefault]
+     * generated, as one typed by a type parameter isn't.
      */
-    private fun optionsFor(testParameter: TestParameter, declaredName: String): CountedOptions? {
+    private fun optionsFor(testParameter: TestParameter, declaredName: String, byDefault: Boolean): CountedOptions? {
+        if (!generates(testParameter, byDefault)) {
+            return null
+        }
         val sources = testParameter.annotations.mapNotNull { annotation ->
             val annotationClass = annotation.annotationClass
             val sourceProvider: SourceProvider = annotationClass.findAnnotation() ?: return@mapNotNull null
@@ -86,9 +90,6 @@ internal class ParametersGenerator(
             .ifEmpty { DataProviderRegistry.defaultDataProviders }
             .filter { it.providesDataFor(testParameter) }
         val values = if (providers.isEmpty()) {
-            if (annotatedProviders.isEmpty()) {
-                return null
-            }
             valueClassOptionsFor(testParameter, annotatedProviders)
                 ?: throw InvalidParameterException(testParameter, sources.map(::refusal))
         } else {
@@ -144,6 +145,18 @@ internal class ParametersGenerator(
             providers.map { CountedOptions.from(it, underlying) }.reduce(CountedOptions::plus)
         }
         return raws.map { raw -> if (raw == null || raw is RejectedValue) raw else shape.wrap(raw) }
+    }
+
+    companion object {
+        /** The parameters of [testModel] that [parameters] includes, decided without creating a provider or a value. */
+        fun generatedIn(testModel: TestModel): List<TestParameter> =
+            testModel.testParameters.filterIndexed { index, parameter ->
+                generates(parameter, index !in testModel.sourcedOnly)
+            }
+
+        private fun generates(testParameter: TestParameter, byDefault: Boolean): Boolean =
+            testParameter.annotations.any { it.annotationClass.findAnnotation<SourceProvider>() != null } ||
+                byDefault && DataProviderRegistry.defaultDataProviders.any { it.providesDataFor(testParameter) }
     }
 }
 

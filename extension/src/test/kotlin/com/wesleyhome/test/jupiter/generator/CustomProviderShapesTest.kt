@@ -15,7 +15,10 @@ import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestParameter
 import com.wesleyhome.test.jupiter.testkit.executionFailure
 import com.wesleyhome.test.jupiter.testkit.invocationNames
+import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.platform.commons.PreconditionViolationException
 
 /** The shapes a custom provider class takes, and what a test sees when one can't be used. */
 class CustomProviderShapesTest {
@@ -103,6 +106,33 @@ class CustomProviderShapesTest {
             )
     }
 
+    /** The `@RepeatedTest` check sees the annotation alone, so it reports the conflict rather than the provider. */
+    @Test
+    fun testARepeatedTestIsRefusedWithoutBuildingTheProvider() {
+        assertThat(executionFailure(Fixture::class.java, "repeatedWithThrowing"))
+            .isInstanceOf(PreconditionViolationException::class)
+            .hasMessage(
+                "Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its " +
+                    "repetitions can't resolve the generated parameters [v]"
+            )
+    }
+
+    @Test
+    fun testAnAnnotatedReceiverOrContextParameterIsNotBuilt() {
+        assertThat(names("throwingReceiver")).containsExactly("1", "2")
+        assertThat(names("throwingContext")).containsExactly("1", "2")
+    }
+
+    @Test
+    fun testATypeParameterIsNamedByTheTypeItIsBoundTo() {
+        assertThat(executionFailure(IntBoundFixture::class.java, "numberOnT"))
+            .isInstanceOf(InvalidParameterException::class)
+            .hasMessage(
+                "Unable to find a suitable data provider for parameter [v] with type 'kotlin.Int': " +
+                    "@NumberSource provides kotlin.Number"
+            )
+    }
+
     private fun names(methodName: String) = invocationNames(Fixture::class.java, methodName)
 
     class Fixture {
@@ -153,7 +183,31 @@ class CustomProviderShapesTest {
         inner class InnerProvider : AbstractParameterDataProvider<Int>() {
             override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(6)
         }
+
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun repeatedWithThrowing(@ThrowingSource v: Int) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        @GeneratedParametersTest(name = "{arguments}")
+        fun @receiver:ThrowingSource Int.throwingReceiver(@IntSource([1, 2]) v: Int) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        context(@ThrowingSource flag: Int)
+        @GeneratedParametersTest(name = "{arguments}")
+        fun throwingContext(@IntSource([1, 2]) v: Int) {
+        }
     }
+
+    abstract class NumberContract<T> {
+        @GeneratedParametersTest
+        fun numberOnT(@NumberSource v: T) {
+        }
+    }
+
+    class IntBoundFixture : NumberContract<Int>()
 }
 
 class OptionalOnlyProvider(private val step: Int = 1) : AbstractParameterDataProvider<Int>() {

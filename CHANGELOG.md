@@ -21,6 +21,17 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   one after it never ran. Such a value is now named by its class and identity hash, such as
   `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs. Only
   an `OutOfMemoryError` still stops the run, as it does in `@ParameterizedTest`.
+- **`com.wesleyhome.test.jupiter.report.values=true` no longer fails invocations, and reports arrays
+  by their contents** (#112). JUnit refuses a blank report entry, so an invocation whose value was
+  blank, such as `""`, `" "` or `"\t"` from `@StringSource`, or whose `toString()` returned null,
+  failed with `PreconditionViolationException: value must not be null or blank` before the test
+  body ran, and one whose `toString()` threw failed with that exception. Turning on the flag made
+  passing tests fail. A blank value is now reported quoted, with anything but spaces escaped, such
+  as `generated.value=""` or `generated.value="\t"`, a `toString()` that returns null as `null`,
+  and one that throws as the class and identity hash, as the display name now shows it. Arrays were
+  reported by identity hash, as in `generated.value=[I@25fcdcc6` or
+  `[Ljava.lang.String;@2a9e7b4d`, which changed on every run; they're now reported by contents,
+  `[1, 2, 3]` and `[a, b]`, as the display name shows them. Other values are reported as before.
 - **A display name that comes out blank no longer drops the rest of the test's invocations**
   (#111). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
   the whole test method with `PreconditionViolationException: displayName must not be null or
@@ -54,6 +65,18 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format
   [yyyy-MM-dd]`. The rest of each message is unchanged, and the annotation processor reports the
   same messages as before.
+- **A date range whose step's months pass the last date goes on to the values the step ends on**
+  (#193). A `@LocalDateRangeSource` or `@LocalDateTimeRangeSource` whose increment moves months and
+  days in opposite directions stopped as soon as a step's months alone passed `MAX`, or `MIN`, even
+  though the whole step ended within the range. `@LocalDateRangeSource(min = "+999999999-12-01", max
+  = "MAX", increment = "P1M-20D")` ran once, with `min`, and passed; it now runs three times, with
+  `+999999999-12-01`, `+999999999-12-12` and `+999999999-12-23`. A step now moves each value by the
+  days the whole period adds, as the validator already measured it, and the ceiling counts the same
+  values. This changes the invocation count of such a test, which ran fewer values only because of
+  the bug. Wherever adding the period doesn't pass `MIN` or `MAX` part way, the values are the same
+  date as before, so no range away from the first and last dates changes its values or count. An
+  increment refused for stepping back past `MIN` by a single day now says `back 1 day` rather than
+  `back 1 days`.
 - **A random source with a huge `size` is refused at the invocation ceiling instead of exhausting the
   heap** (#186). `@RandomInstantSource` created all of its `size` values before the ceiling was
   checked, so a size such as `Int.MAX_VALUE` could fail the test with
@@ -63,6 +86,36 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   invocations, above the maximum of 1000000: instant=2147483647`. Its errors, such as `[size] must be
   greater than 0`, are still reported before the ceiling. A size within the ceiling generates the same
   values as before, in the same order for the same seed.
+- **A test parameter typed by a type parameter works, so generic contract tests can generate
+  values** (#135). Any `@GeneratedParametersTest` method with a parameter of type `T`, generated or
+  not, failed before generating anything with `ClassCastException: class
+  kotlin.reflect.jvm.internal.KTypeParameterImpl cannot be cast to class kotlin.reflect.KClass`. This
+  included an inherited test in `abstract class Contract<T>`, a generic function, and a Java generic
+  base class. `T` now takes the type the test class binds it to, through any number of classes in
+  between, or its upper bound when nothing binds it, such as `Any` on a generic function. Without a
+  source annotation, a `T` parameter is left to other parameter resolvers, even when it's bound to
+  `Boolean` or an enum, and a `@RepeatedTest` method isn't refused for one (#140).
+- **A test function with an extension receiver or context parameters gets its generated values in
+  the right places, and a `@JvmOverloads` test fails with a reason** (#136). The generated values
+  were matched to the JVM parameters by Kotlin value-parameter position, but a receiver or a context
+  parameter comes first on the JVM. In `fun Int.t(@IntSource([1, 2]) v: Int)`, the value went to the
+  receiver, and each invocation failed with `No ParameterResolver registered for parameter [int v]`,
+  or with `Discovered multiple competing ParameterResolvers for parameter [int $this$t]` when another
+  resolver supplied the receiver. `@WithNull` on an `Int?` after a receiver of type `Int` failed with
+  `@WithNull cannot be applied to [v]: int cannot hold null`. Both now work, and the receiver or
+  context parameter is left to other parameter resolvers, as it always was when nothing was
+  generated. The overloads `@JvmOverloads` adds also carry `@GeneratedParametersTest`, and each one
+  failed with a bare `NullPointerException`; it now fails with `@GeneratedParametersTest can't run
+  [...]: Kotlin reflection doesn't describe it, as happens for the overloads @JvmOverloads adds.
+  Remove @JvmOverloads from the test.` The full overload runs as before.
+- **`@RepeatedTest` on a `@GeneratedParametersTest` method that generates parameters is refused up
+  front** (#140). Both annotations added invocations to the same method, and the repetitions had no
+  values for the generated parameters, so each failed with `No ParameterResolver registered for
+  parameter [int v]` while the generated invocations ran. The test now fails before anything runs,
+  as it does with `@ParameterizedTest`, with `Test annotated with @GeneratedParametersTest cannot be
+  annotated with @RepeatedTest: its repetitions can't resolve the generated parameters [v]`. A
+  method that generates no parameters runs its repetitions and its one generated invocation as
+  before.
 - **A custom provider is built from an `object` or any no-argument constructor, and one that can't be
   used is named** (#137). The provider was built through whichever constructor Kotlin reflection
   listed first, called with no arguments. A provider that is an `object` failed with

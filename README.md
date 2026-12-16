@@ -511,6 +511,10 @@ generated.left  = 501
 generated.right = 1
 ```
 
+Values are written as the display name writes them, arrays by their contents. A blank value is
+quoted, with anything but spaces escaped, such as `""` or `"\t"`, since a report entry can't be
+blank.
+
 That is off by default because a ten thousand invocation product means ten thousand entries. The
 summary is on by default and costs one entry per test method; turn it off with
 `com.wesleyhome.test.jupiter.report.summary=false`.
@@ -613,6 +617,25 @@ type such as `Boolean` that would otherwise be generated.
 
 A compiled version of these, checked by the annotation processor, is `examples.ValueClasses` in the
 `examples` module.
+
+## Type Parameters
+
+A parameter typed by a class's type parameter takes the type the test class binds it to, so a
+generic contract test generates for each subclass:
+
+```kotlin
+abstract class SizeContract<T> {
+    @GeneratedParametersTest
+    fun size(@IntSource([0, 1, 10]) size: T) { /* ... */ }
+}
+
+class IntSizeTest : SizeContract<Int>()
+```
+
+A type parameter that isn't bound, such as a generic function's, takes its upper bound, `Any` unless
+it declares one. A null case comes from `@WithNull` or a nullable declaration (`size: T?`), not from
+the type it's bound to. Without a source annotation, such a parameter is left to other parameter
+resolvers, even when it's bound to a type such as `Boolean` that would otherwise be generated.
 
 ## Values From a Function
 
