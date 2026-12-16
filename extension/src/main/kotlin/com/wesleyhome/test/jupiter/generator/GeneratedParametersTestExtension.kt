@@ -7,11 +7,13 @@ import com.wesleyhome.test.jupiter.GeneratedParametersReport
 import com.wesleyhome.test.jupiter.MAX_PERMUTATIONS_PROPERTY
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.GenerationStrategy
+import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.ExtensionContext.Namespace.create
 import org.junit.jupiter.api.extension.TestTemplateInvocationContext
 import org.junit.jupiter.api.extension.TestTemplateInvocationContextProvider
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.platform.commons.support.AnnotationSupport
 import org.junit.platform.commons.util.Preconditions
 import java.util.stream.Stream
 import java.util.stream.StreamSupport
@@ -31,9 +33,31 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
                     !isParameterizedTest,
                     "Test annotated with @GeneratedParametersTest cannot be annotated with @ParameterizedTest"
                 )
-                getStore(context).put(METHOD_CONTEXT_KEY, GeneratedParametersTestMethodContext(context))
+                val methodContext = GeneratedParametersTestMethodContext(context)
+                requireNoRepetitionsOfGeneratedParameters(context, methodContext)
+                getStore(context).put(METHOD_CONTEXT_KEY, methodContext)
                 true
             } else false
+        }
+    }
+
+    /**
+     * `@RepeatedTest`'s repetitions run alongside the generated invocations, and none of them can
+     * resolve a generated parameter. A test that generates nothing still passes with both, so only one
+     * that generates something is refused.
+     */
+    private fun requireNoRepetitionsOfGeneratedParameters(
+        context: ExtensionContext,
+        methodContext: GeneratedParametersTestMethodContext
+    ) {
+        if (!AnnotationSupport.isAnnotated(context.requiredTestMethod, RepeatedTest::class.java)) {
+            return
+        }
+        val generated = methodContext.testModel.testParameters.filter(ParametersGenerator::generates)
+        Preconditions.condition(generated.isEmpty()) {
+            "Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its " +
+                "repetitions can't resolve the generated parameters " +
+                generated.joinToString(", ", "[", "]") { it.name }
         }
     }
 

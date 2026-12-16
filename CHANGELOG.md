@@ -11,6 +11,16 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ### Fixed
 
+- **Display names show a primitive array's contents, and a value whose `toString()` throws no longer
+  aborts the run** (#113). A primitive array value, such as an `IntArray` from `@ValuesFrom`, was
+  named by its identity hash, as in `[1] value=[I@642614b7`, which changed on every run, so test
+  history tools saw a new test each time. It's now named by its contents, `[1] value=[1, 2, 3]`, as
+  `@ParameterizedTest` names it. Arrays of objects were already named by their contents, and still
+  are. A value whose `toString()` threw failed the whole test method with that exception, such as
+  `IllegalStateException: toString exploded`: the invocations before it passed, and it and every
+  one after it never ran. Such a value is now named by its class and identity hash, such as
+  `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs. Only
+  an `OutOfMemoryError` still stops the run, as it does in `@ParameterizedTest`.
 - **A display name that comes out blank no longer drops the rest of the test's invocations**
   (#111). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
   the whole test method with `PreconditionViolationException: displayName must not be null or
@@ -66,6 +76,14 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   failed with a bare `NullPointerException`; it now fails with `@GeneratedParametersTest can't run
   [...]: Kotlin reflection doesn't describe it, as happens for the overloads @JvmOverloads adds.
   Remove @JvmOverloads from the test.` The full overload runs as before.
+- **`@RepeatedTest` on a `@GeneratedParametersTest` method that generates parameters is refused up
+  front** (#140). Both annotations added invocations to the same method, and the repetitions had no
+  values for the generated parameters, so each failed with `No ParameterResolver registered for
+  parameter [int v]` while the generated invocations ran. The test now fails before anything runs,
+  as it does with `@ParameterizedTest`, with `Test annotated with @GeneratedParametersTest cannot be
+  annotated with @RepeatedTest: its repetitions can't resolve the generated parameters [v]`. A
+  method that generates no parameters runs its repetitions and its one generated invocation as
+  before.
 
 ### Build and docs
 
