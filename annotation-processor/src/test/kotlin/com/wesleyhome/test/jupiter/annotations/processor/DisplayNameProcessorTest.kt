@@ -12,11 +12,13 @@ class DisplayNameProcessorTest {
         assertThat(
             errorsFor(
                 """@GeneratedParametersTest(name = "") fun empty(@IntRangeSource(min = 1, max = 2) a: Int) {}""",
-                """@GeneratedParametersTest(name = " \t") fun blank() {}"""
+                """@GeneratedParametersTest(name = " \t") fun blank() {}""",
+                """@GeneratedParametersTest(strategy = GenerationStrategy.PAIRWISE, name = "") fun nameLast() {}"""
             )
         ).containsExactlyInAnyOrder(
             "@GeneratedParametersTest on [empty] must be declared with a non-empty name.",
-            "@GeneratedParametersTest on [blank] must be declared with a non-empty name."
+            "@GeneratedParametersTest on [blank] must be declared with a non-empty name.",
+            "@GeneratedParametersTest on [nameLast] must be declared with a non-empty name."
         )
     }
 
