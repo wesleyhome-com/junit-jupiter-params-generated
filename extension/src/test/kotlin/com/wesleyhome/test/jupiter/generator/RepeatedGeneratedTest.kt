@@ -14,6 +14,7 @@ import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.RepetitionInfo
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.platform.commons.PreconditionViolationException
 
 /** `@RepeatedTest` alongside `@GeneratedParametersTest`: refused only where the repetitions can't run. */
@@ -46,6 +47,17 @@ class RepeatedGeneratedTest {
         assertThat(invocationNames(RepeatedFixture::class.java, "noParameters"))
             .containsExactly("repetition 1 of 2", "repetition 2 of 2", "[3]")
         assertThat(invocationNames(RepeatedFixture::class.java, "testInfoOnly"))
+            .containsExactly("repetition 1 of 2", "repetition 2 of 2", "[3]")
+    }
+
+    /** A receiver or a context parameter, even a `Boolean` one, is never generated: it neither refuses nor is named. */
+    @Test
+    fun testALeadingParameterIsNotCountedAsGenerated() {
+        assertRefused("receiverAndGenerated", "[v]")
+        assertRefused("contextAndGenerated", "[v]")
+        assertThat(invocationNames(RepeatedFixture::class.java, "booleanReceiverOnly"))
+            .containsExactly("repetition 1 of 2", "repetition 2 of 2", "[3]")
+        assertThat(invocationNames(RepeatedFixture::class.java, "booleanContextOnly"))
             .containsExactly("repetition 1 of 2", "repetition 2 of 2", "[3]")
     }
 
@@ -87,6 +99,32 @@ class RepeatedGeneratedTest {
         @GeneratedParametersTest
         @RepeatedTest(2)
         fun testInfoOnly(info: TestInfo) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun Boolean.receiverAndGenerated(@IntSource([1]) v: Int) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        context(flag: Boolean)
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun contextAndGenerated(@IntSource([1]) v: Int) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun Boolean.booleanReceiverOnly() {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        context(flag: Boolean)
+        @GeneratedParametersTest
+        @RepeatedTest(2)
+        fun booleanContextOnly() {
         }
     }
 

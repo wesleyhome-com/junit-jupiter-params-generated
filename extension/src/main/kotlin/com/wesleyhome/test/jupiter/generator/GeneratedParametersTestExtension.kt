@@ -23,7 +23,10 @@ import kotlin.reflect.jvm.kotlinFunction
 internal class GeneratedParametersTestExtension : TestTemplateInvocationContextProvider {
     override fun supportsTestTemplate(context: ExtensionContext): Boolean {
         return if (!context.testMethod.isPresent) false else {
-            val kFunction = context.requiredTestMethod.kotlinFunction!!
+            val kFunction = Preconditions.notNull(context.requiredTestMethod.kotlinFunction) {
+                "@GeneratedParametersTest can't run [${context.requiredTestMethod}]: Kotlin reflection doesn't " +
+                    "describe it, as happens for the overloads @JvmOverloads adds. Remove @JvmOverloads from the test."
+            }
             if (kFunction.hasAnnotation<GeneratedParametersTest>()) {
                 val isParameterizedTest = kFunction.hasAnnotation<ParameterizedTest>()
                 Preconditions.condition(
