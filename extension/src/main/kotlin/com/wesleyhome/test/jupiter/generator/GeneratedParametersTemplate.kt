@@ -72,6 +72,26 @@ internal class GeneratedParametersTemplate(
 
     fun valuesByName(values: Array<Any?>): Map<String, String> =
         (0 until layout.size).associate { slot ->
-            "generated.${layout.nameOf(slot)}" to values[slot].toString()
+            "generated.${layout.nameOf(slot)}" to reported(values[slot].display())
+        }
+
+    /**
+     * JUnit refuses a blank report entry value by failing the invocation, so a blank value is quoted,
+     * with anything but spaces escaped so it shows. Blank is as JUnit decides it, by Java's
+     * `Character.isWhitespace`, so a value JUnit accepts, such as a no-break space, is left alone.
+     */
+    private fun reported(text: String): String =
+        if (text.any { !Character.isWhitespace(it) }) {
+            text
+        } else {
+            text.map { char ->
+                when (char) {
+                    ' ' -> " "
+                    '\t' -> "\\t"
+                    '\n' -> "\\n"
+                    '\r' -> "\\r"
+                    else -> "\\u%04X".format(char.code)
+                }
+            }.joinToString("", "\"", "\"")
         }
 }

@@ -511,6 +511,10 @@ generated.left  = 501
 generated.right = 1
 ```
 
+Values are written as the display name writes them, arrays by their contents. A blank value is
+quoted, with anything but spaces escaped, such as `""` or `"\t"`, since a report entry can't be
+blank.
+
 That is off by default because a ten thousand invocation product means ten thousand entries. The
 summary is on by default and costs one entry per test method; turn it off with
 `com.wesleyhome.test.jupiter.report.summary=false`.
@@ -859,6 +863,15 @@ class CustomSourceDataProvider : AbstractAnnotatedParameterDataProvider<Int, Cus
 
 Intermediate classes of your own between the provider and the library base are supported, so shared
 behaviour across several providers can live in a base class you control.
+
+A provider is an `object` or a concrete class with a constructor that takes no arguments or whose
+parameters all have defaults. The object or the constructor may be private. One instance serves
+every test that uses its annotation.
+
+A provider built on the library's base classes matches a parameter by its class alone, without type
+arguments: one for `List<String>` also claims a `List<Int>` parameter, whose test then fails when it
+reads an element. Nor does it claim a subtype: a provider for `Number` doesn't take an `Int`
+parameter.
 
 For a provider that claims a parameter by type alone, without an annotation, extend
 `AbstractParameterDataProvider<T>` instead and override only `createParameterOptionsData`.

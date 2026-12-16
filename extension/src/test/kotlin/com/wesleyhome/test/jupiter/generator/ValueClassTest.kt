@@ -197,7 +197,8 @@ class ValueClassTest {
         assertThat(executionFailure(Fixture::class.java, "wrongUnderlying"))
             .isInstanceOf(InvalidParameterException::class)
             .hasMessage(
-                "Unable to find a suitable data provider for parameter [name] with type '${Name::class.qualifiedName}'"
+                "Unable to find a suitable data provider for parameter [name] with type '${Name::class.qualifiedName}': " +
+                    "@LongSource provides kotlin.Long"
             )
     }
 
@@ -215,7 +216,8 @@ class ValueClassTest {
         assertThat(executionFailure(Fixture::class.java, "generic"))
             .isInstanceOf(InvalidParameterException::class)
             .hasMessage(
-                "Unable to find a suitable data provider for parameter [box] with type '${Box::class.qualifiedName}'"
+                "Unable to find a suitable data provider for parameter [box] with type '${Box::class.qualifiedName}': " +
+                    "@LongSource provides kotlin.Long"
             )
     }
 

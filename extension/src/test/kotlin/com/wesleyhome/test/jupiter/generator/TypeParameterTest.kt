@@ -64,7 +64,10 @@ class TypeParameterTest {
         assertThat(invocationNames(MethodLevelFixture::class.java, "boundedByInt")).containsExactly("3")
         assertThat(executionFailure(MethodLevelFixture::class.java, "unbounded"))
             .isInstanceOf(InvalidParameterException::class)
-            .hasMessage("Unable to find a suitable data provider for parameter [value] with type 'kotlin.Any'")
+            .hasMessage(
+                "Unable to find a suitable data provider for parameter [value] with type 'kotlin.Any': " +
+                    "@IntSource provides kotlin.Int"
+            )
     }
 
     /** A receiver or a context parameter comes first on the JVM; the value parameters after it are still bound. */

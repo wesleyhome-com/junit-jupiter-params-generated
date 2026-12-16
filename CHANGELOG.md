@@ -21,6 +21,17 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   one after it never ran. Such a value is now named by its class and identity hash, such as
   `com.example.Widget@1b6d3586`, as `@ParameterizedTest` names it, and every invocation runs. Only
   an `OutOfMemoryError` still stops the run, as it does in `@ParameterizedTest`.
+- **`com.wesleyhome.test.jupiter.report.values=true` no longer fails invocations, and reports arrays
+  by their contents** (#112). JUnit refuses a blank report entry, so an invocation whose value was
+  blank, such as `""`, `" "` or `"\t"` from `@StringSource`, or whose `toString()` returned null,
+  failed with `PreconditionViolationException: value must not be null or blank` before the test
+  body ran, and one whose `toString()` threw failed with that exception. Turning on the flag made
+  passing tests fail. A blank value is now reported quoted, with anything but spaces escaped, such
+  as `generated.value=""` or `generated.value="\t"`, a `toString()` that returns null as `null`,
+  and one that throws as the class and identity hash, as the display name now shows it. Arrays were
+  reported by identity hash, as in `generated.value=[I@25fcdcc6` or
+  `[Ljava.lang.String;@2a9e7b4d`, which changed on every run; they're now reported by contents,
+  `[1, 2, 3]` and `[a, b]`, as the display name shows them. Other values are reported as before.
 - **A display name that comes out blank no longer drops the rest of the test's invocations**
   (#111). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
   the whole test method with `PreconditionViolationException: displayName must not be null or
@@ -117,6 +128,37 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   annotated with @RepeatedTest: its repetitions can't resolve the generated parameters [v]`. A
   method that generates no parameters runs its repetitions and its one generated invocation as
   before.
+- **A custom provider is built from an `object` or any no-argument constructor, and one that can't be
+  used is named** (#137). The provider was built through whichever constructor Kotlin reflection
+  listed first, called with no arguments. A provider that is an `object` failed with
+  `java.util.NoSuchElementException: List is empty.`, one whose only constructor has default
+  arguments, or whose no-argument constructor is a secondary one, with `IllegalArgumentException:
+  Callable expects 1 arguments, but 0 were provided.`, and one with a private constructor with
+  `IllegalCallableAccessException`. These are now built: an `object` as it is, a private one
+  included, otherwise through a constructor that takes no arguments, or one whose parameters all
+  have defaults. A provider that can't be built fails with a message that names it and its
+  annotation, instead of a bare reflection exception:
+  - an abstract class or an interface, which failed with `InstantiationException` and no message:
+    `Provider [com.example.EvenProvider] for @EvenSource must be a concrete class or an object`;
+  - a class with no such constructor, such as an inner class: `... needs a no-argument constructor
+    or must be an object`;
+  - a class with two constructors whose parameters all have defaults and none that takes no
+    arguments: `... has more than one constructor whose parameters all have defaults, and none that
+    takes no arguments`;
+  - a class or an `object` whose initializer throws, which failed with an
+    `InvocationTargetException` or `ExceptionInInitializerError` with no message: `... failed to
+    initialize: IllegalStateException: …`, with the exception as its cause. For an `object`, a
+    later test that uses it gets the same start, ending in the `NoClassDefFoundError` the JVM gives
+    then.
+
+  A provider built today is built through the same constructor as before.
+
+  When no source annotation on a parameter has a provider that takes it, the message now says why,
+  after the same start as before, such as `Unable to find a suitable data provider for parameter [v]
+  with type 'kotlin.Int': @EvenSource provides kotlin.Number`. A provider for the parameter's own
+  type that refuses it, or one that doesn't say what it provides, is named instead: `@EvenSource's
+  provider [com.example.EvenProvider] doesn't take it`. Which providers take which parameters is
+  unchanged.
 
 ### Build and docs
 
