@@ -11,6 +11,13 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ### Fixed
 
+- **`@RandomInstantSource` refuses a month or year offset with a message naming it** (#191). With
+  `useOffset = true`, an offset with months or years, such as `max = "P1M"` or `min = "-P1Y"`, failed
+  when the values were created with java.time's `Unsupported unit: Months`, which named neither the
+  annotation, the parameter nor the offset. It's now refused before any value is created, with
+  `@RandomInstantSource on [value]: [max] offset [P1M] can't be added to an Instant: use days, hours,
+  minutes or seconds, such as P1D or PT1H`, alongside the source's other errors. Offsets in days,
+  weeks, hours, minutes or seconds generate the same values as before.
 - **Date and time values that don't parse are reported with the source, the parameter and the
   value** (#151). A value in `@LocalDateSource`, `@LocalDateTimeSource`, `@LocalTimeSource` or
   `@InstantSource` that didn't parse failed the test with java.time's `DateTimeParseException` alone,
