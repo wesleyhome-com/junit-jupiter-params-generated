@@ -161,7 +161,7 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
             return emptyList()
         }
         val expected = parameter.type.resolve()
-        if (!expected.makeNotNullable().isAssignableFrom(element.makeNotNullable())) {
+        if (!resolver.canTake(expected.makeNotNullable(), element.makeNotNullable())) {
             return listOf(
                 reference.wrongElementType(element.declaration.simpleName.asString(), expected.declaration.simpleName.asString())
             )
