@@ -113,9 +113,11 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   In `annotation-processor`, whose tests run the Kotlin compiler, PIT stopped with a memory error
   before a test could fail, and counted that as a kill: on `ValuesFromValidator`, for all 122 mutants
   that a test covers. `./gradlew pitest` now gives the JVMs that run the tests a 512 MB code cache,
-  and `pitest-summary.sh` lists each memory error, as it does a survivor. `pitest` also runs the test
-  classes outside `com.wesleyhome` by default; `custom.CustomProviderTest` was left out. DEVELOPERS.md
-  says what to do about a memory error, and what a review has to check besides PIT.
+  and `pitest-summary.sh` lists each memory error, as it does a survivor. `pitest` also runs at most
+  four of those JVMs at once, since each can take 3 GB, instead of one for most of the processors;
+  `-PpitThreads=8` raises that. By default it now runs the test classes outside `com.wesleyhome`
+  too; `custom.CustomProviderTest` was left out. DEVELOPERS.md says what to do about a memory error,
+  and what a review has to check besides PIT.
 
 ## [4.1.3] - 2026-12-16
 

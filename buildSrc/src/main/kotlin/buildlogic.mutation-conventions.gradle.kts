@@ -43,7 +43,9 @@ pitest {
     // A module with no class among the targets is skipped rather than failed, so one run can name the
     // classes of every module.
     failWhenNoMutations = false
-    features = listOf("+auto_threads")
+    // Not PIT's auto_threads, which starts a minion for most processors: one takes 2 to 3 GB in
+    // annotation-processor, so that many can need more memory than the machine has.
+    threads = providers.gradleProperty("pitThreads").map(String::toInt).orElse(4)
     // Through provider, not tasks.test.map, which would make the pitest task run the tests first.
     jvmArgs = provider { tasks.test.get().systemProperties.map { (key, value) -> "-D$key=$value" } + codeCache }
 }

@@ -182,6 +182,12 @@ every test goes through, and turned a one-minute run into twenty.
   That's quicker for a first look while writing a test, but a mutant that only another test class
   kills then shows as surviving or not covered: with `ArgumentParametersTest` alone, 10 of
   `ArgumentParameters`' 26 mutants did. Leave it out of a review's run.
+- **Threads.** PIT tests the mutants in JVMs of its own, its minions, up to four at once. In
+  `annotation-processor`, whose tests run the Kotlin compiler, a minion takes 2 to 3 GB, so one for
+  most of the processors can need more memory than the machine has. `-PpitThreads=8` raises the
+  limit where there's room for it, and `-PpitThreads=2` leaves more of the machine free. PIT gives
+  each class's mutants to one minion, so the limit makes no difference to a run on a single class
+  without nested classes.
 - **Reports.** Each module's reports go to `<module>/build/reports/pitest`: `index.html`, which
   marks each mutant in the source, and `mutations.xml` and `mutations.csv` for scripts. Before it
   starts, a run deletes every module's previous report, so a module it skips or doesn't reach has
@@ -191,9 +197,9 @@ every test goes through, and turned a one-minute run into twenty.
   to `test`. The tests that run fixtures through `EngineTestKit` work under it, and the minions get
   the `test` task's system properties.
 
-**Run time.** Measured on a 20-thread machine, with the classes already compiled. In each module
-that has some of the classes, PIT first spends 15 to 18 seconds running the tests to find what
-covers each line, then tests each class's mutants in a JVM of its own, several at once.
+**Run time.** Measured on a 20-thread machine, with the classes already compiled and up to 13
+minions at once, before the default was four. In each module that has some of the classes, PIT first
+spends 15 to 18 seconds running the tests to find what covers each line, then tests the mutants.
 
 | Classes                                                         | Mutants |       Time |
 |-----------------------------------------------------------------|--------:|-----------:|
@@ -202,7 +208,11 @@ covers each line, then tests each class's mutants in a JVM of its own, several a
 | `ArgumentParameters`                                            |      26 | 1 min 24 s |
 | `ArgumentParameters`, with `-PpitTests=…ArgumentParametersTest` |      26 |       21 s |
 | `GeneratedParametersTestExtension`                              |      74 | 3 min 42 s |
-| `ValuesFromValidator` (`annotation-processor`)                  |     105 | 3 min 46 s |
+| `ValuesFromValidator` (`annotation-processor`), before #227     |     105 | 3 min 46 s |
+
+The last row was measured before the minions got a [larger code cache](#memory-errors). The class
+has 125 mutants now, and they took 5 min 25 s with it, on a busy machine with up to four minions at
+once.
 
 A class that every test goes through, such as the extension's entry point, takes longest: each of
 its mutants that survives runs every test that covers it, 31,644 test runs in all for that one. A
@@ -236,9 +246,9 @@ run it with the release scripts' tests.
 
 ### Memory Errors
 
-PIT runs the mutants in JVMs of its own, its minions. A minion stops when one of its memory pools,
-such as the heap or a part of the code cache, is 90% full, and the mutant it was on becomes a memory
-error. That says nothing about the tests, although PIT's own totals count it as killed. Either:
+A minion, the JVM that PIT tests mutants in, stops when one of its memory pools, such as the heap or
+a part of the code cache, is 90% full, and the mutant it was on becomes a memory error. That says
+nothing about the tests, although PIT's own totals count it as killed. Either:
 
 - **the mutant did it,** by making something grow without end, such as a loop that keeps adding to a
   list. That's as good as a timeout; say so in the review.
