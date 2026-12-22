@@ -6,12 +6,16 @@ import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.messageContains
+import assertk.assertions.prop
 import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionHolder
 import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionOfPrivateClass
 import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionOfPrivateInterface
+import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionWithInstanceMember
+import com.wesleyhome.test.jupiter.generator.otherpackage.DollarNamedPrivateCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.NamedInterfaceCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.NamedPrivateCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.OtherPackagePrivateConstructorProvider
@@ -31,6 +35,7 @@ import java.lang.module.ModuleDescriptor
 import java.lang.module.ModuleFinder
 import java.lang.module.ModuleReader
 import java.lang.module.ModuleReference
+import java.lang.reflect.InaccessibleObjectException
 import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -80,7 +85,9 @@ class DataProviderRegistryTest {
             UnnamedInterfaceCompanion.Source::class to object : UnnamedInterfaceCompanion {},
             ProtectedCompanion.Source::class to ProtectedCompanion(),
             CompanionOfPrivateClass.Source::class to CompanionOfPrivateClass,
-            CompanionOfPrivateInterface.Source::class to CompanionOfPrivateInterface
+            CompanionOfPrivateInterface.Source::class to CompanionOfPrivateInterface,
+            CompanionWithInstanceMember.Source::class to CompanionWithInstanceMember,
+            DollarNamedPrivateCompanion.Source::class to DollarNamedPrivateCompanion()
         ).forEach { (annotation, holder) ->
             assertThat(build(providerOf(annotation)), annotation.qualifiedName).isSameInstanceAs(holder.companion)
         }
@@ -122,9 +129,10 @@ class DataProviderRegistryTest {
             providerOf(PrivateObjectSource::class),
             OtherPackagePrivateConstructorProvider::class
         ).forEach { provider ->
-            assertFailure { build(load(provider)) }
-                .isInstanceOf(IllegalStateException::class)
+            val failure = assertFailure { build(load(provider)) }
+            failure.isInstanceOf(IllegalStateException::class)
                 .messageContains("Provider [${provider.qualifiedName}] for @Source can't be accessed: Unable to make ")
+            failure.prop(Throwable::cause).isNotNull().isInstanceOf(InaccessibleObjectException::class)
         }
         assertThat(build(load(providerOf(PublicCompanion.Source::class))).javaClass.module.name)
             .isEqualTo("closed.providers")

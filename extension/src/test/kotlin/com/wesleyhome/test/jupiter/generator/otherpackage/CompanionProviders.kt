@@ -105,6 +105,32 @@ object CompanionOfPrivateInterface : CompanionHolder {
     annotation class Source
 }
 
+private interface PrivateInterfaceWithInstanceMember {
+    companion object Numbers : FixedValueProvider(30) {
+        @Suppress("unused")
+        val INSTANCE: String = "not the companion"
+    }
+}
+
+/** An interface's companion keeps its own properties' fields, so its class has an `INSTANCE` that isn't the companion. */
+object CompanionWithInstanceMember : CompanionHolder {
+    override val companion: ParameterDataProvider<*> get() = PrivateInterfaceWithInstanceMember.Numbers
+
+    @Target(AnnotationTarget.VALUE_PARAMETER)
+    @Retention(AnnotationRetention.RUNTIME)
+    @SourceProvider(PrivateInterfaceWithInstanceMember.Numbers::class)
+    annotation class Source
+}
+
+class DollarNamedPrivateCompanion : CompanionHolder {
+    private companion object `My$Numbers` : FixedValueProvider(31)
+
+    override val companion: ParameterDataProvider<*> get() = `My$Numbers`
+
+    @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(`My$Numbers`::class)
+    annotation class Source
+}
+
 class ThrowingPrivateCompanion {
     private companion object Numbers : FixedValueProvider(29) {
         init {
