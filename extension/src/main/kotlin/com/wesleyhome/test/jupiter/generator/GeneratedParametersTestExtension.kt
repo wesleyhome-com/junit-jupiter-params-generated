@@ -25,7 +25,7 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
     override fun supportsTestTemplate(context: ExtensionContext): Boolean {
         return if (!context.testMethod.isPresent) false else {
             val testMethod = context.requiredTestMethod
-            val declaration = testMethod.declaration()
+            val declaration = testMethod.declaration(context.requiredTestClass)
             val kFunction = Preconditions.notNull(declaration.kotlinFunction) { undescribed(testMethod) }
             if (kFunction.hasAnnotation<GeneratedParametersTest>()) {
                 val isParameterizedTest = kFunction.hasAnnotation<ParameterizedTest>()

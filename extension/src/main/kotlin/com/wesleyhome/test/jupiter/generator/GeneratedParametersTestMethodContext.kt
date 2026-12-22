@@ -10,11 +10,9 @@ import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.platform.commons.annotation.Testable
 import org.junit.platform.commons.support.AnnotationSupport
 import java.lang.reflect.Method
-import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
 import kotlin.reflect.KType
 import kotlin.reflect.KTypeParameter
-import kotlin.reflect.full.allSupertypes
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.jvm.kotlinFunction
 
@@ -35,7 +33,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
     private val testName: String
 
     init {
-        val declaration = context.requiredTestMethod.declaration()
+        val declaration = context.requiredTestMethod.declaration(testClass)
         val requiredTestMethod = declaration.kotlinFunction!!
         testName = requiredTestMethod.name
         val generated = requiredTestMethod.findAnnotation<GeneratedParametersTest>()
@@ -55,7 +53,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
                     // Java parameter names need -parameters at compile time; fall back to the
                     // position so a display name stays readable without it.
                     name = parameter.name ?: "arg$index",
-                    type = classOf(parameter.type),
+                    type = testClass.classOf(parameter.type),
                     isNullable = generatesNull(parameter, jvmTypes[index]),
                     annotations = parameter.annotations.toList()
                 )
@@ -163,23 +161,6 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         val shape = ValueClassShape.of(this) ?: return true
         return shape.underlyingType.refusesNull()
     }
-
-    /**
-     * A type parameter takes the type the test class binds it to, so a contract test inherited from a
-     * generic base generates for its subclass's type. Unbound, as on a generic function, it takes its
-     * upper bound.
-     */
-    private fun classOf(type: KType): KClass<*> = when (val classifier = type.classifier) {
-        is KClass<*> -> classifier
-        is KTypeParameter -> classOf(bindingOf(classifier) ?: classifier.upperBounds.first())
-        else -> Any::class
-    }
-
-    private fun bindingOf(typeParameter: KTypeParameter): KType? =
-        testClass.kotlin.allSupertypes.firstNotNullOfOrNull { supertype ->
-            val index = (supertype.classifier as? KClass<*>)?.typeParameters?.indexOf(typeParameter) ?: -1
-            if (index < 0) null else supertype.arguments[index].type
-        }
 
     /**
      * An extension receiver or a context parameter is a JVM parameter ahead of the value parameters,
