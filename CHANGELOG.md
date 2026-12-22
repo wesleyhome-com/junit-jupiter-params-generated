@@ -11,6 +11,14 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ### Fixed
 
+- **A private companion object works as a data provider** (#214). A provider that is a `private` or
+  `protected` companion object of a class, or any companion object of a private class or interface,
+  failed with `java.lang.NoSuchFieldException: INSTANCE`, which named neither the provider nor its
+  annotation. It's now used as it is, named or not, as a private `object` is. Companion objects that
+  already worked are used as before. A private provider in a named module that doesn't open its
+  package still can't be used, but the failure now names it and its annotation, as in `Provider
+  [com.example.Holder.Numbers] for @NumberedSource can't be accessed: …`, instead of being only
+  Java's `InaccessibleObjectException`.
 - **An invalid date or time pattern is reported with the source, the parameter and the argument**
   (#205). A pattern java.time can't read, such as `dateFormat = "bad"`, failed a `@LocalDateSource`,
   `@LocalDateTimeSource` or `@LocalTimeSource` test with java.time's message alone, `Unknown pattern

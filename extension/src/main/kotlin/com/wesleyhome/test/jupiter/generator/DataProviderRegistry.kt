@@ -3,6 +3,8 @@ package com.wesleyhome.test.jupiter.generator
 import com.wesleyhome.test.jupiter.provider.BooleanParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.EnumParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
+import java.lang.reflect.Field
+import java.lang.reflect.InaccessibleObjectException
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
 import java.util.concurrent.ConcurrentHashMap
@@ -50,6 +52,8 @@ internal object DataProviderRegistry {
         } catch (e: NoClassDefFoundError) {
             // What every later use of a class whose static initializer threw sees.
             throw initializationFailure(source, e)
+        } catch (e: InaccessibleObjectException) {
+            throw IllegalStateException("$source can't be accessed: ${e.message}", e)
         }
     }
 
@@ -73,16 +77,23 @@ internal object DataProviderRegistry {
     }
 
     /**
-     * A private object, such as one nested in a test class, has a public `INSTANCE` field that
-     * [KClass.objectInstance] still can't read.
+     * [KClass.objectInstance] can't read the field of a private object, such as one nested in a test
+     * class, or of a companion object that is private or in a private class.
      */
     private fun objectInstance(providerClass: KClass<out ParameterDataProvider<*>>): ParameterDataProvider<*>? =
         try {
             providerClass.objectInstance
         } catch (_: IllegalAccessException) {
-            val field = providerClass.java.getDeclaredField("INSTANCE")
+            val field = instanceField(providerClass)
             field.isAccessible = true
             field.get(null) as ParameterDataProvider<*>
+        }
+
+    private fun instanceField(objectClass: KClass<*>): Field =
+        if (objectClass.isCompanion) {
+            objectClass.java.declaringClass.getDeclaredField(objectClass.java.simpleName)
+        } else {
+            objectClass.java.getDeclaredField("INSTANCE")
         }
 
     private fun initializationFailure(source: String, cause: Throwable) =

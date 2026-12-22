@@ -12,6 +12,15 @@ private object PrivateObjectProvider : AbstractParameterDataProvider<Int>() {
 @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(PrivateObjectProvider::class)
 annotation class PrivateObjectSource
 
+class PrivateObjectHolder {
+    private object NestedProvider : AbstractParameterDataProvider<Int>() {
+        override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(12)
+    }
+
+    @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(NestedProvider::class)
+    annotation class Source
+}
+
 class OtherPackagePrivateConstructorProvider private constructor() : AbstractParameterDataProvider<Int>() {
     override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(10)
 }
