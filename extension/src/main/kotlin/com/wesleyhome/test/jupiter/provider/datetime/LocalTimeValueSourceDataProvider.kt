@@ -10,8 +10,8 @@ internal class LocalTimeValueSourceDataProvider : AbstractAnnotatedParameterData
 
     override fun createParameterOptionsData(testParameter: TestParameter): List<LocalTime?> {
         val localTimeSource = findAnnotation(testParameter)!!
-        return localTimeSource.parseValues(testParameter, localTimeSource.values, localTimeSource.timeFormat) {
-            it.toLocalTime(localTimeSource.timeFormat)
-        }
+        return localTimeSource.parseValues(
+            testParameter, localTimeSource.values, LocalTimeSource::timeFormat, String::toLocalTime
+        )
     }
 }
