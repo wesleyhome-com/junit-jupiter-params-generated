@@ -98,14 +98,14 @@ those modules sets a minimum line and branch coverage for the module as a whole,
 Rule violated for bundle annotation-processor: branches covered ratio is 0.66, but expected minimum is 0.67
 ```
 
-The minimums started at the coverage when the gate was added, rounded down to the percent (a
-percent lower in the two small modules), so coverage can stay where it is or rise:
+The minimums are the coverage when they were last raised, rounded down to the percent (a percent
+lower in the two small modules), so coverage can stay where it is or rise:
 
 | Module                 | Lines | Branches | Headroom                                      |
 |------------------------|-------|----------|-----------------------------------------------|
-| `extension`            | 0.98  | 0.92     | only the rounding                             |
-| `validation`           | 0.94  | 0.94     | a percent lower: about 3 lines and 2 branches |
-| `annotation-processor` | 0.95  | 0.83     | a percent lower: about 2 lines and 2 branches |
+| `extension`            | 0.99  | 0.96     | only the rounding                             |
+| `validation`           | 0.97  | 0.97     | a percent lower: about 3 lines and 2 branches |
+| `annotation-processor` | 0.95  | 0.85     | a percent lower: about 2 lines and 4 branches |
 
 `validation` and `annotation-processor` are small enough that a single uncovered line or branch
 moves their coverage by half a percent or more, so they keep a percent of headroom.

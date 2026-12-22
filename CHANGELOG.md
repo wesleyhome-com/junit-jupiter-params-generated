@@ -145,6 +145,12 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   check if you already use it: a mutable value from a `@ValuesFrom` function is shared by every
   invocation that uses it. Each build now also runs generated tests in parallel, and fails unless
   they match a sequential run.
+- **Tests for behavior that nothing checked** (#144). Nothing published changes. Mutation testing and
+  coverage reports found code that could break without a test failing. Tests now cover filters over
+  every primitive type, a `@RandomInstantSource` whose `min` is after its `max`, a clock set with
+  `GeneratedParametersClock.set`, the configured clock zone, a custom provider whose type argument
+  can't be read, and, in the annotation processor, every range annotation and the warning about a null
+  case inferred from a nullable type. The build's coverage minimums went up to match.
 - **The tests run every week on the newest JUnit 6 release** (#154), milestones and release candidates
   included, so a change in JUnit that breaks this library shows up before the release is final. Pull
   requests still test JUnit 6.0.3, the oldest supported, and the version this library is built with.

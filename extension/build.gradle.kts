@@ -89,18 +89,18 @@ tasks.test {
 
 tasks.jacocoTestCoverageVerification {
     violationRules {
-        // Coverage when the gate was added, rounded down to the percent. Raising it: DEVELOPERS.md.
+        // Coverage when a minimum was last raised, rounded down to the percent. Raising it: DEVELOPERS.md.
         rule {
             element = "BUNDLE"
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.98".toBigDecimal()
+                minimum = "0.99".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
                 value = "COVEREDRATIO"
-                minimum = "0.92".toBigDecimal()
+                minimum = "0.96".toBigDecimal()
             }
         }
     }
