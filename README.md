@@ -50,7 +50,8 @@ dependencies {
 ```
 
 Use `kspTest`, not `ksp`. From KSP 2.3.10 on, `ksp` leaves out test sources, so your tests aren't
-checked, and nothing says so.
+checked, and nothing says so. KSP also needs the Kotlin plugin, `kotlin("jvm")`, even if all your
+tests are Java.
 
 Maven, with the third-party [ksp-maven-plugin](https://github.com/kpavlov/ksp-maven-plugin), because
 KSP has no Maven plugin of its own:
@@ -66,8 +67,9 @@ KSP has no Maven plugin of its own:
                 <goal>process-test</goal>
             </goals>
             <configuration>
+                <sourceDirectory>src/test/kotlin</sourceDirectory>
                 <sourceDirs>
-                    <sourceDir>src/test/kotlin</sourceDir>
+                    <sourceDir>src/test/java</sourceDir>
                 </sourceDirs>
             </configuration>
         </execution>
@@ -83,12 +85,16 @@ KSP has no Maven plugin of its own:
 ```
 
 The processor has to be a dependency of the plugin: as a dependency of the project, it never runs.
-The plugin checks the tests in the project's `<testSourceDirectory>`, `src/test/java` by default, and
-in `<sourceDirs>`. It skips tests anywhere else without a warning, so list every directory that has
-some.
+
+The directory in `<sourceDirectory>` has to exist. If it doesn't, the plugin skips `<sourceDirs>`
+too, and logs only `Source directory does not exist, skipping KSP processing`. If other directories
+have tests, list them in `<sourceDirs>`, where a missing one does no harm. If all your tests are Java,
+leave out `<configuration>`: the plugin then checks the project's `<testSourceDirectory>`,
+`src/test/java` by default.
 
 With either build tool, to see that the processor runs, give a range a `min` above its `max`. The
-build should fail before any test runs.
+build should fail before any test runs, with an error marked `[ksp]` in Gradle or `[ksp:test]` in
+Maven. Without that mark, the processor didn't run: the test itself fails with the same message.
 
 ## Compatibility Matrix
 
@@ -117,9 +123,8 @@ The library is compiled by Kotlin 2.4 for Kotlin 2.2, Spring Boot 4.0's: its cla
   `kotlin-reflect` 2.4.21's metadata. Your declarations are nearer, so they win.
 
 The optional annotation processor runs under KSP, which reads a module's Kotlin and Java sources, so
-it validates tests in both. In Gradle, KSP needs the Kotlin plugin, even in a module with only Java
-tests. Without the processor, misconfigured annotations surface when the test runs rather than when
-it compiles.
+it validates tests in both. Without the processor, misconfigured annotations surface when the test
+runs rather than when it compiles.
 
 ## Getting Started
 
