@@ -2,7 +2,9 @@ package com.wesleyhome.test.jupiter.generator
 
 import org.junit.jupiter.api.extension.ParameterContext
 import org.junit.jupiter.api.extension.ParameterResolutionException
+import org.junit.platform.commons.JUnitException
 import java.lang.reflect.Method
+import kotlin.reflect.jvm.kotlinFunction
 
 internal class GeneratedParametersTemplate(
     private val testMethod: Method,
@@ -69,6 +71,22 @@ internal class GeneratedParametersTemplate(
             }
         }
     }
+
+    /**
+     * JUnit's [failure], with the reason when it couldn't call a suspending test that has context
+     * parameters. Such a test isn't refused beforehand, because it runs when an interceptor of the
+     * user's own calls it, and will on a JUnit that can.
+     */
+    fun explained(failure: JUnitException): JUnitException =
+        if (failure.message == "Unsupported parameter kind: CONTEXT" && testMethod.kotlinFunction?.isSuspend == true) {
+            JUnitException(
+                "@GeneratedParametersTest can't run [$testMethod]: JUnit can't call a suspend function that has " +
+                    "context parameters. Remove suspend from the test and wrap its body in runBlocking.",
+                failure
+            )
+        } else {
+            failure
+        }
 
     fun valuesByName(values: Array<Any?>): Map<String, String> =
         (0 until layout.size).associate { slot ->

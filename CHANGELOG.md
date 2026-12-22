@@ -30,6 +30,14 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `IllegalArgumentException` for every invalid pattern; a few, such as `timeFormat = "ppHmm"`, failed
   a value source with a `ClassCastException`. Only tests that already failed change. The annotation
   processor reports the same messages as before.
+- **A suspending test with context parameters fails with the reason and what to do about it** (#213).
+  JUnit can't call a `suspend` test function that has context parameters, whatever its test
+  annotation, so each invocation of such a `@GeneratedParametersTest` failed with only `Unsupported
+  parameter kind: CONTEXT`. It still fails, but now with `@GeneratedParametersTest can't run [...]:
+  JUnit can't call a suspend function that has context parameters. Remove suspend from the test and
+  wrap its body in runBlocking.`, with JUnit's exception as its cause. A test that an
+  `InvocationInterceptor` of your own calls in JUnit's place runs as before, and one on a JUnit that
+  learns to call it will run too. The README describes the limitation.
 
 ## [4.1.3] - 2026-12-16
 

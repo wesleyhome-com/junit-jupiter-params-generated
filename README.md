@@ -639,6 +639,25 @@ it declares one. A null case comes from `@WithNull` or a nullable declaration (`
 the type it's bound to. Without a source annotation, such a parameter is left to other parameter
 resolvers, even when it's bound to a type such as `Boolean` that would otherwise be generated.
 
+## Context Parameters and Suspending Tests
+
+A context parameter is never generated. Like an extension receiver, it's left to other parameter
+resolvers.
+
+A test function can't have both context parameters and `suspend`: JUnit can't call one, as of 6.1.3,
+whether it's a `@GeneratedParametersTest` or a plain `@Test`. JUnit's own message is `Unsupported
+parameter kind: CONTEXT`; a `@GeneratedParametersTest` says what the cause is. Remove `suspend` and
+wrap the body in `runBlocking`, with `Unit` as the declared return type, since JUnit doesn't run a
+test function that returns anything else:
+
+```kotlin
+context(client: Client)
+@GeneratedParametersTest
+fun fetchesPages(@IntSource([1, 10]) size: Int): Unit = runBlocking {
+    assertEquals(size, client.fetch(size).count())
+}
+```
+
 ## Values From a Function
 
 No annotation can spell out a data class or a nested object. `@ValuesFrom` takes a parameter's

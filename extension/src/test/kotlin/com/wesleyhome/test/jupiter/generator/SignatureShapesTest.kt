@@ -1,24 +1,38 @@
 package com.wesleyhome.test.jupiter.generator
 
+import assertk.all
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.each
+import assertk.assertions.hasClass
 import assertk.assertions.hasMessage
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
+import assertk.assertions.isNull
+import assertk.assertions.prop
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
+import com.wesleyhome.test.jupiter.testkit.executeFixture
+import com.wesleyhome.test.jupiter.testkit.executionFailure
 import com.wesleyhome.test.jupiter.testkit.invocationNames
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.extension.InvocationInterceptor
 import org.junit.jupiter.api.extension.ParameterContext
 import org.junit.jupiter.api.extension.ParameterResolver
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext
+import org.junit.platform.commons.JUnitException
 import org.junit.platform.commons.PreconditionViolationException
 import org.junit.platform.engine.TestExecutionResult
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod
 import org.junit.platform.testkit.engine.EngineTestKit
 import org.junit.platform.testkit.engine.Events
+import java.lang.reflect.Method
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * Test functions whose JVM parameters aren't their Kotlin value parameters: an extension receiver or
@@ -73,6 +87,48 @@ class SignatureShapesTest {
     fun testTheFullOverloadStillRuns() {
         assertThat(events("overloaded", "int,int").succeeded().list().map { it.testDescriptor.displayName })
             .containsExactly("1, 3", "2, 3")
+    }
+
+    @Test
+    fun testASuspendingTestRuns() {
+        assertThat(invocationNames(Fixture::class.java, "suspending")).containsExactly("1", "2")
+        assertThat(invocationNames(Fixture::class.java, "suspendingWithReceiver")).containsExactly("1", "2")
+    }
+
+    @Test
+    fun testASuspendingTestWithAContextParameterSaysWhyJUnitCannotCallIt() {
+        val failed = executeFixture(SuspendingContextFixture::class.java, "suspendingInContext").testEvents().failed().list()
+        assertThat(failed.map { it.testDescriptor.displayName }).containsExactly("1", "2")
+        assertThat(failed.map { it.getPayload(TestExecutionResult::class.java).get().throwable.get() }).each {
+            it.hasClass(JUnitException::class)
+            it.hasMessage(
+                "@GeneratedParametersTest can't run [public final java.lang.Object " +
+                    "com.wesleyhome.test.jupiter.generator.SignatureShapesTest\$SuspendingContextFixture" +
+                    ".suspendingInContext(java.lang.String,int,kotlin.coroutines.Continuation)]: JUnit can't call a " +
+                    "suspend function that has context parameters. Remove suspend from the test and wrap its body in " +
+                    "runBlocking."
+            )
+            it.prop(Throwable::cause).isNotNull().hasMessage("Unsupported parameter kind: CONTEXT")
+        }
+    }
+
+    @Test
+    fun testASuspendingTestWithAContextParameterRunsWhenAnInterceptorCallsIt() {
+        assertThat(invocationNames(InterceptedSuspendingContextFixture::class.java, "calledByAnInterceptor"))
+            .containsExactly("1", "2")
+    }
+
+    /** One suspends and one says what JUnit does, but neither has a context parameter JUnit refused. */
+    @Test
+    fun testAJUnitExceptionFromTheTestItselfIsLeftAsItIs() {
+        assertThat(executionFailure(ThrowingFixture::class.java, "suspending")).all {
+            hasMessage("thrown by the test")
+            prop(Throwable::cause).isNull()
+        }
+        assertThat(executionFailure(ThrowingFixture::class.java, "notSuspending")).all {
+            hasMessage("Unsupported parameter kind: CONTEXT")
+            prop(Throwable::cause).isNull()
+        }
     }
 
     private fun events(methodName: String, parameterTypes: String): Events =
@@ -137,6 +193,15 @@ class SignatureShapesTest {
         fun contextWithNull(@WithNull @IntSource([1]) v: Int?) {
         }
 
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun suspending(@IntSource([1, 2]) v: Int) {
+        }
+
+        @ExtendWith(LeadingResolver::class)
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun Int.suspendingWithReceiver(@IntSource([1, 2]) v: Int) {
+        }
+
         /** The resolver takes the context parameter; the receiver after it is the second. */
         @ExtendWith(LeadingResolver::class, SecondResolver::class)
         context(greeting: String)
@@ -155,5 +220,49 @@ class SignatureShapesTest {
             parameterContext.index == 1
 
         override fun resolveParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext): Any = 7
+    }
+
+    class SuspendingContextFixture {
+        @ExtendWith(LeadingResolver::class)
+        context(greeting: String)
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun suspendingInContext(@IntSource([1, 2]) v: Int) {
+        }
+    }
+
+    class InterceptedSuspendingContextFixture {
+        @ExtendWith(LeadingResolver::class, CallingInterceptor::class)
+        context(greeting: String)
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun calledByAnInterceptor(@IntSource([1, 2]) v: Int) {
+            check(greeting == "hello")
+        }
+    }
+
+    /** Calls the suspending test in place of JUnit, as an extension for coroutines would. */
+    class CallingInterceptor : InvocationInterceptor {
+        override fun interceptTestTemplateMethod(
+            invocation: InvocationInterceptor.Invocation<Void?>,
+            invocationContext: ReflectiveInvocationContext<Method>,
+            extensionContext: ExtensionContext
+        ) {
+            invocation.skip()
+            val completion = Continuation<Unit>(EmptyCoroutineContext) { it.getOrThrow() }
+            invocationContext.executable.invoke(
+                invocationContext.target.get(), *invocationContext.arguments.toTypedArray(), completion
+            )
+        }
+    }
+
+    class ThrowingFixture {
+        @GeneratedParametersTest
+        suspend fun suspending(@IntSource([1]) v: Int) {
+            throw JUnitException("thrown by the test")
+        }
+
+        @GeneratedParametersTest
+        fun notSuspending(@IntSource([1]) v: Int) {
+            throw JUnitException("Unsupported parameter kind: CONTEXT")
+        }
     }
 }
