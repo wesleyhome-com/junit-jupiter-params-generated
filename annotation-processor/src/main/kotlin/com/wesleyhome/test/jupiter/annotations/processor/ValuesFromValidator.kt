@@ -1,14 +1,15 @@
 package com.wesleyhome.test.jupiter.annotations.processor
 
+import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.processing.Resolver
-import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
+import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSValueParameter
-import com.google.devtools.ksp.symbol.Modifier
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.validation.ValuesFromReference
 
@@ -40,19 +41,19 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
     }
 
     private fun lookUp(parameter: KSValueParameter, reference: ValuesFromReference): Lookup {
-        val className = reference.className
-        val owner = if (className == null) {
-            (parameter.parent as? KSFunctionDeclaration)?.parentDeclaration as? KSClassDeclaration
+        if (reference.className == null) {
+            val testClass = (parameter.parent as? KSFunctionDeclaration)?.parentDeclaration as? KSClassDeclaration
                 ?: return Lookup.Problem(reference.missingFunction("the test class"))
-        } else {
-            resolver.getClassDeclarationByName(resolver.getKSNameFromString(className))
-                ?: return topLevel(className, reference)
+            return lookUpInClass(testClass, reference)
         }
-        hierarchyOf(owner).forEach { type ->
-            fewestArguments(callableFunctions(type).filter { it.simpleName.asString() == reference.functionName })
-                ?.let { return Lookup.Found(it) }
-        }
-        val instanceFunction = hierarchyOf(owner)
+        return reference.findClass { binaryName ->
+            classNamed(binaryName)?.let { lookUpInClass(it, reference) } ?: lookUpInFile(binaryName, reference)
+        } ?: Lookup.Problem(reference.missingClass())
+    }
+
+    private fun lookUpInClass(owner: KSClassDeclaration, reference: ValuesFromReference): Lookup {
+        nearest(reference, scopesOf(owner).map { callableFunctions(it) })?.let { return Lookup.Found(it) }
+        val instanceFunction = scopesOf(owner)
             .flatMap { it.getDeclaredFunctions() }
             .any { it.simpleName.asString() == reference.functionName }
         return Lookup.Problem(
@@ -60,50 +61,71 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
         )
     }
 
-    /**
-     * `com.example.FixturesKt#values` names a top-level function by the class it compiles into, which
-     * KSP does not model; a top-level function of that name in the same package is taken as it.
-     */
-    private fun topLevel(className: String, reference: ValuesFromReference): Lookup {
-        val packageName = className.substringBeforeLast('.', "")
-        val qualified = if (packageName.isEmpty()) reference.functionName else "$packageName.${reference.functionName}"
-        val functions = resolver
-            .getFunctionDeclarationsByName(resolver.getKSNameFromString(qualified), includeTopLevel = true)
-            .filter { it.parentDeclaration == null }
-        return fewestArguments(functions)
+    /** Returns `null` when no file's top-level functions and properties compile into [binaryName]. */
+    private fun lookUpInFile(binaryName: String, reference: ValuesFromReference): Lookup? {
+        val callables = topLevelCallablesOf(binaryName)
+        if (callables.isEmpty()) return null
+        return nearest(reference, sequenceOf(callables.asSequence().filterIsInstance<KSFunctionDeclaration>()))
             ?.let { Lookup.Found(it) }
-            ?: Lookup.Problem(reference.missingClass())
+            ?: Lookup.Problem(reference.missingFunction(binaryName.substringAfterLast('.')))
+    }
+
+    /**
+     * For a `@file:JvmMultifileClass` compiled in another module, KSP names the class of the one file,
+     * `Name__FileKt`, rather than the `Name` that callers see.
+     */
+    @OptIn(KspExperimental::class)
+    private fun topLevelCallablesOf(fileClass: String): List<KSDeclaration> =
+        resolver.getDeclarationsFromPackage(fileClass.substringBeforeLast('.', "")).filter { declaration ->
+            val owner = when (declaration) {
+                is KSFunctionDeclaration -> resolver.getOwnerJvmClassName(declaration)
+                is KSPropertyDeclaration -> resolver.getOwnerJvmClassName(declaration)
+                else -> null
+            }
+            owner != null && (owner == fileClass || owner.startsWith("${fileClass}__"))
+        }.toList()
+
+    /**
+     * KSP finds a class by its Kotlin name, and a `$` in the JVM's may separate a nested class or be
+     * part of a name. It fails on a name with an empty part, such as `com.example.`.
+     */
+    private fun classNamed(binaryName: String): KSClassDeclaration? {
+        val dollarSigns = binaryName.indices.filter { binaryName[it] == '$' }
+        return (dollarSigns + binaryName.length).firstNotNullOfOrNull { end ->
+            binaryName.substring(0, end)
+                .takeUnless { "" in it.split('.') }
+                ?.let { resolver.getClassDeclarationByName(resolver.getKSNameFromString(it)) }
+                ?.takeIf { it.parentDeclaration == null }
+                ?.let { nestedClass(it, binaryName.substring(end)) }
+        }
+    }
+
+    /** Follows [path], such as `$Nested$Deep`, down from [type]. */
+    private fun nestedClass(type: KSClassDeclaration, path: String): KSClassDeclaration? {
+        if (path.isEmpty()) return type
+        return type.declarations.filterIsInstance<KSClassDeclaration>().firstNotNullOfOrNull { nested ->
+            val step = "$" + nested.simpleName.asString()
+            if (path.startsWith(step)) nestedClass(nested, path.removePrefix(step)) else null
+        }
     }
 
     /**
      * The extension calls the overload that takes no arguments, so that is the one to check. Without
      * one, the error names the fewest arguments any overload takes, as the extension's does.
      */
-    private fun fewestArguments(overloads: Sequence<KSFunctionDeclaration>): KSFunctionDeclaration? =
-        overloads.minByOrNull { argumentsOf(it) }
+    private fun nearest(
+        reference: ValuesFromReference,
+        scopes: Sequence<Sequence<KSFunctionDeclaration>>
+    ): KSFunctionDeclaration? =
+        reference.findFunction { name ->
+            scopes.firstNotNullOfOrNull { functions ->
+                functions.filter { it.simpleName.asString() == name }.minByOrNull { argumentsOf(it) }
+            }
+        }
 
     /** An extension function's receiver is one more argument in the compiled method. */
     private fun argumentsOf(function: KSFunctionDeclaration): Int =
         function.parameters.size + if (function.extensionReceiver != null) 1 else 0
-
-    private fun hierarchyOf(type: KSClassDeclaration): Sequence<KSClassDeclaration> =
-        generateSequence(type) { current ->
-            current.superTypes
-                .map { it.resolve().declaration }
-                .filterIsInstance<KSClassDeclaration>()
-                .firstOrNull { it.classKind == ClassKind.CLASS }
-        }.takeWhile { it.qualifiedName?.asString() != "kotlin.Any" }
-
-    /** What can be called before the test instance exists: Java statics, object members, companion members. */
-    private fun callableFunctions(type: KSClassDeclaration): Sequence<KSFunctionDeclaration> {
-        val companion = type.declarations
-            .filterIsInstance<KSClassDeclaration>()
-            .filter { it.isCompanionObject }
-            .flatMap { it.getDeclaredFunctions() }
-        val own = type.getDeclaredFunctions()
-            .filter { type.classKind == ClassKind.OBJECT || Modifier.JAVA_STATIC in it.modifiers }
-        return own + companion
-    }
 
     private fun checkReturnType(
         returned: KSType,

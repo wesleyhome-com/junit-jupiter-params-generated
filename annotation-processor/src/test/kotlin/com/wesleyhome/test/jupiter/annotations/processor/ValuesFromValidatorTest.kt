@@ -70,7 +70,7 @@ class ValuesFromValidatorTest {
     @Test
     fun testFunctionReturningASingleValue() {
         assertThat(errorsFor("@ValuesFrom(\"onePoint\") point: Point")).containsExactly(
-            "@ValuesFrom(\"onePoint\") on [point]: [onePoint] must return a List, Sequence or array, but returns Point"
+            "@ValuesFrom(\"onePoint\") on [point]: [onePoint] must return an Iterable, Sequence or array, but returns Point"
         )
     }
 

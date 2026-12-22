@@ -124,5 +124,18 @@ private fun companionOf(type: Class<*>): Any? = runCatching {
     field?.let { type.getDeclaredField(it).apply { isAccessible = true }.get(null) }
 }.getOrNull()
 
+/** A Java class with a readable `INSTANCE` has always been searched as an object. */
 private fun objectInstanceOf(type: Class<*>): Any? =
-    runCatching { type.getDeclaredField("INSTANCE").get(null) }.getOrNull()
+    runCatching { type.getDeclaredField("INSTANCE").get(null) }.getOrNull() ?: privateOrCompanionObjectOf(type)
+
+private fun privateOrCompanionObjectOf(type: Class<*>): Any? = runCatching {
+    when {
+        !type.isAnnotationPresent(Metadata::class.java) -> null
+        type.kotlin.isCompanion -> companionOf(type.declaringClass)
+        else -> try {
+            type.kotlin.objectInstance
+        } catch (_: IllegalAccessException) {
+            type.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
+        }
+    }
+}.getOrNull()

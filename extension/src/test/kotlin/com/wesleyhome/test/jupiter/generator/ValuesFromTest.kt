@@ -13,6 +13,8 @@ import com.wesleyhome.test.jupiter.annotations.GenerationStrategy
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
+import com.wesleyhome.test.jupiter.generator.otherpackage.HOLDERS
+import com.wesleyhome.test.jupiter.generator.otherpackage.ValuesHoldersFixture
 import com.wesleyhome.test.jupiter.java.values.JavaValuesFromFixture
 import com.wesleyhome.test.jupiter.provider.TestParameter
 import com.wesleyhome.test.jupiter.provider.ValuesFromDataProvider
@@ -73,6 +75,42 @@ class ValuesFromTest {
     @Test
     fun testFullyQualifiedTopLevelFunction() {
         assertThat(invocationNames(Fixture::class.java, "topLevel")).isEqualTo(listOf("Point(x=20, y=20)"))
+    }
+
+    @Test
+    fun testFunctionInANestedObject() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "nested")).isEqualTo(listOf("2, 2, 3, 3"))
+        assertThat(executionFailure(ValuesHoldersFixture::class.java, "missingNested"))
+            .isInstanceOf(InvalidValuesFromException::class)
+            .hasMessage(
+                "@ValuesFrom(\"$HOLDERS.ValuesHolder.Missing #ints\") on [value]: no class named [$HOLDERS.ValuesHolder.Missing]"
+            )
+    }
+
+    @Test
+    fun testSpacesAroundTheClassAndTheFunctionAreIgnored() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "spaces")).isEqualTo(listOf("2, 1"))
+    }
+
+    @Test
+    fun testFunctionOnAPrivateObject() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "privateObjects")).isEqualTo(listOf("7, 5"))
+    }
+
+    @Test
+    fun testFunctionOnACompanionObjectNamedAsAClass() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "companions")).isEqualTo(listOf("6, 4"))
+    }
+
+    @Test
+    fun testOnlyAJavaSingletonIsSearchedAsAnObject() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "javaSingleton")).isEqualTo(listOf("9"))
+        assertThat(executionFailure(ValuesHoldersFixture::class.java, "singleton"))
+            .isInstanceOf(InvalidValuesFromException::class)
+            .hasMessage(
+                "@ValuesFrom(\"$HOLDERS.Singleton#ints\") on [value]: [ints] must be static or declared in an object " +
+                    "or companion object, because values are generated before the test instance exists"
+            )
     }
 
     @Test
@@ -207,7 +245,7 @@ class ValuesFromTest {
     fun testFunctionReturningASingleValue() {
         assertFails(
             "singleValue",
-            "@ValuesFrom(\"onePoint\") on [point]: [onePoint] must return a List, Sequence or array, but returns Point"
+            "@ValuesFrom(\"onePoint\") on [point]: [onePoint] must return an Iterable, Sequence or array, but returns Point"
         )
     }
 
@@ -246,7 +284,7 @@ class ValuesFromTest {
     fun testFunctionReturningNull() {
         assertFails(
             "returnsNull",
-            "@ValuesFrom(\"noList\") on [point]: [noList] must return a List, Sequence or array, but returns null"
+            "@ValuesFrom(\"noList\") on [point]: [noList] must return an Iterable, Sequence or array, but returns null"
         )
     }
 

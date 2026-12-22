@@ -31,11 +31,17 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         val raw = testParameter.annotations.filterIsInstance<ValuesFrom>().first().value
         val reference = ValuesFromReference.parse(raw, testParameter.name)
             ?: throw InvalidValuesFromException(ValuesFromReference.malformed(raw, testParameter.name))
-        val owner = reference.className?.let { load(it, testClass, reference) } ?: testClass
+        val owner = if (reference.className == null) {
+            testClass
+        } else {
+            reference.findClass { load(it, testClass.classLoader) }
+                ?: throw InvalidValuesFromException(reference.missingClass())
+        }
         // Only an overload taking no arguments can be called. Without one, reporting the fewest any
         // overload takes keeps the error the same in every build.
-        val function = findOverloads(owner, reference.functionName).flatten()
-            .minByOrNull { it.method.parameterCount } ?: throw InvalidValuesFromException(
+        val function = reference.findFunction { name ->
+            findOverloads(owner, name).flatten().minByOrNull { it.method.parameterCount }
+        } ?: throw InvalidValuesFromException(
             if (hasInstanceFunction(owner, reference.functionName)) {
                 reference.instanceFunction()
             } else {
@@ -64,11 +70,11 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         return values
     }
 
-    private fun load(className: String, testClass: Class<*>, reference: ValuesFromReference): Class<*> =
+    private fun load(binaryName: String, classLoader: ClassLoader): Class<*>? =
         try {
-            Class.forName(className, true, testClass.classLoader)
+            Class.forName(binaryName, true, classLoader)
         } catch (_: ClassNotFoundException) {
-            throw InvalidValuesFromException(reference.missingClass())
+            null
         }
 
     private fun checkDeclaredType(method: Method, testParameter: TestParameter, reference: ValuesFromReference) {
