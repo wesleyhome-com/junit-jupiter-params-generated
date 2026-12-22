@@ -1,6 +1,7 @@
 package com.wesleyhome.test.jupiter.generator
 
 import assertk.all
+import assertk.assertAll
 import assertk.assertThat
 import assertk.assertions.cause
 import assertk.assertions.hasMessage
@@ -25,7 +26,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
-/** A value that didn't parse used to fail the test with java.time's message alone, naming no source or parameter. */
+/** A value or pattern java.time refused used to fail with its message alone, naming no source or parameter. */
 class DateTimeParseErrorTest {
 
     @Test
@@ -100,6 +101,92 @@ class DateTimeParseErrorTest {
     }
 
     @Test
+    fun testInvalidPatternOfAValueSourceIsNamed() {
+        assertInvalidPattern(
+            "localDateInvalidPattern",
+            "@LocalDateSource on [date]: invalid dateFormat [bad]",
+            "Unknown pattern letter: b"
+        )
+        assertInvalidPattern(
+            "localDateTimeInvalidPattern",
+            "@LocalDateTimeSource on [dateTime]: invalid dateTimeFormat [yyyy-MM-dd]HH:mm]",
+            "Pattern invalid as it contains ] without previous ["
+        )
+        assertInvalidPattern(
+            "localTimeInvalidPattern",
+            "@LocalTimeSource on [time]: invalid timeFormat [HH:mm']",
+            "Pattern ends with an incomplete string literal: HH:mm'"
+        )
+    }
+
+    @Test
+    fun testInvalidPatternOfARangeSourceIsNamed() {
+        assertInvalidPattern(
+            "localDateRangeInvalidPattern",
+            "@LocalDateRangeSource on [date]: invalid dateFormat [bad]",
+            "Unknown pattern letter: b"
+        )
+        assertInvalidPattern(
+            "localDateTimeRangeInvalidPattern",
+            "@LocalDateTimeRangeSource on [dateTime]: invalid dateTimeFormat [yyyy-MM-dd]HH:mm]",
+            "Pattern invalid as it contains ] without previous ["
+        )
+        assertInvalidPattern(
+            "localTimeRangeInvalidPattern",
+            "@LocalTimeRangeSource on [time]: invalid timeFormat [HH:mm']",
+            "Pattern ends with an incomplete string literal: HH:mm'"
+        )
+    }
+
+    /** java.time refuses padding directly followed by adjacent numbers with a `ClassCastException`. */
+    @Test
+    fun testPatternRefusedWithAnotherExceptionIsNamed() {
+        val problems = mapOf(
+            "localDatePadded" to "@LocalDateSource on [date]: invalid dateFormat [ppdMMyyyy]",
+            "localDateTimePadded" to "@LocalDateTimeSource on [dateTime]: invalid dateTimeFormat [yyyy-ppMdd HH:mm]",
+            "localTimePadded" to "@LocalTimeSource on [time]: invalid timeFormat [ppHmm]",
+            "localDateRangePadded" to "@LocalDateRangeSource on [date]: invalid dateFormat [ppdMMyyyy]",
+            "localDateTimeRangePadded" to
+                "@LocalDateTimeRangeSource on [dateTime]: invalid dateTimeFormat [yyyy-ppMdd HH:mm]",
+            "localTimeRangePadded" to "@LocalTimeRangeSource on [time]: invalid timeFormat [ppHmm]"
+        )
+        assertAll {
+            problems.forEach { (methodName, problem) ->
+                val failure = executionFailure(Fixture::class.java, methodName)
+                assertThat(failure, methodName).all {
+                    isInstanceOf(IllegalArgumentException::class).hasMessage("$problem: ${failure.cause?.message}")
+                    cause().isNotNull().isInstanceOf(ClassCastException::class)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testInvalidPatternOfARangeBetweenKeywordsIsNamed() {
+        assertInvalidPattern(
+            "keywordRangeWithInvalidPattern",
+            "@LocalTimeRangeSource on [time]: invalid timeFormat [bad]",
+            "Unknown pattern letter: b"
+        )
+    }
+
+    @Test
+    fun testInvalidPatternIsNamedWhenOnlyALaterValueNeedsIt() {
+        assertInvalidPattern(
+            "keywordThenDateWithInvalidPattern",
+            "@LocalDateSource on [date]: invalid dateFormat [bad]",
+            "Unknown pattern letter: b"
+        )
+    }
+
+    /** `MIN` and `MAX` are read without the pattern, so a test with no other value has always passed. */
+    @Test
+    fun testInvalidPatternThatNoValueNeedsIsNotRefused() {
+        assertThat(invocationNames(Fixture::class.java, "onlyKeywordsWithInvalidPatterns"))
+            .isEqualTo(listOf("${LocalDate.MIN}, ${LocalDateTime.MAX}, ${LocalTime.MIN}"))
+    }
+
+    @Test
     fun testValuesThatParseRunAsBefore() {
         assertThat(invocationNames(Fixture::class.java, "parses"))
             .isEqualTo(listOf("2024-01-01, 2024-01-01T10:00, 09:00, 2024-01-01T00:00:00Z"))
@@ -109,6 +196,13 @@ class DateTimeParseErrorTest {
         assertThat(executionFailure(Fixture::class.java, methodName), methodName).all {
             isInstanceOf(IllegalArgumentException::class).hasMessage(message)
             cause().isNotNull().isInstanceOf(DateTimeParseException::class)
+        }
+    }
+
+    private fun assertInvalidPattern(methodName: String, problem: String, reason: String) {
+        assertThat(executionFailure(Fixture::class.java, methodName), methodName).all {
+            isInstanceOf(IllegalArgumentException::class).hasMessage("$problem: $reason")
+            cause().isNotNull().isInstanceOf(IllegalArgumentException::class).hasMessage(reason)
         }
     }
 
@@ -157,6 +251,98 @@ class DateTimeParseErrorTest {
 
         @GeneratedParametersTest(name = "{arguments}")
         fun localTimeRange(@LocalTimeRangeSource(min = "9am", max = "5pm") time: LocalTime) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateInvalidPattern(@LocalDateSource(["2024-01-01"], dateFormat = "bad") date: LocalDate) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateTimeInvalidPattern(
+            @LocalDateTimeSource(["2024-01-01 10:00"], dateTimeFormat = "yyyy-MM-dd]HH:mm") dateTime: LocalDateTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localTimeInvalidPattern(@LocalTimeSource(["09:00"], timeFormat = "HH:mm'") time: LocalTime) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateRangeInvalidPattern(
+            @LocalDateRangeSource(min = "2024-01-01", max = "2024-01-03", dateFormat = "bad") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateTimeRangeInvalidPattern(
+            @LocalDateTimeRangeSource(
+                min = "2024-01-01 00:00",
+                max = "2024-01-01 03:00",
+                dateTimeFormat = "yyyy-MM-dd]HH:mm"
+            ) dateTime: LocalDateTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localTimeRangeInvalidPattern(
+            @LocalTimeRangeSource(min = "09:00", max = "17:00", timeFormat = "HH:mm'") time: LocalTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDatePadded(@LocalDateSource([" 1012024"], dateFormat = "ppdMMyyyy") date: LocalDate) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateTimePadded(
+            @LocalDateTimeSource(["2024- 101 10:00"], dateTimeFormat = "yyyy-ppMdd HH:mm") dateTime: LocalDateTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localTimePadded(@LocalTimeSource([" 900"], timeFormat = "ppHmm") time: LocalTime) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateRangePadded(
+            @LocalDateRangeSource(min = " 1012024", max = " 3012024", dateFormat = "ppdMMyyyy") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localDateTimeRangePadded(
+            @LocalDateTimeRangeSource(
+                min = "2024- 101 00:00",
+                max = "2024- 101 03:00",
+                dateTimeFormat = "yyyy-ppMdd HH:mm"
+            ) dateTime: LocalDateTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun localTimeRangePadded(
+            @LocalTimeRangeSource(min = " 900", max = "1700", timeFormat = "ppHmm") time: LocalTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun keywordRangeWithInvalidPattern(
+            @LocalTimeRangeSource(min = "MIN", max = "MAX", timeFormat = "bad") time: LocalTime
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun keywordThenDateWithInvalidPattern(
+            @LocalDateSource(["MIN", "2024-01-01"], dateFormat = "bad") date: LocalDate
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onlyKeywordsWithInvalidPatterns(
+            @LocalDateSource(["MIN"], dateFormat = "bad") date: LocalDate,
+            @LocalDateTimeSource(["MAX"], dateTimeFormat = "bad") dateTime: LocalDateTime,
+            @LocalTimeSource(["MIN"], timeFormat = "bad") time: LocalTime
+        ) {
         }
 
         @GeneratedParametersTest(name = "{arguments}")

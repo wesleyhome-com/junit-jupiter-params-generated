@@ -67,7 +67,10 @@ class GeneratedParametersFailureTest {
     fun testDateRangeWithAnUnparseableFormat() {
         assertThat(failure("unparseableDateFormat"))
             .isInstanceOf(IllegalArgumentException::class)
-            .hasMessage("@LocalDateRangeSource on [value]: Invalid date format: [yyyy-MM-dd']")
+            .hasMessage(
+                "@LocalDateRangeSource on [value]: invalid dateFormat [yyyy-MM-dd']: " +
+                    "Pattern ends with an incomplete string literal: yyyy-MM-dd'"
+            )
     }
 
     /**
