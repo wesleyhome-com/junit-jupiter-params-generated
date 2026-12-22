@@ -30,6 +30,19 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `IllegalArgumentException` for every invalid pattern; a few, such as `timeFormat = "ppHmm"`, failed
   a value source with a `ClassCastException`. Only tests that already failed change. The annotation
   processor reports the same messages as before.
+- **`@WithNull` on a `T & Any` parameter is refused with a message naming the parameter** (#215). A
+  definitely non-null type parameter, such as `value: T & Any` in a generic base class or interface,
+  was taken to hold null whenever `T` can, so the null invocation failed inside the test method with
+  `NullPointerException: Parameter specified as non-null is null: method …, parameter value`. The test
+  now fails before anything runs, as it already did on a `String`, with
+  `@WithNull cannot be applied to [value]: T & Any cannot hold null`. A parameter of type `V`, declared
+  as `V : T & Any`, is refused the same way. When a filter applies, the test runs as before, and a null
+  the filter lets through fails its own invocation with the same message.
+
+  A `T` that can hold null, `T?` and `List<T & Any>?` still take their null. So does a `T & Any` that
+  Kotlin doesn't check for null: one in a `suspend` test, or one whose `T` has a nullable value class
+  as its bound. A project compiled with `-Xno-param-assertions` has no null check on entry, so a
+  `@WithNull` test on a `T & Any` without a filter could pass there; it's now refused too.
 
 ## [4.1.3] - 2026-12-16
 
