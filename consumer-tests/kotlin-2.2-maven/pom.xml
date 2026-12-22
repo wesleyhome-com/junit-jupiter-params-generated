@@ -65,6 +65,9 @@
                 <version>${kotlin.version}</version>
                 <configuration>
                     <jvmTarget>17</jvmTarget>
+                    <args>
+                        <arg>-jvm-default=disable</arg>
+                    </args>
                 </configuration>
                 <executions>
                     <execution>

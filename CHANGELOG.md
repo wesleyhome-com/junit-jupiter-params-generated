@@ -30,6 +30,22 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `IllegalArgumentException` for every invalid pattern; a few, such as `timeFormat = "ppHmm"`, failed
   a value source with a `ClassCastException`. Only tests that already failed change. The annotation
   processor reports the same messages as before.
+- **A test inherited from a generic Kotlin interface runs once, and nothing fails beside it** (#210).
+  For `class IntTest : Contract<Int>`, where `interface Contract<T>` declares the test `fun
+  f(@IntSource([4, 5]) v: T)`, Kotlin adds a bridge method `f(int)` to the class. It adds one whatever
+  `T` is bound to, except its own upper bound, such as `Any`. JUnit takes the bridge for a test, and
+  it failed with the message meant for `@JvmOverloads` overloads: `Kotlin reflection doesn't describe
+  it ... Remove @JvmOverloads from the test`.
+  - With `T` bound to a primitive or a value class, the test ran, and the bridge failed beside it.
+    The bridge now runs nothing. A Gradle report still lists it, as a passing `f(int)`.
+  - With `T` bound to any other type, such as `String`, `Int?` or an enum, JUnit finds the bridge
+    alone, so the test never ran. The same goes for every type when the interface is compiled with
+    `-jvm-default=disable`, as it was by default before Kotlin 2.2. The bridge now runs the test,
+    with the names, values and filters it has when it's inherited from an abstract class. A test
+    that runs for the first time can fail for reasons of its own.
+
+  Where a class inherits two tests of the same name and the bridge could stand for either, the
+  message now says that. An overload that `@JvmOverloads` adds is refused as before.
 
 ## [4.1.3] - 2026-12-16
 

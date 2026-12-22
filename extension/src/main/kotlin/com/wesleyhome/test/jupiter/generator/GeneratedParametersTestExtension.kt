@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.TestTemplateInvocationContextProvider
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.platform.commons.support.AnnotationSupport
 import org.junit.platform.commons.util.Preconditions
+import java.lang.reflect.Method
 import java.util.stream.Stream
 import java.util.stream.StreamSupport
 import kotlin.reflect.full.hasAnnotation
@@ -23,23 +24,41 @@ import kotlin.reflect.jvm.kotlinFunction
 internal class GeneratedParametersTestExtension : TestTemplateInvocationContextProvider {
     override fun supportsTestTemplate(context: ExtensionContext): Boolean {
         return if (!context.testMethod.isPresent) false else {
-            val kFunction = Preconditions.notNull(context.requiredTestMethod.kotlinFunction) {
-                "@GeneratedParametersTest can't run [${context.requiredTestMethod}]: Kotlin reflection doesn't " +
-                    "describe it, as happens for the overloads @JvmOverloads adds. Remove @JvmOverloads from the test."
-            }
+            val testMethod = context.requiredTestMethod
+            val declaration = testMethod.declaration()
+            val kFunction = Preconditions.notNull(declaration.kotlinFunction) { undescribed(testMethod) }
             if (kFunction.hasAnnotation<GeneratedParametersTest>()) {
                 val isParameterizedTest = kFunction.hasAnnotation<ParameterizedTest>()
                 Preconditions.condition(
                     !isParameterizedTest,
                     "Test annotated with @GeneratedParametersTest cannot be annotated with @ParameterizedTest"
                 )
-                val methodContext = GeneratedParametersTestMethodContext(context)
-                requireNoRepetitionsOfGeneratedParameters(context, methodContext)
-                getStore(context).put(METHOD_CONTEXT_KEY, methodContext)
+                val alreadyRuns = testMethod.repeats(declaration, context.requiredTestClass)
+                if (!alreadyRuns || context.isRepeatedTest()) {
+                    val methodContext = GeneratedParametersTestMethodContext(context)
+                    requireNoRepetitionsOfGeneratedParameters(context, methodContext)
+                    if (!alreadyRuns) {
+                        getStore(context).put(METHOD_CONTEXT_KEY, methodContext)
+                    }
+                }
                 true
             } else false
         }
     }
+
+    /** Only a bridge to a test that already runs has no method context, and it runs nothing. */
+    override fun mayReturnZeroTestTemplateInvocationContexts(context: ExtensionContext): Boolean =
+        methodContextOf(context) == null
+
+    private fun undescribed(testMethod: Method): String =
+        "@GeneratedParametersTest can't run [$testMethod]: " +
+            if (testMethod.isBridge) {
+                "it's a bridge Kotlin adds for a test inherited from an interface, and more than one inherited " +
+                    "function could be that test. Give the inherited functions different names."
+            } else {
+                "Kotlin reflection doesn't describe it, as happens for the overloads @JvmOverloads adds. Remove " +
+                    "@JvmOverloads from the test."
+            }
 
     /**
      * `@RepeatedTest`'s repetitions run alongside the generated invocations, and none of them can
@@ -50,7 +69,7 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
         context: ExtensionContext,
         methodContext: GeneratedParametersTestMethodContext
     ) {
-        if (!AnnotationSupport.isAnnotated(context.requiredTestMethod, RepeatedTest::class.java)) {
+        if (!context.isRepeatedTest()) {
             return
         }
         val generated = ParametersGenerator.generatedIn(methodContext.testModel)
@@ -61,10 +80,11 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
         }
     }
 
+    private fun ExtensionContext.isRepeatedTest(): Boolean =
+        AnnotationSupport.isAnnotated(requiredTestMethod, RepeatedTest::class.java)
+
     override fun provideTestTemplateInvocationContexts(extensionContext: ExtensionContext): Stream<TestTemplateInvocationContext> {
-        val methodContext =
-            getStore(extensionContext).get(METHOD_CONTEXT_KEY, GeneratedParametersTestMethodContext::class.java)
-                ?: return Stream.empty()
+        val methodContext = methodContextOf(extensionContext) ?: return Stream.empty()
         Preconditions.condition(methodContext.namePattern.isNotBlank()) {
             "Configuration error: @GeneratedParametersTest on method " +
                 "[${extensionContext.requiredTestMethod.toGenericString()}] must be declared with a non-empty name."
@@ -184,6 +204,9 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
                 maximum
             }
             .orElse(DEFAULT_MAX_PERMUTATIONS)
+
+    private fun methodContextOf(context: ExtensionContext): GeneratedParametersTestMethodContext? =
+        getStore(context).get(METHOD_CONTEXT_KEY, GeneratedParametersTestMethodContext::class.java)
 
     private fun getStore(context: ExtensionContext): ExtensionContext.Store {
         return context.getStore(

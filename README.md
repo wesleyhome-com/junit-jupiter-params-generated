@@ -634,6 +634,8 @@ abstract class SizeContract<T> {
 class IntSizeTest : SizeContract<Int>()
 ```
 
+A generic interface works the same way.
+
 A type parameter that isn't bound, such as a generic function's, takes its upper bound, `Any` unless
 it declares one. A null case comes from `@WithNull` or a nullable declaration (`size: T?`), not from
 the type it's bound to. Without a source annotation, such a parameter is left to other parameter
