@@ -6,6 +6,6 @@
    ,{"label": "4.1.1", "path": "v/4.1.1/"}
    ,{"label": "4.1.0", "path": "v/4.1.0/"}
    ,{"label": "4.0.0", "path": "v/4.0.0/"}
-   ,{"label": "4.1.3", "path": "snapshot/"}
+   ,{"label": "4.1.4-SNAPSHOT", "path": "snapshot/"}
   ]
 }
