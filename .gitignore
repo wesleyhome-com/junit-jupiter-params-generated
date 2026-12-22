@@ -17,14 +17,13 @@ build/
 /buildSrc/.gradle/file-system.probe
 /buildSrc/.gradle/
 /docs/**
-/buildSrc/.kotlin/
+.kotlin/
 /*.md
 !/README.md
 !/DEVELOPERS.md
 !/CHANGELOG.md
 !/CLAUDE.md
 /consumer-tests/*/.gradle/
-/consumer-tests/*/.kotlin/
 /.ai/
 /.claude/
 /requirements/
