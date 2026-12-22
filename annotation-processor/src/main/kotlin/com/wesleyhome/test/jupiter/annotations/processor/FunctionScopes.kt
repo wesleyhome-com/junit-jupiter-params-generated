@@ -54,7 +54,7 @@ private fun KSFunctionDeclaration.isStaticIn(type: KSClassDeclaration): Boolean 
     Modifier.JAVA_STATIC in modifiers ||
         (!type.isCompanionObject && annotations.any { it.shortName.asString() == JvmStatic::class.simpleName })
 
-/** [type], then the class enclosing it for as long as it is an inner class. Only the last can have a companion object. */
+/** [type], then the class enclosing it for as long as it is an inner class. */
 internal fun enclosingClassesOf(type: KSClassDeclaration): Sequence<KSClassDeclaration> =
     generateSequence(type) { nested -> (nested.parentDeclaration as? KSClassDeclaration)?.takeIf { nested.isInner() } }
 

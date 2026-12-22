@@ -33,7 +33,7 @@ class OrphanedFilterWarningTest {
 
                 companion object : Checks {
                     override fun overriding_filter(value: Int): Boolean = value > 1
-                    fun is_filter_enabled(value: Int): Boolean = true
+                    fun is_filter_enabled(): Boolean = true
                     fun apply_filter(value: Int): Boolean = value > 0
                     fun reset_filter_cache() {}
                     fun value_filtered(value: Int): Boolean = value > 1
@@ -72,7 +72,6 @@ class OrphanedFilterWarningTest {
         val base = kotlin(
             """
             const val SHARED = "shared" + "_filter"
-            const val TRIMMED = " trimmed_filter ".trim()
 
             abstract class Base {
                 @GeneratedParametersTest(name = "{arguments}", filters = [SHARED])
@@ -80,31 +79,27 @@ class OrphanedFilterWarningTest {
                 @GeneratedParametersTest(name = "{arguments}", filters = ["compiled"])
                 fun byCompiledName($VALUE) {}
             }
-            abstract class BaseWithAConstantKspCannotEvaluate {
-                @GeneratedParametersTest(name = "{arguments}", filters = [TRIMMED])
-                fun trimmed($VALUE) {}
-            }
             """,
             "Base.kt"
         )
-        val children = kotlin(
+        val child = kotlin(
             """
             class Child : Base() {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun own($VALUE) {}
+
                 companion object {
                     fun shared_filter(value: Int): Boolean = value > 1
                     @JvmName("compiled") fun declared_filter(value: Int): Boolean = value > 2
                 }
             }
-            class ChildOfTheOther : BaseWithAConstantKspCannotEvaluate() {
-                companion object { fun trimmed_filter(value: Int): Boolean = value > 1 }
-            }
             """
         )
         assertNoWarnings(
-            listOf(base, children),
+            listOf(base, child),
+            "Child#own" to "ran with 1, 2, 3",
             "Child#plain" to "ran with 2, 3",
-            "Child#byCompiledName" to "ran with 3",
-            "ChildOfTheOther#trimmed" to "ran with 2, 3"
+            "Child#byCompiledName" to "ran with 3"
         )
     }
 
@@ -119,8 +114,62 @@ class OrphanedFilterWarningTest {
             """,
             "Base.java"
         )
-        val child = java("final class JavaSample extends Base { static boolean shared_filter(int value) { return value > 1; } }")
-        assertNoWarnings(listOf(base, child), "JavaSample#test" to "ran with 2, 3")
+        val child = java(
+            """
+            class JavaSample extends Base {
+                @GeneratedParametersTest(name = "{arguments}")
+                public void own(@IntRangeSource(min = 1, max = 3) int value) {}
+                static boolean shared_filter(int value) { return value > 1; }
+            }
+            """
+        )
+        assertNoWarnings(listOf(base, child), "JavaSample#test" to "ran with 2, 3", "JavaSample#own" to "ran with 1, 2, 3")
+    }
+
+    @Test
+    fun testAListWithAConstantThatKspCannotEvaluate() {
+        val constant = kotlin("const val TRIMMED = \" trimmed_filter \".trim()", "Constants.kt")
+        val child = kotlin(
+            """
+            class Child : Base() {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun own($VALUE) {}
+                companion object {
+                    fun trimmed_filter(value: Int): Boolean = value > 1
+                    fun literal_filter(value: Int): Boolean = value < 4
+                }
+            }
+            """
+        )
+        fun assertUsed(base: SourceFile) = assertNoWarnings(
+            listOf(constant, base, child),
+            "Child#test" to "ran with 2, 3",
+            "Child#own" to "ran with 1, 2, 3"
+        )
+        listOf("[TRIMMED]", "[TRIMMED, \"literal_filter\"]", "arrayOf(TRIMMED, \"literal_filter\")").forEach { filters ->
+            assertUsed(
+                kotlin(
+                    """
+                    abstract class Base {
+                        @GeneratedParametersTest(name = "{arguments}", filters = $filters)
+                        fun test($VALUE) {}
+                    }
+                    """,
+                    "Base.kt"
+                )
+            )
+        }
+        assertUsed(
+            java(
+                """
+                public abstract class Base {
+                    @GeneratedParametersTest(name = "{arguments}", filters = {ConstantsKt.TRIMMED, "literal_filter"})
+                    public void test(@IntRangeSource(min = 1, max = 3) int value) {}
+                }
+                """,
+                "Base.java"
+            )
+        )
     }
 
     @Test
@@ -163,7 +212,7 @@ class OrphanedFilterWarningTest {
     fun testASubclassMayHaveTheTestForAFilter() {
         val base = kotlin(
             """
-            open class Base {
+            abstract class Base {
                 @GeneratedParametersTest(name = "{arguments}")
                 fun baseTest($VALUE) {}
                 companion object {
@@ -253,23 +302,60 @@ class OrphanedFilterWarningTest {
         )
     }
 
-    /** A test in another file may be the one meant, and could be filtered by calling the function. */
+    /** Kotlin compiles the interface's function into the companion object too, which is where the test run finds it. */
     @Test
-    fun testAFunctionInAFileWithoutATestItFits() {
+    fun testAFilterThatACompanionGetsFromAnInterface() {
         assertNoWarnings(
-            listOf(
-                kotlin("object Rules { fun test_filter(value: Int): Boolean = value > 1 }", "Rules.kt"),
-                kotlin(
-                    """
-                    class Sample {
-                        @GeneratedParametersTest(name = "{arguments}")
-                        fun test($VALUE) {}
-                        companion object { fun test_filter(value: Int): Boolean = Rules.test_filter(value) }
-                    }
-                    """
-                )
-            ),
+            """
+            private interface Rules { fun test_filter(value: Int): Boolean = value > 1 }
+
+            class Sample {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun test($VALUE) {}
+                companion object : Rules
+            }
+            """,
             "Sample#test" to "ran with 2, 3"
+        )
+    }
+
+    /** KSP doesn't show calls, so nothing in the first file tells these helpers from unused filters. */
+    @Test
+    fun testAFunctionThatAnotherFileCallsIsNotAFilter() {
+        val helpers = """
+            fun test_filter(value: Int): Boolean = value > 1
+            object Rules { fun test_filter(value: Int): Boolean = value > 1 }
+
+            class Outer {
+                @Nested inner class Inner {
+                    @GeneratedParametersTest(name = "{arguments}")
+                    fun test($VALUE) {}
+                }
+                class Separate {
+                    @GeneratedParametersTest(name = "{arguments}")
+                    fun separate($VALUE) {}
+                }
+                companion object {
+                    fun helper_filter(value: Int): Boolean = value > 1
+                    fun separate_filter(value: Int): Boolean = value > 1
+                }
+            }
+            """
+        val caller = """
+            class Caller {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun test($VALUE) {}
+                companion object {
+                    fun test_filter(value: Int): Boolean = fixtures.test_filter(value) && Rules.test_filter(value) &&
+                        Outer.helper_filter(value) && Outer.separate_filter(value)
+                }
+            }
+            """
+        assertNoWarnings(
+            listOf(kotlin(helpers), kotlin(caller, "Caller.kt")),
+            "Caller#test" to "ran with 2, 3",
+            "Outer\$Inner#test" to "ran with 1, 2, 3",
+            "Outer\$Separate#separate" to "ran with 1, 2, 3"
         )
     }
 
@@ -314,26 +400,110 @@ class OrphanedFilterWarningTest {
     }
 
     @Test
-    fun testARenamedTestWithSeveralFilters() {
-        val declarations = """
+    fun testARenamedTestWithANamedRule() {
+        assertIgnored(
+            """
             class Sample {
                 @GeneratedParametersTest(name = "{arguments}")
                 fun renamed($VALUE) {}
+                companion object { fun old_filter_low(value: Int): Boolean = value > 1 }
+            }
+            """,
+            "Sample#renamed",
+            misnamed("old_filter_low", "old", "renamed_filter_low") + ", or add filters = [\"old_filter_low\"] to that test.",
+            { it.replace("old_filter", "renamed_filter") },
+            { it.replace("\"{arguments}\"", "\"{arguments}\", filters = [\"old_filter_low\"]") }
+        )
+    }
+
+    @Test
+    fun testARenamedTestThatListsOtherFilters() {
+        assertIgnored(
+            """
+            const val SHARED = "shared" + "_filter"
+
+            class Sample {
+                @GeneratedParametersTest(
+                    name = "{arguments}",
+                    filters = [
+                        SHARED,
+                        "literal_filter",
+                    ]
+                )
+                fun renamed($VALUE) {}
                 companion object {
-                    fun old_filter_low(value: Int): Boolean = value > 1
-                    fun old_filter_high(value: Int): Boolean = value < 3
+                    fun shared_filter(value: Int): Boolean = value < 4
+                    fun literal_filter(value: Int): Boolean = value < 4
+                    fun old_filter(value: Int): Boolean = value > 1
+                }
+            }
+            """,
+            "Sample#renamed",
+            misnamed("old_filter", "old", "renamed_filter") + ", or add filters = [\"old_filter\"] to that test.",
+            { it.replace("old_filter", "renamed_filter") },
+            { it.replace("SHARED,", "SHARED, \"old_filter\",") }
+        )
+    }
+
+    @Test
+    fun testARenamedTestInAnOpenClass() {
+        val base = kotlin(
+            """
+            open class Base {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun renamed($VALUE) {}
+                companion object {
+                    fun childTest_filter(value: Int): Boolean = value > 1
+                    fun old_filter(value: Int): Boolean = value > 1
+                }
+            }
+            """,
+            "Base.kt",
+            inPackage = "shared"
+        )
+        val child = kotlin(
+            """
+            class Child : shared.Base() {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun childTest($VALUE) {}
+            }
+            """
+        )
+        val compiled = processed(listOf(base, child))
+        assertThat(compiled.warnings).containsExactly(
+            misnamed("old_filter", "old", "renamed_filter") + ", or add filters = [\"old_filter\"] to that test."
+        )
+        assertThat(compiled.run("Child#childTest")).isEqualTo("ran with 2, 3")
+        assertThat(compiled.run("Child#renamed")).isEqualTo("ran with 1, 2, 3")
+    }
+
+    @Test
+    fun testARenamedTestInAPublicJavaClass() {
+        val base = """
+            public class Base {
+                @GeneratedParametersTest(name = "{arguments}")
+                public void renamed(@IntRangeSource(min = 1, max = 3) int value) {}
+                static boolean nestedTest_filter(int value) { return value > 1; }
+                static boolean old_filter(int value) { return value > 1; }
+            }
+            """
+        val child = """
+            public class Child extends Base {
+                @Nested class Inner {
+                    @GeneratedParametersTest(name = "{arguments}")
+                    public void nestedTest(@IntRangeSource(min = 1, max = 3) int value) {}
                 }
             }
             """
-        val ignored = processed(listOf(kotlin(declarations)))
-        assertThat(ignored.warnings).containsExactly(
-            misnamed("old_filter_low", "old", "renamed_filter_low") + ", or add filters = [\"old_filter_low\"] to that test.",
-            misnamed("old_filter_high", "old", "renamed_filter_high") + ", or add filters = [\"old_filter_high\"] to that test."
+        val compiled = processed(listOf(java(base, "Base.java"), java(child, "Child.java")))
+        assertThat(compiled.warnings).containsExactly(
+            misnamed("old_filter", "old", "renamed_filter") + ", or add filters = {\"old_filter\"} to that test."
         )
-        assertThat(ignored.run("Sample#renamed")).isEqualTo("ran with 1, 2, 3")
-        assertNoWarnings(declarations.replace("old_filter", "renamed_filter"), "Sample#renamed" to "ran with 2")
+        assertThat(compiled.run("Child\$Inner#nestedTest")).isEqualTo("ran with 2, 3")
+        assertThat(compiled.run("Base#renamed")).isEqualTo("ran with 1, 2, 3")
     }
 
+    /** Another file could call a filter that isn't private, so only a private one is known to be unused. */
     @Test
     fun testARenamedTestInABaseClass() {
         val base = kotlin(
@@ -348,7 +518,7 @@ class OrphanedFilterWarningTest {
         assertIgnored(
             """
             class Child : Base<Int>() {
-                companion object { fun old_filter(value: Int): Boolean = value > 1 }
+                companion object { private fun old_filter(value: Int): Boolean = value > 1 }
             }
             """,
             "Child#renamed",
@@ -362,7 +532,7 @@ class OrphanedFilterWarningTest {
     fun testARenamedTestInANestedClass() {
         assertIgnored(
             """
-            class Outer {
+            private class Outer {
                 @Nested inner class Inner {
                     @GeneratedParametersTest(name = "{arguments}")
                     fun renamed($VALUE) {}
@@ -395,159 +565,26 @@ class OrphanedFilterWarningTest {
         )
     }
 
-    /** Only a class in the same package can extend a package-private one, so all of them are in sight. */
     @Test
-    fun testAJavaSubclassInThePackageMayHaveTheTestForAFilter() {
-        val base = """
-            %sclass Base {
-                @GeneratedParametersTest(name = "{arguments}")
-                public void baseTest(@IntRangeSource(min = 1, max = 3) int value) {}
-                static boolean nestedTest_filter(int value) { return value > 1; }
-                static boolean old_filter(int value) { return value > 1; }
-            }
-            """
-        val child = """
-            %sclass Child extends Base {
-                @Nested class Inner {
-                    @GeneratedParametersTest(name = "{arguments}")
-                    public void nestedTest(@IntRangeSource(min = 1, max = 3) int value) {}
-                }
-            }
-            """
-        fun processedAs(ofBase: String, ofChild: String) =
-            processed(listOf(java(base.format(ofBase), "Base.java"), java(child.format(ofChild), "Child.java")))
-
-        val inSight = processedAs("", "final ")
-        assertThat(inSight.warnings).containsExactly(
-            misnamed("old_filter", "old", "baseTest_filter") + ", or add filters = {\"old_filter\"} to that test."
-        )
-        assertThat(inSight.run("Child\$Inner#nestedTest")).isEqualTo("ran with 2, 3")
-        assertThat(inSight.run("Base#baseTest")).isEqualTo("ran with 1, 2, 3")
-        assertThat(processedAs("", "public ").warnings).isEmpty()
-        assertThat(processedAs("public ", "").warnings).isEmpty()
-    }
-
-    @Test
-    fun testAPrivateSubclassMayHaveTheTestForAFilter() {
-        val compiled = processed(
-            listOf(
-                kotlin(
-                    """
-                    private open class Base {
-                        @GeneratedParametersTest(name = "{arguments}")
-                        fun baseTest($VALUE) {}
-                        companion object {
-                            fun childTest_filter(value: Int): Boolean = value > 1
-                            fun old_filter(value: Int): Boolean = value > 1
-                        }
-                    }
-                    private class Child : Base() {
-                        @GeneratedParametersTest(name = "{arguments}")
-                        fun childTest($VALUE) {}
-                    }
-                    """
-                )
-            )
-        )
-        assertThat(compiled.warnings).containsExactly(
-            misnamed("old_filter", "old", "baseTest_filter") + ", or add filters = [\"old_filter\"] to that test."
-        )
-        assertThat(compiled.run("Child#childTest")).isEqualTo("ran with 2, 3")
-        assertThat(compiled.run("Base#baseTest")).isEqualTo("ran with 1, 2, 3")
-    }
-
-    @Test
-    fun testAFunctionOutsideTheClassThatIsNotForItsTest() {
-        assertNoWarnings(
-            """
-            class Sample {
-                @GeneratedParametersTest(name = "{arguments}")
-                fun filtered($VALUE) {}
-                @GeneratedParametersTest(name = "{arguments}")
-                fun unfiltered($VALUE) {}
-                companion object { fun filtered_filter(value: Int): Boolean = value > 1 }
-            }
-            object Rules { fun filtered_filter(value: Int): Boolean = value > 2 }
-            fun unfiltered_filter(amount: Int): Boolean = amount > 1
-            """,
-            "Sample#filtered" to "ran with 2, 3",
-            "Sample#unfiltered" to "ran with 1, 2, 3"
-        )
-    }
-
-    @Test
-    fun testAFilterOutsideTheClassOfItsTest() {
-        val filter = "fun test_filter(value: Int): Boolean = value > 1"
-        listOf(filter, "object Rules { $filter }", "class Rules { $filter }", "class Rules { companion object { $filter } }")
-            .forEach { declaration ->
-                assertIgnored(
-                    """
-                    class Sample {
-                        @GeneratedParametersTest(name = "{arguments}")
-                        fun test($VALUE) {}
-                    }
-                    $declaration
-                    """,
-                    "Sample#test",
-                    misplaced("test", "Sample") + "Move it to the companion object of Sample.",
-                    { it.replace(declaration, "").replace(") {}", ") {}\ncompanion object { $filter }") }
-                )
-            }
-    }
-
-    @Test
-    fun testAFilterOutsideTheClassesOfANestedTest() {
-        val filter = "fun test_filter(value: Int): Boolean = value > 1"
-        assertIgnored(
-            """
-            class Outer {
-                @Nested inner class Inner {
-                    @GeneratedParametersTest(name = "{arguments}")
-                    fun test($VALUE) {}
-                }
-                object Rules { $filter }
-            }
-            """,
-            "Outer\$Inner#test",
-            misplaced("test", "Inner") + "Move it to the companion object of Outer.",
-            { it.replace("object Rules", "companion object") }
-        )
-    }
-
-    @Test
-    fun testAFilterInTheClassAroundOneNestedWithoutInner() {
+    fun testAFilterForATestThatLooksElsewhere() {
         val filter = "companion object { fun test_filter(value: Int): Boolean = value > 1 }"
-        assertIgnored(
-            """
+        val declarations = """
             class Outer {
+                @GeneratedParametersTest
+                fun outerTest(@StringSource(["a"]) text: String) {}
                 class Separate {
                     @GeneratedParametersTest(name = "{arguments}")
                     fun test($VALUE) {}
                 }
                 $filter
             }
-            """,
-            "Outer\$Separate#test",
-            misplaced("test", "Separate") + "Move it to the companion object of Separate.",
-            { it.replace(filter, "").replace(") {}", ") {}\n$filter") }
-        )
-    }
-
-    @Test
-    fun testAJavaFilterOutsideTheClassOfItsTest() {
-        val filter = "static Boolean test_filter(int value) { return value > 1; }"
-        assertIgnored(
             """
-            class JavaSample {
-                static class Rules { $filter }
-                @GeneratedParametersTest(name = "{arguments}")
-                public void test(@IntRangeSource(min = 1, max = 3) int value) {}
-            }
-            """,
-            "JavaSample#test",
-            misplaced("test", "JavaSample") + "Make it a static method of JavaSample.",
-            { it.replace("static class Rules { $filter }", filter) },
-            language = ::java
+        assertIgnored(
+            declarations,
+            "Outer\$Separate#test",
+            "[test_filter] looks like a filter, but there's no @GeneratedParametersTest named [test] that would use it, " +
+                "so it filters nothing. [test] in Separate doesn't look for filters in Outer.",
+            { it.replace(filter, "").replace("fun test($VALUE) {}", "fun test($VALUE) {}\n$filter") }
         )
     }
 
@@ -557,6 +594,8 @@ class OrphanedFilterWarningTest {
         assertIgnored(
             """
             class Outer {
+                @GeneratedParametersTest
+                fun outerTest(@StringSource(["a"]) text: String) {}
                 @Test fun test() {}
                 @Nested inner class Inner {
                     @GeneratedParametersTest(name = "{arguments}")
@@ -566,49 +605,9 @@ class OrphanedFilterWarningTest {
             }
             """,
             "Outer\$Inner#test",
-            misplaced("test", "Inner") + "Add filters = [\"test_filter\"] to that test.",
+            "[test_filter] looks like a filter, but there's no @GeneratedParametersTest named [test] that would use it, " +
+                "so it filters nothing. [test] in Inner doesn't look for filters in Outer.",
             { it.replace("\"{arguments}\"", "\"{arguments}\", filters = [\"test_filter\"]") }
-        )
-    }
-
-    /** Outer's own test keeps the name there, and listing the filter would make Base's other subclasses look for it. */
-    @Test
-    fun testAMisplacedFilterThatNoAdviceFits() {
-        val base = kotlin(
-            """
-            abstract class Base {
-                @GeneratedParametersTest(name = "{arguments}")
-                fun test($VALUE) {}
-            }
-            """,
-            "Base.kt"
-        )
-        listOf("companion object", "object Rules").forEach { holder ->
-            val outer = kotlin(
-                """
-                class Outer {
-                    @Test fun test() {}
-                    @Nested inner class Inner : Base()
-                    $holder { fun test_filter(value: Int): Boolean = value > 1 }
-                }
-                """
-            )
-            assertNoWarnings(listOf(base, outer), "Outer\$Inner#test" to "ran with 1, 2, 3")
-        }
-    }
-
-    /** An object can't have a companion object to move the filter to. */
-    @Test
-    fun testAFilterOutsideATestObject() {
-        assertNoWarnings(
-            """
-            object Sample {
-                @GeneratedParametersTest(name = "{arguments}")
-                fun test($VALUE) {}
-            }
-            fun test_filter(value: Int): Boolean = value > 1
-            """,
-            "Sample#test" to "ran with 1, 2, 3"
         )
     }
 
@@ -697,14 +696,10 @@ class OrphanedFilterWarningTest {
         "[$filter] looks like a filter, but there's no @GeneratedParametersTest named [$missing] that would use it, so " +
             "it filters nothing. Rename it after the test it filters, such as [$suggested]"
 
-    private fun misplaced(test: String, testClass: String) =
-        "[${test}_filter] looks like a filter for [$test] in $testClass, but filters for that test aren't looked for " +
-            "where it's declared, so it filters nothing. "
-
     private fun kotlin(declarations: String) = kotlin(declarations, "Filters.kt")
 
-    private fun kotlin(declarations: String, file: String) =
-        SourceFile.kotlin(file, "package fixtures\n\n$IMPORTS\n" + declarations.trimIndent())
+    private fun kotlin(declarations: String, file: String, inPackage: String = "fixtures") =
+        SourceFile.kotlin(file, "package $inPackage\n\n$IMPORTS\n" + declarations.trimIndent())
 
     private fun java(declarations: String) = java(declarations, "JavaSample.java")
 

@@ -383,30 +383,31 @@ fun prices(...)
   the full product and `generated.invocations` still reports it.
 
 A filter that no test uses is ignored without a word when the tests run, so the annotation processor
-warns about it, and says what to change:
+warns about one it finds in a class that declares generated tests, and says what to change:
 
 ```text
 [old_filter] looks like a filter, but there's no @GeneratedParametersTest named [old] that would use it, so it filters nothing. Rename it after the test it filters, such as [renamed_filter], or add filters = ["old_filter"] to that test.
-[ordered_filter] looks like a filter for [ordered] in OrderTest, but filters for that test aren't looked for where it's declared, so it filters nothing. Move it to the companion object of OrderTest.
 ```
 
-So renaming a test, in its class or in a base class, doesn't silently leave its filters unused, and
-neither does writing one as a top-level function or in another object. The processor only warns when
-the function is clearly meant as a filter:
+So renaming a test doesn't silently leave its filters unused. The processor only warns when the
+function looks like one of the class's own filters:
 
-- It returns `Boolean`, and all its parameters are parameters of one test, by name and type.
-- It's named after that test but declared where the test doesn't look. Or it's declared where the test
-  does look, and its name ends in `_filter` or it's one of several named `<something>_filter_<rule>`.
+- It's named `<something>_filter` or `<something>_filter_<rule>`, and returns `Boolean`.
+- All its parameters are parameters of one test, by name and type.
+- No test that the processor can see uses it, by its name or in `filters = [...]`. That includes
+  inherited tests, and the tests of `@Nested` classes and subclasses. If it can't work out everything
+  a `filters` list has, it takes the function to be listed.
 - Its name appears nowhere else in its file. A function that's called there is a helper.
 
-It also stays quiet when it can't see every test that could use the function. A subclass in another
-file or module could have the test for a filter of an open Kotlin class, an interface, or a Java class
-that's `public` or `protected` and not `final`, so those get no warning. A package-private Java class
-does, if none of its subclasses in the package has such a test. In an incremental build, removing that
-test from a subclass in another file gives the warning only once the filter's own file is compiled
-again. If a compiler plugin, such as Kotlin's Spring plugin, is what opens a class, declare it `open`
-yourself: the processor doesn't see what the plugin does, and would warn about a filter for a
-subclass's test.
+What the processor can't see is a test in another module, or a call from another file. If a base class
+has a filter for a subclass in another module, declare the base class `abstract`: the processor doesn't
+warn about the filters of abstract classes and interfaces. In an incremental build it can also miss a
+subclass in another package. In a class that only inherits its tests, or only has them in `@Nested`
+classes, it warns about a filter only if the class is final and nothing outside the file could call the
+filter, because the filter or a class around it is `private`.
+
+It doesn't warn about a top-level function named like a filter, or one in an `object` or another class
+without generated tests, although a test doesn't look for its filters there.
 
 ## Invocation Display Names
 

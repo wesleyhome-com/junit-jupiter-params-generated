@@ -1,6 +1,7 @@
 package com.wesleyhome.test.jupiter.annotations.processor
 
 import com.google.devtools.ksp.getDeclaredFunctions
+import com.google.devtools.ksp.symbol.FileLocation
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
@@ -8,13 +9,12 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSValueArgument
 import com.google.devtools.ksp.symbol.Origin
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
+import java.io.File
 
-/** What a filter's name has after its test's, as in `<test>_filter` or `<test>_filter_<rule>`. */
 internal const val FILTER_SUFFIX: String = "_filter"
 
 internal val KSDeclaration.name: String get() = simpleName.asString()
 
-/** The generated tests [type] runs, its own and those it inherits. */
 internal fun generatedTestsOf(type: KSClassDeclaration): List<GeneratedTest> =
     supertypesOf(type).flatMap { it.getDeclaredFunctions() }.mapNotNull { function ->
         function.annotations
@@ -26,17 +26,20 @@ internal fun generatedTestsOf(type: KSClassDeclaration): List<GeneratedTest> =
 internal class GeneratedTest(
     val function: KSFunctionDeclaration,
     val running: KSClassDeclaration,
-    annotation: KSAnnotation
+    private val annotation: KSAnnotation
 ) {
     val name: String = function.name
 
-    private val listedFilters: KSValueArgument? = annotation.arguments.firstOrNull { it.name?.asString() == "filters" }
+    private val filtersArgument: KSValueArgument? =
+        annotation.arguments.firstOrNull { it.name?.asString() == "filters" && it.origin != Origin.SYNTHETIC }
 
-    /** Where filters are looked for by the test's name. An enclosing class with a test of that name keeps its own. */
-    val searched: List<KSClassDeclaration> =
-        listOf(running) + enclosingClassesOf(running).drop(1).takeWhile { !it.hasTestNamed(name) }
+    private val listedFilters: List<Any?> =
+        filtersArgument?.let { it.value as? List<*> ?: listOf(it.value) }.orEmpty()
 
-    private val inReach: List<KSFunctionDeclaration> by lazy { searched.flatMap { declaredFunctionsOf(it) } }
+    private val inReach: List<KSFunctionDeclaration> by lazy {
+        val enclosing = enclosingClassesOf(running).drop(1).takeWhile { !it.hasTestNamed(name) }
+        (sequenceOf(running) + enclosing).flatMap { declaredFunctionsOf(it) }.toList()
+    }
 
     val isInherited: Boolean get() = function.parentDeclaration != running
 
@@ -55,13 +58,18 @@ internal class GeneratedTest(
             .orEmpty()
             .contains(filter)
 
-    /** Whether `filters = [...]` lists one of [names], or might: KSP leaves out a constant it can't evaluate. */
-    fun mightList(names: List<String>): Boolean {
-        val listed = listedFilters?.value.let { it as? List<*> ?: listOf(it) }
-        return listed.any { it in names } || (listed.isEmpty() && listedFilters?.origin == Origin.KOTLIN)
+    fun mightList(names: List<String>): Boolean =
+        listedFilters.any { it in names || it !is String } || leavesOutFilters()
+
+    /** In Kotlin, KSP drops an element it can't evaluate, such as `" a_filter ".trim()`. Only the source still has it. */
+    private fun leavesOutFilters(): Boolean {
+        if (filtersArgument == null || function.origin != Origin.KOTLIN) return false
+        val location = annotation.location as? FileLocation ?: return true
+        val source = File(location.filePath).readLines().drop(location.lineNumber - 1).joinToString("\n")
+        val written = FILTERS_LIST.find(source)?.groupValues?.last()?.split(',')?.count { it.isNotBlank() }
+        return written != listedFilters.size
     }
 
-    /** Whether each parameter of [filter] is one of the test's, by name and type. */
     fun fits(filter: KSFunctionDeclaration): Boolean {
         val types = function.asMemberOf(running.asStarProjectedType()).parameterTypes
         val generated = function.parameters.map { it.name?.asString() }.zip(types).toMap()
@@ -74,7 +82,6 @@ internal class GeneratedTest(
         declaredFunctionsOf(this).any { it.name == name && it.isTest() }
 }
 
-/** Whether JUnit runs [this] as a test of any kind, `@GeneratedParametersTest` or not. */
 internal fun KSFunctionDeclaration.isTest(): Boolean = annotations.any { it.isTestable(emptySet()) }
 
 /** JUnit's test annotations, and those made from them, all carry `@Testable`. */
@@ -87,3 +94,5 @@ private fun KSAnnotation.isTestable(seen: Set<KSClassDeclaration>): Boolean {
 private val GENERATED_TEST = GeneratedParametersTest::class.qualifiedName
 
 private const val TESTABLE = "org.junit.platform.commons.annotation.Testable"
+
+private val FILTERS_LIST = Regex("""\bfilters\s*=\s*\[([^\]]*)\]""")

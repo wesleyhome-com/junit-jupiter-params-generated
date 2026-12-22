@@ -65,5 +65,6 @@ private fun compiledWithProcessor(
 private fun compilationOf(sourceFiles: List<SourceFile>) = KotlinCompilation().apply {
     sources = sourceFiles
     inheritClassPath = true
+    javaParameters = true
     javacArguments += "-parameters"
 }
