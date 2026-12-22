@@ -176,6 +176,7 @@ class ValuesFromResolutionTest {
                 "no function named [inAnotherPart] on Merged__OnePartKt or its companion object",
             "fixtures.Merged__MissingKt#inOnePart" to "no class named [fixtures.Merged__MissingKt]",
             "fixtures.ContextKt__ContextKt#topLevel" to "no class named [fixtures.ContextKt__ContextKt]",
+            "fixtures.Renamed__JvmNamedKt#inARenamedFile" to "no class named [fixtures.Renamed__JvmNamedKt]",
             "fixtures.Double#underscored" to "no class named [fixtures.Double]"
         )
     }
