@@ -13,7 +13,7 @@ import com.wesleyhome.test.jupiter.provider.datetime.LocalTimeValueSourceDataPro
  * in any format.
  *
  *
- * @sample examples.LocalTimeSource.example
+ * @sample examples.LocalTimeSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

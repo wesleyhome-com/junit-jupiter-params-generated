@@ -10,7 +10,7 @@ import com.wesleyhome.test.jupiter.provider.datetime.InstantValueSourceDataProvi
  * The [values] array should consist of instant string values, formatted according to the [java.time.format.DateTimeFormatter.ISO_INSTANT]
  * standard. "MIN" and "MAX" stand for `Instant.MIN` and `Instant.MAX`.
  *
- * @sample examples.InstantSource.example
+ * @sample examples.InstantSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)
