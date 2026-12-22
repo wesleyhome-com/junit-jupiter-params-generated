@@ -175,13 +175,19 @@ every test goes through, and turned a one-minute run into twenty.
   `annotation-processor`, each against its own tests, and skips a module that has none of the
   classes. `validation` has no tests of its own, so its classes are mutated in both, and the summary
   counts a mutant as killed if either module's tests kill it.
-- **Tests.** PIT first runs every `*Test` class of the module once, to find the tests that cover
-  each line, then runs only those tests against each mutant. `-PpitTests` limits that first run to
-  some test classes, such as
+- **Tests.** PIT first runs every `*Test` class of the module once, in whatever package, to find the
+  tests that cover each line, then runs only those tests against each mutant. `-PpitTests` limits
+  that first run to some test classes, such as
   `-PpitTests=com.wesleyhome.test.jupiter.generator.ArgumentParametersTest`.
   That's quicker for a first look while writing a test, but a mutant that only another test class
   kills then shows as surviving or not covered: with `ArgumentParametersTest` alone, 10 of
   `ArgumentParameters`' 26 mutants did. Leave it out of a review's run.
+- **Threads.** PIT tests the mutants in JVMs of its own, its minions, up to four at once. In
+  `annotation-processor`, whose tests run the Kotlin compiler, a minion takes 2 to 3 GB, so one for
+  most of the processors can need more memory than the machine has. `-PpitThreads=8` raises the
+  limit where there's room for it, and `-PpitThreads=2` leaves more of the machine free. PIT gives
+  each class's mutants to one minion, so the limit makes no difference to a run on a single class
+  without nested classes.
 - **Reports.** Each module's reports go to `<module>/build/reports/pitest`: `index.html`, which
   marks each mutant in the source, and `mutations.xml` and `mutations.csv` for scripts. Before it
   starts, a run deletes every module's previous report, so a module it skips or doesn't reach has
@@ -191,9 +197,9 @@ every test goes through, and turned a one-minute run into twenty.
   to `test`. The tests that run fixtures through `EngineTestKit` work under it, and the minions get
   the `test` task's system properties.
 
-**Run time.** Measured on a 20-thread machine, with the classes already compiled. In each module
-that has some of the classes, PIT first spends 15 to 18 seconds running the tests to find what
-covers each line, then tests each class's mutants in a JVM of its own, several at once.
+**Run time.** Measured on a 20-thread machine, with the classes already compiled and up to 13
+minions at once, before the default was four. In each module that has some of the classes, PIT first
+spends 15 to 18 seconds running the tests to find what covers each line, then tests the mutants.
 
 | Classes                                                         | Mutants |       Time |
 |-----------------------------------------------------------------|--------:|-----------:|
@@ -202,7 +208,11 @@ covers each line, then tests each class's mutants in a JVM of its own, several a
 | `ArgumentParameters`                                            |      26 | 1 min 24 s |
 | `ArgumentParameters`, with `-PpitTests=…ArgumentParametersTest` |      26 |       21 s |
 | `GeneratedParametersTestExtension`                              |      74 | 3 min 42 s |
-| `ValuesFromValidator` (`annotation-processor`)                  |     105 | 3 min 46 s |
+| `ValuesFromValidator` (`annotation-processor`), before #227     |     105 | 3 min 46 s |
+
+The last row was measured before the minions got a [larger code cache](#memory-errors). The class
+has 125 mutants now, and they took 5 min 25 s with it, on a busy machine with up to four minions at
+once.
 
 A class that every test goes through, such as the extension's entry point, takes longest: each of
 its mutants that survives runs every test that covers it, 31,644 test runs in all for that one. A
@@ -211,8 +221,8 @@ mutant that times out or runs out of memory costs more than one a test kills.
 ### Reading the Summary
 
 `pitest-summary.sh` reads every module's `mutations.xml` (or the reports or directories it's given)
-and prints the counts, then a line for each mutant that survived and each that no test covers, by
-class and line. For `ParametersGenerator.kt`:
+and prints the counts, then a line for each mutant that survived, each that ended in a memory error
+and each that no test covers, by class and line. For `ParametersGenerator.kt`:
 
 ```
 PIT: 44 mutants, 42 killed, 0 survived, 1 no coverage, 0 timed out, 1 uncaught removal of Kotlin compiler checks not listed
@@ -221,15 +231,40 @@ NO_COVERAGE com.wesleyhome.test.jupiter.generator.ParametersGenerator.parameters
 
 - **killed:** a test failed with the mutant in place.
 - **timed out:** the tests ran far longer than without it, usually because it made a loop endless.
-  PIT counts it as detected, as it does a `memory error` or a `run error`.
+  PIT counts it as detected, as it does a `run error`.
+- **memory error:** the JVM that ran the tests came close to a memory limit and stopped. PIT counts
+  it as detected too, but no test failed (see [Memory Errors](#memory-errors)).
 - **survived:** every test that covers the line passed.
 - **no coverage:** no test runs the line.
-- Other statuses, such as `memory error`, are counted at the end of the first line when there are
-  any, followed by the surviving [Kotlin compiler checks](#kotlin) it doesn't list.
+- Memory errors, and other statuses such as `run error`, are counted at the end of the first line
+  when there are any, followed by the surviving [Kotlin compiler checks](#kotlin) it doesn't list.
 
 Paste the summary into the review with a verdict for each line: a missing test, or an equivalent
-mutant and why. `bash .github/scripts/test/pitest-summary-test.sh` tests the script; pull request
-and `main` builds run it with the release scripts' tests.
+mutant and why. Deal with memory errors first, since they can hide survivors.
+`bash .github/scripts/test/pitest-summary-test.sh` tests the script; pull request and `main` builds
+run it with the release scripts' tests.
+
+### Memory Errors
+
+A minion, the JVM that PIT tests mutants in, stops when one of its memory pools, such as the heap or
+a part of the code cache, is 90% full, and the mutant it was on becomes a memory error. That says
+nothing about the tests, although PIT's own totals count it as killed. Either:
+
+- **the mutant did it,** by making something grow without end, such as a loop that keeps adding to a
+  list. That's as good as a timeout; say so in the review.
+- **the tests did it,** and would have with any mutant. Assume this when the change couldn't use up
+  memory, such as a different return value, or when many mutants have one. The result can't be used:
+  raise the limit in `buildlogic.mutation-conventions` and run it again.
+
+PIT logs only `Minion exited abnormally due to MEMORY_ERROR`. To see which pool fills up, find a
+`MutationTestMinion` with `jcmd -l` during the run, then use `jcmd <pid> Compiler.codecache` and
+`jcmd <pid> GC.heap_info`.
+
+The minions get a 512 MB code cache because `annotation-processor`'s tests run the Kotlin compiler,
+and `pitest-junit5-plugin` runs a mutant's test classes once in each new minion before it tests
+anything. With the JVM's default of 240 MB, that alone was enough: every mutant of
+`ValuesFromValidator` that a test covers ended in a memory error, and PIT reported them all as
+killed.
 
 ### A Real Survivor or an Equivalent Mutant
 
@@ -283,9 +318,17 @@ checks' lines, one of them a mutant no test covers.
 
 ### What PIT Doesn't Do
 
-PIT's mutants are local: one instruction at a time. Reviewers still make the design-level
-mutations by hand, the ones PIT can't express: the order a lookup tries places in, the scope it
-searches, a message's wording, the order checks run in, a different but plausible algorithm.
+A review's mutation testing is PIT alone: reviewers don't make mutants of their own by hand. PIT's
+mutants are local, one instruction at a time, so a run without survivors doesn't show that:
+
+- the design is right: the order a lookup tries places in, the scope it searches, the order checks
+  run in, or the choice of algorithm;
+- a message says what it should;
+- nothing is missing, such as a case the code never handles, since there's no line to mutate;
+- the change breaks nothing for users: a test changed along with the code passes either way.
+
+A review covers those by reading the code and by comparing its behavior with `main`'s, such as the
+invocations, display names and messages the same test gives on both.
 
 ## Kotlin Versions
 

@@ -123,6 +123,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   both versions now come from the version catalog. The build no longer reads `~/.m2`, so it can't pick
   up an artifact that only one machine has. A test class of the `extension` module whose name doesn't
   end in `Test`, which was silently never run, now fails the build unless it's a `*Fixture`.
+- **Mutation testing no longer counts mutants as detected because PIT ran out of code cache** (#227).
+  In `annotation-processor`, whose tests run the Kotlin compiler, PIT stopped with a memory error
+  before a test could fail, and counted that as a kill: on `ValuesFromValidator`, for all 122 mutants
+  that a test covers. `./gradlew pitest` now gives the JVMs that run the tests a 512 MB code cache,
+  and `pitest-summary.sh` lists each memory error, as it does a survivor. `pitest` also runs at most
+  four of those JVMs at once, since each can take 3 GB, instead of one for most of the processors;
+  `-PpitThreads=8` raises that. By default it now runs the test classes outside `com.wesleyhome`
+  too; `custom.CustomProviderTest` was left out. DEVELOPERS.md says what to do about a memory error,
+  and what a review has to check besides PIT.
 - **The README covers parallel execution** (#155). Generated tests run under JUnit's parallel
   execution, but nothing said so. A new "Parallel Execution" section covers how to turn it on, what
   has to be thread-safe, and how to run more tests at once than there are processors. One thing to
