@@ -1,6 +1,7 @@
 package com.wesleyhome.test.jupiter.consumer
 
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
+import com.wesleyhome.test.jupiter.annotations.StringSource
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
@@ -157,3 +158,16 @@ interface KotlinConsumerContract {
 }
 
 class KotlinConsumerImplementing : KotlinConsumerContract
+
+interface KotlinGenericConsumerContract<T> {
+
+    @GeneratedParametersTest(name = "{argumentsWithNames}")
+    fun fromGenericInterface(@StringSource(["a", "b"]) start: T, @StringSource(["a", "b"]) end: T) {
+    }
+}
+
+class KotlinConsumerBinding : KotlinGenericConsumerContract<String> {
+    companion object {
+        fun fromGenericInterface_filter(end: String, start: String): Boolean = start < end
+    }
+}

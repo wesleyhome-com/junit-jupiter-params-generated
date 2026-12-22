@@ -35,7 +35,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
     private val testName: String
 
     init {
-        val requiredTestMethod = context.requiredTestMethod.kotlinFunction!!
+        val requiredTestMethod = context.requiredTestMethod.declaration().kotlinFunction!!
         testName = requiredTestMethod.name
         val generated = requiredTestMethod.findAnnotation<GeneratedParametersTest>()
         namePattern = generated?.name ?: DEFAULT_DISPLAY_NAME

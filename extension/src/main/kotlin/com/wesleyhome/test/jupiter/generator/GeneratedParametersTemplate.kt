@@ -18,7 +18,7 @@ internal class GeneratedParametersTemplate(
      * Null when the Kotlin parameters don't line up with the compiled ones, as for a Java test or a
      * suspending one.
      */
-    private val unboxing: Array<Array<ValueClassShape>>? = testMethod.kotlinValueParameters()?.let { parameters ->
+    private val unboxing: Array<Array<ValueClassShape>>? = testMethod.boundParameters()?.let { parameters ->
         Array(parameters.size) { index -> unboxedLayers(parameters[index].type, testMethod.parameterTypes[index]) }
     }
 

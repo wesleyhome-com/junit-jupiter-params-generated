@@ -17,6 +17,7 @@ import com.wesleyhome.test.jupiter.consumer.JavaConsumerFilters
 import com.wesleyhome.test.jupiter.consumer.JavaConsumerFixture
 import com.wesleyhome.test.jupiter.consumer.JavaKotlinFiltersFixture
 import com.wesleyhome.test.jupiter.consumer.JavaOverloadsFixture
+import com.wesleyhome.test.jupiter.consumer.KotlinConsumerBinding
 import com.wesleyhome.test.jupiter.consumer.KotlinConsumerFixture
 import com.wesleyhome.test.jupiter.consumer.KotlinConsumerImplementing
 import com.wesleyhome.test.jupiter.consumer.KotlinConsumerRules
@@ -128,6 +129,15 @@ class ParameterNamesTest {
                     .isEqualTo(listOf("2", "3"))
                 assertThat(invocationNames(KotlinConsumerImplementing::class.java, "explicitFromInterface"))
                     .isEqualTo(listOf("2", "3"))
+            }).isEmpty()
+        }
+
+        /** Its bridge has the type arguments in its signature, so Kotlin reflection can't name its parameters. */
+        @Test
+        fun testAGenericInterfacesDefaultTestsBindByName() {
+            assertThat(warningsWhile {
+                assertThat(invocationNames(KotlinConsumerBinding::class.java, "fromGenericInterface"))
+                    .isEqualTo(listOf("start=a, end=b"))
             }).isEmpty()
         }
     }
