@@ -138,6 +138,12 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   check if you already use it: a mutable value from a `@ValuesFrom` function is shared by every
   invocation that uses it. Each build now also runs generated tests in parallel, and fails unless
   they match a sequential run.
+- **Tests for behavior that nothing checked** (#144). Nothing published changes. Mutation testing and
+  coverage reports found code that could break without a test failing. Tests now cover filters over
+  every primitive type, a `@RandomInstantSource` whose `min` is after its `max`, a clock set with
+  `GeneratedParametersClock.set`, the configured clock zone, a custom provider whose type argument
+  can't be read, and, in the annotation processor, every range annotation and the warning about a null
+  case inferred from a nullable type. The build's coverage minimums went up to match.
 
 ## [4.1.3] - 2026-12-16
 

@@ -12,6 +12,8 @@ import com.wesleyhome.test.jupiter.annotations.GenerationStrategy
 import com.wesleyhome.test.jupiter.annotations.StringSource
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
 import com.wesleyhome.test.jupiter.annotations.WithNull
+import com.wesleyhome.test.jupiter.annotations.number.DoubleSource
+import com.wesleyhome.test.jupiter.annotations.number.FloatSource
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
 import com.wesleyhome.test.jupiter.annotations.number.LongSource
@@ -198,6 +200,12 @@ class ParameterFilterTest {
         assertThat(executionFailure(Fixture::class.java, "widening"))
             .isInstanceOf(InvalidFilterException::class)
             .hasMessage("Filter [expectsLong] declares [start] as long, but the generated parameter is Integer")
+    }
+
+    @Test
+    fun testAFilterTakesAParameterOfEveryPrimitiveType() {
+        assertThat(invocationNames(PrimitivesFixture::class.java, "primitives"))
+            .isEqualTo(listOf("true, 2, b, 2, 2, 2, 2.0, 2.0"))
     }
 
     @Test
@@ -1811,6 +1819,35 @@ class ParameterFilterTest {
 
             @JvmStatic
             fun alpha(start: Int): Boolean = true
+        }
+    }
+
+    class PrimitivesFixture {
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun primitives(
+            flag: Boolean,
+            @ValuesFrom("bytes") byte: Byte,
+            @ValuesFrom("chars") char: Char,
+            @ValuesFrom("shorts") short: Short,
+            @IntSource([1, 2]) int: Int,
+            @LongSource([1, 2]) long: Long,
+            @FloatSource([1f, 2f]) float: Float,
+            @DoubleSource([1.0, 2.0]) double: Double
+        ) {
+        }
+
+        companion object {
+            fun bytes(): ByteArray = byteArrayOf(1, 2)
+
+            fun chars(): CharArray = charArrayOf('a', 'b')
+
+            fun shorts(): ShortArray = shortArrayOf(1, 2)
+
+            @JvmStatic
+            fun primitives_filter(
+                flag: Boolean, byte: Byte, char: Char, short: Short, int: Int, long: Long, float: Float, double: Double
+            ): Boolean = flag && byte > 1 && char > 'a' && short > 1 && int > 1 && long > 1 && float > 1 && double > 1
         }
     }
 
