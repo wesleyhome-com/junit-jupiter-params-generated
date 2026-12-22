@@ -8,7 +8,7 @@ import com.wesleyhome.test.jupiter.provider.number.FloatRangeDataProvider
  * from [min] to [max] with an [increment] step in the [ascending] direction. [min], [max] and [increment]
  * have to be finite: NaN and the infinities are refused.
  *
- * @sample examples.FloatRangeSource.example
+ * @sample examples.FloatRangeSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

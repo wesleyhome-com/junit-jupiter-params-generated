@@ -49,6 +49,19 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   hold null`, although the interface's method takes the null. It now runs with its null, as it already
   did when `Contract` is an abstract class.
 
+### Build and docs
+
+- **The examples in the API docs work when copied** (#142). 17 of the 46 failed when run, and one
+  wasn't a test at all. The examples for `@LongRangeSource`, `@DoubleRangeSource`,
+  `@FloatRangeSource`, `@LongSource`, `@DoubleSource`, `@FloatSource` and `@StringSource` declared
+  an `Int` parameter, which the library refuses. The `@LocalDateTimeSource` example with a format
+  read a 24-hour time with `hh` instead of `HH`, the `@LocalDateTimeRangeSource` examples failed in
+  their assertions, and the `@InstantSource` example had no `@GeneratedParametersTest`.
+  `@LocalDateTimeRangeSource` showed `@LocalTimeRangeSource`'s example, and now shows its own.
+  Several comments gave the wrong number of tests or called a range's values random. If you copied
+  one of these, compare it with the current docs. Every example now runs as a test in each build,
+  which also checks the number of tests its comment gives.
+
 ## [4.1.3] - 2026-12-16
 
 ### Fixed
