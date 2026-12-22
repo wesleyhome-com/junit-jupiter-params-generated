@@ -11,12 +11,19 @@ import org.junit.platform.commons.annotation.Testable
 import org.junit.platform.commons.support.AnnotationSupport
 import java.lang.reflect.Method
 import kotlin.reflect.KClass
+import kotlin.reflect.KFunction
 import kotlin.reflect.KParameter
 import kotlin.reflect.KType
 import kotlin.reflect.KTypeParameter
+import kotlin.reflect.full.allSuperclasses
 import kotlin.reflect.full.allSupertypes
+import kotlin.reflect.full.declaredFunctions
 import kotlin.reflect.full.findAnnotation
+import kotlin.reflect.full.isSubtypeOf
+import kotlin.reflect.full.valueParameters
+import kotlin.reflect.jvm.javaMethod
 import kotlin.reflect.jvm.kotlinFunction
+import kotlin.reflect.typeOf
 
 internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
     val testModel: TestModel
@@ -66,7 +73,8 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         )
         nullsRefused = if (context.requiredTestMethod.declaringClass.isAnnotationPresent(Metadata::class.java)) {
             parameters.withIndex()
-                .filter { (_, parameter) -> parameter.refusesItsNull() }
+                .filter { (_, parameter) -> parameter.annotations.any { it is WithNull } }
+                .filter { (valueIndex, _) -> requiredTestMethod.refusesNullAt(valueIndex) }
                 .associate { (valueIndex, parameter) ->
                     leading.size + valueIndex to
                         "@WithNull cannot be applied to [${parameter.name}]: ${parameter.type} cannot hold null"
@@ -147,7 +155,34 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         return withNull || parameter.type.isMarkedNullable
     }
 
-    private fun KParameter.refusesItsNull(): Boolean = annotations.any { it is WithNull } && type.refusesNull()
+    /** Kotlin doesn't check a suspending function's parameters, so a `T & Any` there takes its null. */
+    private fun KFunction<*>.refusesNullAt(valueIndex: Int): Boolean {
+        val type = asDeclared().valueParameters[valueIndex].type
+        return type.refusesNull() || !isSuspend && type.isDefinitelyNonNull()
+    }
+
+    /**
+     * A class gets a copy of each default method it inherits from an interface, typed by the class's type
+     * arguments. The copy only calls the interface's method, so Kotlin checks the types declared there.
+     */
+    private fun KFunction<*>.asDeclared(): KFunction<*> {
+        val method = javaMethod!!
+        val owner = method.declaringClass.kotlin
+        if (this in owner.declaredFunctions) return this
+        return owner.allSuperclasses
+            .filter { it.java.isInterface }
+            .mapNotNull { type -> type.java.declaredMethods.find { it.hasSignatureOf(method) }?.kotlinFunction }
+            .filterNot { it.isAbstract }
+            .reduceOrNull { inherited, other -> if (other.overrides(inherited)) other else inherited }
+            ?: this
+    }
+
+    private fun Method.hasSignatureOf(other: Method): Boolean =
+        name == other.name && parameterTypes.contentEquals(other.parameterTypes)
+
+    /** For functions of the same signature. */
+    private fun KFunction<*>.overrides(other: KFunction<*>): Boolean =
+        other.javaMethod!!.declaringClass.isAssignableFrom(javaMethod!!.declaringClass)
 
     /**
      * A value class compiles to the type it wraps, so one over a nullable type takes a null without a
@@ -160,6 +195,19 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         if (classifier is KTypeParameter) return classifier.upperBounds.any { it.refusesNull() }
         val shape = ValueClassShape.of(this) ?: return true
         return shape.underlyingType.refusesNull()
+    }
+
+    /**
+     * `T & Any` has the classifier and the nullable bounds of `T`, so only its subtyping tells them apart.
+     * One bounded by a value class compiles to what its bound does, and Kotlin checks it as it checks that.
+     */
+    private fun KType.isDefinitelyNonNull(): Boolean =
+        classifier is KTypeParameter && !isBoundedByValueClass() && isSubtypeOf(typeOf<Any>())
+
+    private fun KType.isBoundedByValueClass(): Boolean = when (val classifier = classifier) {
+        is KClass<*> -> classifier.isValue
+        is KTypeParameter -> classifier.upperBounds.any { it.isBoundedByValueClass() }
+        else -> false
     }
 
     /**

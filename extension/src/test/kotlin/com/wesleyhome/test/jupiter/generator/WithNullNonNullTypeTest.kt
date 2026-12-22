@@ -5,6 +5,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.hasMessage
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.messageContains
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.StringSource
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ParameterResolutionException
 import org.junit.platform.engine.TestExecutionResult
+import org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod
+import org.junit.platform.testkit.engine.EngineTestKit
 
 /** `@WithNull` on a Kotlin type that isn't nullable, whose null Kotlin refuses on entry to the test. */
 class WithNullNonNullTypeTest {
@@ -145,6 +148,150 @@ class WithNullNonNullTypeTest {
             .hasMessage("@WithNull cannot be applied to [value]: T cannot hold null")
     }
 
+    @Test
+    fun testOnADefinitelyNonNullTypeParameterIsRefusedBeforeAnythingRuns() {
+        assertRefused(DefinitelyNonNullFixture::class.java, "onT", "T & Any")
+        assertThat(executeFixture(DefinitelyNonNullFixture::class.java, "onT").testEvents().started().count()).isEqualTo(0)
+    }
+
+    @Test
+    fun testOnADefinitelyNonNullTypeParameterIsRefusedWhateverItsBoundOrBinding() {
+        assertRefused(DefinitelyNonNullBoundToNullableFixture::class.java, "onT", "T & Any")
+        assertRefused(DefinitelyNonNullWithNullableBoundFixture::class.java, "onT", "T & Any")
+        assertRefused(TypeParametersFixture::class.java, "onMethodLevel", "M & Any")
+    }
+
+    @Test
+    fun testOnADefinitelyNonNullTypeParameterOfAnInterfaceIsRefused() {
+        assertRefused(InterfaceFixture::class.java, "onDefinitelyNonNull", "T & Any")
+        assertRefused(InterfaceThroughAnAbstractClassFixture::class.java, "onDefinitelyNonNull", "U & Any")
+    }
+
+    @Test
+    fun testOtherTypeParametersOfAnInterfaceStillGenerateTheirNull() {
+        for (fixture in listOf(InterfaceFixture::class.java, InterfaceThroughAnAbstractClassFixture::class.java)) {
+            assertThat(invocationNames(fixture, "onT")).containsExactly("a", "null")
+            assertThat(invocationNames(fixture, "onNullable")).containsExactly("a", "null")
+        }
+    }
+
+    /**
+     * Kotlin gives each of these classes a copy of the interface's tests, typed by what the class binds
+     * `T` to, but the copies check nothing: the interface's method takes the null as it's declared to.
+     * How kotlin-reflect writes the copy's type varies: `V` before Kotlin 2.5, and `V & Any` since.
+     */
+    @Test
+    fun testAnInheritedInterfaceTestIsJudgedByTheTypesTheInterfaceDeclares() {
+        val fixtures = listOf(
+            BoundToDefinitelyNonNullFixture::class.java,
+            BoundToATypeParameterBoundedByDefinitelyNonNullFixture::class.java,
+            BoundToDefinitelyNonNullByAnInterfaceFixture::class.java,
+            BoundToANonNullTypeParameterFixture::class.java
+        )
+        for (fixture in fixtures) {
+            assertThat(invocationNames(fixture, "onT"), fixture.simpleName).containsExactly("a", "null")
+            assertThat(invocationNames(fixture, "onNullable"), fixture.simpleName).containsExactly("a", "null")
+            assertThat(executionFailure(fixture, "onDefinitelyNonNull"), fixture.simpleName)
+                .isInstanceOf(IllegalArgumentException::class)
+                .messageContains("@WithNull cannot be applied to [value]")
+        }
+        assertThat(invocationNames(BoundToAnyFixture::class.java, "onT")).containsExactly("a", "null")
+    }
+
+    @Test
+    fun testAnOverriddenInterfaceTestIsJudgedByTheOverride() {
+        assertRefused(OverriddenInTheClassFixture::class.java, "onT", "U & Any")
+        assertRefused(OverriddenInAnInterfaceFixture::class.java, "onT", "U & Any")
+        assertRefused(OverriddenBesideTheOriginalFixture::class.java, "onT", "U & Any")
+        assertThat(invocationNames(OverriddenBesideASuperclassFixture::class.java, "onT")).containsExactly("a", "null")
+    }
+
+    /** The class inherits the annotations of the interface it lists first, and the body of the other one. */
+    @Test
+    fun testAnInheritedInterfaceTestIsJudgedByTheInterfaceWithItsBody() {
+        assertThat(invocationNames(NullableBodyFixture::class.java, "onT")).containsExactly("a", "null")
+        assertRefused(DefinitelyNonNullBodyFixture::class.java, "onT", "U & Any")
+    }
+
+    /** Selected by its signature, as `executeFixture` takes whichever overload it finds first. */
+    @Test
+    fun testAnInheritedInterfaceTestIsToldFromItsOverloads() {
+        val overload = selectMethod(SignaturesFixture::class.java, "overloaded", Any::class.java)
+        val succeeded = EngineTestKit.engine("junit-jupiter").selectors(overload).execute().testEvents().succeeded().list()
+        assertThat(succeeded.map { it.testDescriptor.displayName }).containsExactly("a", "null")
+    }
+
+    @Test
+    fun testAnInheritedInterfaceTestAfterAnExtensionReceiverNamesTheParameterItRefuses() {
+        assertThat(executionFailure(SignaturesFixture::class.java, "afterAReceiver"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("@WithNull cannot be applied to [other]: S & Any cannot hold null")
+    }
+
+    @Test
+    fun testTheDefinitelyNonNullTypeParameterIsNamedAmongOthers() {
+        assertThat(executionFailure(TypeParametersFixture::class.java, "definitelyNonNullLast"))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("@WithNull cannot be applied to [other]: U & Any cannot hold null")
+        assertThat(invocationNames(TypeParametersFixture::class.java, "definitelyNonNullWithoutANull"))
+            .containsExactly("a, b", "null, b")
+    }
+
+    /** `V : T & Any` isn't nullable although `T` is. */
+    @Test
+    fun testOnATypeParameterBoundedByADefinitelyNonNullOneIsRefused() {
+        assertRefused(TypeParametersFixture::class.java, "boundedByDefinitelyNonNull", "V")
+    }
+
+    /** The container holds the null or not, whatever its elements are. */
+    @Test
+    fun testOnAContainerOfADefinitelyNonNullTypeParameterDependsOnTheContainer() {
+        assertRefused(TypeParametersFixture::class.java, "list", "kotlin.collections.List<T & Any>")
+        assertThat(invocationNames(TypeParametersFixture::class.java, "nullableList")).containsExactly("[a]", "null")
+    }
+
+    @Test
+    fun testAFilterThatDropsTheNullOfADefinitelyNonNullTypeParameterStillRuns() {
+        assertThat(invocationNames(TypeParametersFixture::class.java, "definitelyNonNullFilteredOut")).containsExactly("a")
+    }
+
+    @Test
+    fun testANullAFilterKeepsForADefinitelyNonNullTypeParameterFailsItsOwnInvocationWithTheReason() {
+        val events = executeFixture(TypeParametersFixture::class.java, "definitelyNonNullFilteredIn").testEvents()
+        assertThat(events.succeeded().list().map { it.testDescriptor.displayName }).containsExactly("a")
+        val failure = events.failed().list().single().getPayload(TestExecutionResult::class.java).get().throwable.get()
+        assertThat(failure)
+            .isInstanceOf(ParameterResolutionException::class)
+            .hasMessage("@WithNull cannot be applied to [value]: T & Any cannot hold null")
+    }
+
+    /** Kotlin doesn't check any of these for null, so the null reaches the test, which passes. */
+    @Test
+    fun testADefinitelyNonNullTypeParameterKotlinDoesNotCheckStillGeneratesItsNull() {
+        assertThat(invocationNames(UncheckedFixture::class.java, "boundedByAValueClass"))
+            .containsExactly("Nickname(value=a)", "null")
+        assertThat(invocationNames(UncheckedFixture::class.java, "boundedByAValueClassIndirectly"))
+            .containsExactly("Nickname(value=a)", "null")
+        assertThat(invocationNames(UncheckedFixture::class.java, "boundedByAValueClassAndItsInterface"))
+            .containsExactly("Label(text=a)", "null")
+        assertThat(invocationNames(UncheckedFixture::class.java, "insideAValueClass"))
+            .containsExactly("DefinitelyNonNullBox(value=a)", "null")
+        assertThat(invocationNames(UncheckedFixture::class.java, "suspending")).containsExactly("a", "null")
+    }
+
+    /** `N : Box<String>` isn't nullable, but it compiles to what the box holds, which can be. */
+    @Test
+    fun testOnATypeParameterWithANonNullValueClassBoundStillGeneratesItsNull() {
+        assertThat(invocationNames(UncheckedFixture::class.java, "boundedByANonNullValueClass"))
+            .containsExactly("Box(value=a)", "null")
+    }
+
+    private fun assertRefused(fixture: Class<*>, methodName: String, type: String) {
+        assertThat(executionFailure(fixture, methodName))
+            .isInstanceOf(IllegalArgumentException::class)
+            .hasMessage("@WithNull cannot be applied to [value]: $type cannot hold null")
+    }
+
     object Received {
         val values = mutableListOf<Any?>()
     }
@@ -174,6 +321,253 @@ class WithNullNonNullTypeTest {
     class NullableBoundStringFixture : NullableBoundContract<String>()
 
     class NonNullBoundStringFixture : NonNullBoundContract<String>()
+
+    abstract class DefinitelyNonNullContract<T> {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onT(@WithNull @StringSource(["a"]) value: T & Any) {
+        }
+    }
+
+    abstract class DefinitelyNonNullWithNullableBoundContract<T : CharSequence?> {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onT(@WithNull @StringSource(["a"]) value: T & Any) {
+        }
+    }
+
+    class DefinitelyNonNullFixture : DefinitelyNonNullContract<String>()
+
+    class DefinitelyNonNullBoundToNullableFixture : DefinitelyNonNullContract<String?>()
+
+    class DefinitelyNonNullWithNullableBoundFixture : DefinitelyNonNullWithNullableBoundContract<String>()
+
+    interface InterfaceContract<T> {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onDefinitelyNonNull(@WithNull @StringSource(["a"]) value: T & Any) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onT(@WithNull @StringSource(["a"]) value: T) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onNullable(@WithNull @StringSource(["a"]) value: T?) {
+        }
+    }
+
+    /** Runs the interface's own methods: the annotation leaves out the bridges Kotlin would add here. */
+    @JvmDefaultWithoutCompatibility
+    class InterfaceFixture : InterfaceContract<String>
+
+    abstract class InterfaceImplementation<U> : InterfaceContract<U>
+
+    class InterfaceThroughAnAbstractClassFixture : InterfaceImplementation<String>()
+
+    abstract class BoundToDefinitelyNonNull<U> : InterfaceContract<U & Any>
+
+    class BoundToDefinitelyNonNullFixture : BoundToDefinitelyNonNull<String?>()
+
+    abstract class BoundToATypeParameterBoundedByDefinitelyNonNull<U, V : U & Any> : InterfaceContract<V>
+
+    class BoundToATypeParameterBoundedByDefinitelyNonNullFixture :
+        BoundToATypeParameterBoundedByDefinitelyNonNull<String?, String>()
+
+    interface DefinitelyNonNullInterface<X> : InterfaceContract<X & Any>
+
+    abstract class BoundToDefinitelyNonNullByAnInterface<Z> : DefinitelyNonNullInterface<Z>
+
+    class BoundToDefinitelyNonNullByAnInterfaceFixture : BoundToDefinitelyNonNullByAnInterface<String?>()
+
+    abstract class BoundToANonNullTypeParameter<V : Any> : InterfaceContract<V>
+
+    class BoundToANonNullTypeParameterFixture : BoundToANonNullTypeParameter<String>()
+
+    interface ValuesContract<T> {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onT(@WithNull @ValuesFrom("strings") value: T) {
+        }
+    }
+
+    class BoundToAnyFixture : ValuesContract<Any> {
+        companion object {
+            @JvmStatic
+            fun strings(): List<String> = listOf("a")
+        }
+    }
+
+    abstract class OverriddenInTheClass<U> : InterfaceContract<U & Any> {
+        @GeneratedParametersTest(name = "{arguments}")
+        override fun onT(@WithNull @StringSource(["a"]) value: U & Any) {
+        }
+    }
+
+    class OverriddenInTheClassFixture : OverriddenInTheClass<String>()
+
+    interface DefinitelyNonNullOverride<X> : InterfaceContract<X & Any> {
+        @GeneratedParametersTest(name = "{arguments}")
+        override fun onT(@WithNull @StringSource(["a"]) value: X & Any) {
+        }
+    }
+
+    abstract class OverriddenInAnInterface<U> : DefinitelyNonNullOverride<U>
+
+    class OverriddenInAnInterfaceFixture : OverriddenInAnInterface<String>()
+
+    abstract class OverriddenBesideTheOriginal<U> : InterfaceContract<U & Any>, DefinitelyNonNullOverride<U>
+
+    class OverriddenBesideTheOriginalFixture : OverriddenBesideTheOriginal<String>()
+
+    interface NullableOverride<X> : InterfaceContract<X> {
+        @GeneratedParametersTest(name = "{arguments}")
+        override fun onT(@WithNull @StringSource(["a"]) value: X) {
+        }
+    }
+
+    abstract class OverriddenBesideASuperclass<U> : BoundToDefinitelyNonNull<U>(), NullableOverride<U & Any>
+
+    class OverriddenBesideASuperclassFixture : OverriddenBesideASuperclass<String>()
+
+    interface NonNullDeclaration<T : Any> {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onT(@WithNull @StringSource(["a"]) value: T)
+    }
+
+    interface NullableBody<T> {
+        fun onT(value: T) {
+        }
+    }
+
+    abstract class NullableBodyImplementation<U> : NonNullDeclaration<U & Any>, NullableBody<U & Any>
+
+    class NullableBodyFixture : NullableBodyImplementation<String>()
+
+    interface NullableDeclaration<T> {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun onT(@WithNull @StringSource(["a"]) value: T)
+    }
+
+    interface DefinitelyNonNullBody<T> {
+        fun onT(value: T & Any) {
+        }
+    }
+
+    abstract class DefinitelyNonNullBodyImplementation<U> : NullableDeclaration<U & Any>, DefinitelyNonNullBody<U>
+
+    class DefinitelyNonNullBodyFixture : DefinitelyNonNullBodyImplementation<String>()
+
+    interface SignaturesContract<T, S> {
+        fun overloaded(value: T & Any, count: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun overloaded(@WithNull @StringSource(["a"]) value: T) {
+        }
+
+        fun overloaded(value: List<T>) {
+        }
+
+        @ExtendWith(SignatureShapesTest.LeadingResolver::class)
+        @GeneratedParametersTest(name = "{arguments}")
+        fun Int.afterAReceiver(@WithNull @StringSource(["a"]) value: T, @WithNull @StringSource(["b"]) other: S & Any) {
+        }
+    }
+
+    abstract class SignaturesImplementation<U, S> : SignaturesContract<U & Any, S>
+
+    class SignaturesFixture : SignaturesImplementation<String, String>()
+
+    abstract class TypeParametersContract<T, U : CharSequence?, V : T & Any> {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun definitelyNonNullLast(@WithNull @StringSource(["a"]) value: T, @WithNull @StringSource(["b"]) other: U & Any) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun definitelyNonNullWithoutANull(@WithNull @StringSource(["a"]) value: T, @StringSource(["b"]) other: U & Any) {
+        }
+
+        @GeneratedParametersTest
+        fun boundedByDefinitelyNonNull(@WithNull @StringSource(["a"]) value: V) {
+        }
+
+        @GeneratedParametersTest
+        fun <M> onMethodLevel(@WithNull @ValuesFrom("strings") value: M & Any) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun list(@WithNull @ValuesFrom("lists") value: List<T & Any>) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun nullableList(@WithNull @ValuesFrom("lists") value: List<T & Any>?) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun definitelyNonNullFilteredOut(@WithNull @StringSource(["a"]) value: T & Any) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun definitelyNonNullFilteredIn(@WithNull @StringSource(["a"]) value: T & Any) {
+        }
+    }
+
+    class TypeParametersFixture : TypeParametersContract<String, String, String>() {
+        companion object {
+            @JvmStatic
+            fun strings(): List<String> = listOf("a")
+
+            @JvmStatic
+            fun lists(): List<List<String>> = listOf(listOf("a"))
+
+            @JvmStatic
+            fun definitelyNonNullFilteredOut_filter(value: String?): Boolean = value != null
+
+            @JvmStatic
+            fun definitelyNonNullFilteredIn_filter(value: String?): Boolean = true
+        }
+    }
+
+    abstract class UncheckedContract<T, N : Nickname?, M : N> {
+        @GeneratedParametersTest(name = "{arguments}")
+        fun boundedByAValueClass(@WithNull @ValuesFrom("nicknames") value: N & Any) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun boundedByAValueClassIndirectly(@WithNull @ValuesFrom("nicknames") value: M & Any) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun <L> boundedByAValueClassAndItsInterface(
+            @WithNull @ValuesFrom("labels") value: L & Any
+        ) where L : CharSequence?, L : Label? {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun <B : Box<String>> boundedByANonNullValueClass(@WithNull @ValuesFrom("stringBoxes") value: B) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun insideAValueClass(@WithNull @ValuesFrom("boxes") value: DefinitelyNonNullBox<T>) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun suspending(@WithNull @StringSource(["a"]) value: T & Any) {
+        }
+    }
+
+    class UncheckedFixture : UncheckedContract<String, Nickname?, Nickname?>() {
+        companion object {
+            @JvmStatic
+            fun nicknames(): List<Nickname> = listOf(Nickname("a"))
+
+            @JvmStatic
+            fun labels(): List<Label> = listOf(Label("a"))
+
+            @JvmStatic
+            fun stringBoxes(): List<Box<String>> = listOf(Box("a"))
+
+            @JvmStatic
+            fun boxes(): List<DefinitelyNonNullBox<String>> = listOf(DefinitelyNonNullBox("a"))
+        }
+    }
 
     class ReceiverFixture {
         @ExtendWith(SignatureShapesTest.LeadingResolver::class)
@@ -275,3 +669,6 @@ class WithNullNonNullTypeTest {
         }
     }
 }
+
+@JvmInline
+value class DefinitelyNonNullBox<T>(val value: T & Any)
