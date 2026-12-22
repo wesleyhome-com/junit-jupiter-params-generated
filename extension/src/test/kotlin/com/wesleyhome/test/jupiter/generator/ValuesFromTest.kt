@@ -105,6 +105,12 @@ class ValuesFromTest {
     }
 
     @Test
+    fun testAReferenceThatUsedASupertypesCompanionStillDoes() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "sameNameOnASupertypesCompanion"))
+            .isEqualTo(listOf("10, 10"))
+    }
+
+    @Test
     fun testOnlyAJavaSingletonIsSearchedAsAnObject() {
         assertThat(invocationNames(ValuesHoldersFixture::class.java, "javaSingleton")).isEqualTo(listOf("9"))
         assertThat(executionFailure(ValuesHoldersFixture::class.java, "singleton"))

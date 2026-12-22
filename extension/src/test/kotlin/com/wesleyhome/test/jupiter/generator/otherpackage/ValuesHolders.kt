@@ -39,6 +39,13 @@ class ValuesHoldersFixture {
     }
 
     @GeneratedParametersTest(name = "{arguments}")
+    fun sameNameOnASupertypesCompanion(
+        @ValuesFrom("$HOLDERS.PrivateDerived#ints") privateObject: Int,
+        @ValuesFrom("$HOLDERS.DerivedCompanion\$Companion#ints") companion: Int
+    ) {
+    }
+
+    @GeneratedParametersTest(name = "{arguments}")
     fun javaSingleton(@ValuesFrom("com.wesleyhome.test.jupiter.java.values.JavaSingleton#ints") value: Int) {
     }
 
@@ -92,5 +99,21 @@ class Singleton private constructor() {
         private val INSTANCE = Singleton()
 
         fun size(): Int = INSTANCE.ints().size
+    }
+}
+
+open class BaseHolder {
+    companion object {
+        fun ints(): List<Int> = listOf(10)
+    }
+}
+
+private object PrivateDerived : BaseHolder() {
+    fun ints(): List<Int> = listOf(11)
+}
+
+class DerivedCompanion {
+    companion object : BaseHolder() {
+        fun ints(): List<Int> = listOf(12)
     }
 }

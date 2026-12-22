@@ -25,8 +25,8 @@ internal fun findOverloads(type: Class<*>, name: String): List<List<StaticFuncti
 internal fun findOverloads(classes: List<Class<*>>, name: String): List<List<StaticFunction>> =
     rankOverloads(
         name,
-        scopesOf(classes)
-            .map { scope -> callableIn(scope).map { group -> group.filter { it.method.isNamed(name) }.toList() } }
+        groupsIn(classes)
+            .map { groups -> groups.map { group -> group.filter { it.method.isNamed(name) }.toList() } }
             .firstOrNull { groups -> groups.any { it.isNotEmpty() } }
             .orEmpty()
     )
@@ -82,6 +82,14 @@ private fun Method.isNamed(name: String): Boolean =
  */
 private fun Method.wasNamed(name: String): Boolean = this.name == name || '$' !in this.name || '-' in this.name
 
+/**
+ * A private object, or a companion object named as a class, comes last: before 4.1.4 its own functions
+ * weren't found, so a reference could already be using a function of the same name from a supertype.
+ */
+private fun groupsIn(classes: List<Class<*>>): Sequence<List<Sequence<StaticFunction>>> =
+    scopesOf(classes).map { callableIn(it) } +
+        classes.asSequence().map { listOf(membersOf(privateOrCompanionObjectOf(it))) }
+
 /** Static methods, then an object's members, then its companion object's: the order a name is looked for. */
 private fun callableIn(scope: Class<*>): List<Sequence<StaticFunction>> = listOf(
     scope.declaredMethods.asSequence().filter { Modifier.isStatic(it.modifiers) }.map { StaticFunction(it, null) },
@@ -128,7 +136,7 @@ private fun companionOf(type: Class<*>): Any? = runCatching {
 
 /** A Java class with a readable `INSTANCE` has always been searched as an object. */
 private fun objectInstanceOf(type: Class<*>): Any? =
-    runCatching { type.getDeclaredField("INSTANCE").get(null) }.getOrNull() ?: privateOrCompanionObjectOf(type)
+    runCatching { type.getDeclaredField("INSTANCE").get(null) }.getOrNull()
 
 private fun privateOrCompanionObjectOf(type: Class<*>): Any? = runCatching {
     if (type.isAnnotationPresent(Metadata::class.java)) objectInstance(type.kotlin) else null
