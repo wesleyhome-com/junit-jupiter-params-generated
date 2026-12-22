@@ -39,15 +39,24 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   as `V : T & Any`, is refused the same way. When a filter applies, the test runs as before, and a null
   the filter lets through fails its own invocation with the same message.
 
-  `T?`, `List<T & Any>?` and a `T` whose bound is nullable still take their null. So does a `T & Any`
-  that Kotlin doesn't check for null: one in a `suspend` test, or one whose `T` has a nullable value
-  class as its bound. A project compiled with `-Xno-param-assertions` has no null check on entry, so a
-  `@WithNull` test on a `T & Any` without a filter could pass there; it's now refused too.
+  `T?`, `List<T & Any>?` and a `T` whose bound is nullable still take their null. So does a type
+  parameter that Kotlin doesn't check for null: any in a `suspend` test, or a `T & Any` whose `T` has a
+  nullable value class as its bound. A project compiled with `-Xno-param-assertions` has no null check
+  on entry, so a `@WithNull` test on a `T & Any` without a filter could pass there; it's now refused
+  too.
 - **`@WithNull` on an interface's `T` isn't refused when a class binds `T` to a non-null type** (#215).
   A test an interface declares with `value: T` was refused in a class such as
   `abstract class Base<V : Any> : Contract<V>`, with `@WithNull cannot be applied to [value]: V cannot
   hold null`, although the interface's method takes the null. It now runs with its null, as it already
   did when `Contract` is an abstract class.
+- **`@WithNull` on a type that isn't nullable runs its null in a `suspend` test again** (#224). 4.1.3
+  broke this: a `suspend` test with `@WithNull` on a `String`, an enum or a `List<String>` passed on
+  4.1.2, and 4.1.3 refused the whole test with `@WithNull cannot be applied to [value]: kotlin.String
+  cannot hold null`. Kotlin doesn't check a suspending function's parameters for null, so the null
+  reaches the test, and it now does so again. A type parameter such as `T : Any`, which 4.1.2 couldn't
+  run at all, takes its null there too. A type that compiles to a primitive, such as `Int` or a value
+  class over `Long`, can't be given a null and is refused as before. Tests that aren't `suspend` don't
+  change.
 
 ## [4.1.3] - 2026-12-16
 
