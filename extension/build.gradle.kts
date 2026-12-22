@@ -81,9 +81,9 @@ dokka {
 }
 
 tasks.test {
-    // Every test class in this module ends in Test. Restricting discovery to that keeps Gradle from
-    // also running the EngineTestKit fixtures directly - they are nested classes with test methods,
-    // and some of them fail on purpose.
+    // Every test class in this module ends in Test, or TestClassNamesTest fails. Restricting discovery
+    // to that keeps Gradle from also running the EngineTestKit fixtures directly - they are nested
+    // classes with test methods, and some of them fail on purpose.
     include("**/*Test.class")
 }
 
