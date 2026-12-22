@@ -71,6 +71,17 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 - **The error for a `@ValuesFrom` function with an unsupported return type names everything that's
   accepted** (#126). A `Set`, or any other `Iterable`, has always worked, but the message said `must
   return a List, Sequence or array`. It now says `must return an Iterable, Sequence or array`.
+- **The annotation processor accepts `@ValuesFrom` on a parameter typed by a type parameter** (#212).
+  Such a test runs, for a `T` since 4.1.3, but with the processor it didn't compile. In a generic base
+  class or interface, `@ValuesFrom("ints") value: T` was reported as `[ints] returns Int values, but
+  [value] is T`, and a `List<T>` as `[lists] returns List values, but [value] is List`. Both now compile,
+  as do `T?`, `T & Any`, a generic function's own `T`, a `T` with bounds, and other types that `T` is
+  part of, such as `Map<T, String>`.
+
+  The processor still reports values that no type argument would fit, such as strings for `T : Number`
+  or for a `List<T>`. When it depends on what a subclass binds, as with `Int` values for the `T` of a
+  `Contract<String>`, the build passes and the test reports the mismatch when it runs, as it does
+  without the processor.
 - **`@WithNull` on a `T & Any` parameter is refused with a message naming the parameter** (#215). A
   definitely non-null type parameter, such as `value: T & Any` in a generic base class or interface,
   was taken to hold null whenever `T` can, so the null invocation failed inside the test method with
