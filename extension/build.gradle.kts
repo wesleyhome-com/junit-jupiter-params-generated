@@ -33,6 +33,7 @@ tasks.named<JavaCompile>(strippedFixtures.compileJavaTaskName) {
 val defaultImplsFixtures: SourceSet = sourceSets.create("defaultImplsFixtures")
 tasks.named<KotlinJvmCompile>(defaultImplsFixtures.getCompileTaskName("kotlin")) {
     compilerOptions.jvmDefault = JvmDefaultMode.DISABLE
+    compilerOptions.javaParameters = false
 }
 
 dependencies {

@@ -61,7 +61,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
                 )
             },
             // Kotlin 2.2 records a mangled name for a value class's parameter in a bridge.
-            declaredNames = declaration.declaredParameterNames(),
+            declaredNames = declaration.declaredParameterNames() ?: context.requiredTestMethod.declaredParameterNames(),
             sourcedOnly = parameters.withIndex()
                 .filter { it.value.type.classifier is KTypeParameter }
                 .mapTo(mutableSetOf()) { leading.size + it.index }

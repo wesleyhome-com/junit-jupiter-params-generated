@@ -36,6 +36,19 @@ interface DefaultImplsShapes<T> {
     }
 }
 
+interface DefaultImplsFilteredReceiver<T> {
+    @GeneratedParametersTest(name = "{argumentsWithNames}")
+    fun T.filteredReceiver(@IntSource([1, 2]) low: Int, @IntSource([1, 2]) high: Int) {
+    }
+}
+
+abstract class FilteredBooleanReceiver : DefaultImplsFilteredReceiver<Boolean> {
+    companion object {
+        @JvmStatic
+        fun filteredReceiver_filter(high: Int, low: Int): Boolean = low < high
+    }
+}
+
 interface DefaultImplsWithNull<T> {
     @GeneratedParametersTest(name = "{arguments}")
     fun withNull(@WithNull @IntSource([1]) value: T) {

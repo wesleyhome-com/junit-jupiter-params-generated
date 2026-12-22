@@ -16,6 +16,7 @@ import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsHyphenated
 import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsOverride
 import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsShapes
 import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsWithNull
+import com.wesleyhome.test.jupiter.defaultimpls.FilteredBooleanReceiver
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
@@ -97,6 +98,12 @@ class InterfaceBridgeTest {
         assertThat(ranIn(ShapesFixture::class)).isEqualTo(
             mapOf("unannotated" to listOf("count=1", "count=2"), "receiver" to listOf("Amount(cents=4)", "null"))
         )
+    }
+
+    /** Without `-java-parameters`, the interface's class file doesn't name these parameters, and the bridge's does. */
+    @Test
+    fun testAFilterNamesTheParametersOfAnInheritedTestWithAReceiver() {
+        assertThat(ranIn(FilteredReceiverFixture::class)).isEqualTo(mapOf("filteredReceiver" to listOf("low=1, high=2")))
     }
 
     @Test
@@ -444,6 +451,9 @@ class InterfaceBridgeTest {
 
     @ExtendWith(LeadingFlagResolver::class)
     class ShapesFixture : DefaultImplsShapes<Boolean>
+
+    @ExtendWith(LeadingFlagResolver::class)
+    class FilteredReceiverFixture : FilteredBooleanReceiver()
 
     class DiamondFixture : Expecting<Int>(values()), DefaultImplsContract<Int>, DefaultImplsOverride<Int> {
         companion object {
