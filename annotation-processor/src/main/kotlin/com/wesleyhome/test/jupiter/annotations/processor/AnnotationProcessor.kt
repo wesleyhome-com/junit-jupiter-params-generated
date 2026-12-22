@@ -64,7 +64,7 @@ class AnnotationProcessor(private val environment: SymbolProcessorEnvironment) :
             .forEach { parameter ->
                 val reference = parameter.annotations
                     .first { it.shortName.asString() == ValuesFrom::class.simpleName }
-                    .arguments.first().value as String
+                    .arguments.firstOrNull()?.value as? String ?: return@forEach
                 validator.validate(parameter, reference).forEach { environment.logger.error(it, parameter) }
             }
     }
