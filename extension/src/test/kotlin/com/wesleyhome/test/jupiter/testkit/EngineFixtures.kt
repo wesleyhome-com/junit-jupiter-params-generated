@@ -19,9 +19,10 @@ internal fun executeFixture(
     methodName: String,
     vararg configurationParameters: Pair<String, String>
 ): EngineExecutionResults {
-    // Public methods include those inherited from a base class or an interface's defaults.
+    // Public methods include those inherited from a base class or an interface's defaults, but JUnit
+    // discovers no synthetic ones.
     val method = (fixture.declaredMethods.asSequence() + fixture.methods.asSequence())
-        .firstOrNull { it.kotlinName() == methodName }
+        .firstOrNull { !it.isSynthetic && it.kotlinName() == methodName }
         ?: error("No method named [$methodName] on ${fixture.name}")
     var builder = EngineTestKit.engine("junit-jupiter").selectors(selectMethod(fixture, method))
     for ((key, value) in configurationParameters) {
