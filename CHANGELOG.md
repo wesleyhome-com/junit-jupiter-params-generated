@@ -9,6 +9,13 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 
 ## [Unreleased]
 
+### Changed
+
+- **The library no longer uses a JUnit internal class** (#154). It called JUnit's `Preconditions`,
+  which JUnit may change or remove in any release. A JUnit without it would have failed every
+  `@GeneratedParametersTest`. The errors it reported keep their exception type,
+  `PreconditionViolationException`, and their messages.
+
 ### Fixed
 
 - **A private companion object works as a data provider** (#214). A provider that is a `private` or
@@ -138,6 +145,11 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   check if you already use it: a mutable value from a `@ValuesFrom` function is shared by every
   invocation that uses it. Each build now also runs generated tests in parallel, and fails unless
   they match a sequential run.
+- **The tests run every week on the newest JUnit 6 release** (#154), milestones and release candidates
+  included, so a change in JUnit that breaks this library shows up before the release is final. Pull
+  requests still test JUnit 6.0.3, the oldest supported, and the version this library is built with.
+  The README's compatibility matrix lists what's tested, and the README now recommends importing the
+  JUnit BOM, which keeps all your JUnit artifacts on one version.
 
 ## [4.1.3] - 2026-12-16
 
