@@ -1,4 +1,5 @@
 import io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 
 // A Kotlin 2.2 project's test setup, using the library this repository publishes.
 // .github/scripts/consumer-smoke-test.sh publishes it and runs this build against it, once with
@@ -32,6 +33,8 @@ providers.gradleProperty("springBoot").orNull?.let { springBoot ->
 
 kotlin {
     jvmToolchain(17)
+    // The default before Kotlin 2.2, with which JUnit runs an inherited test through the class's bridge alone.
+    compilerOptions.jvmDefault = JvmDefaultMode.DISABLE
 }
 
 dependencies {
