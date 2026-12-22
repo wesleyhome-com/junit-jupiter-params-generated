@@ -69,7 +69,7 @@ report() {
   {
     echo "### The tests failed on JUnit ${version}"
     echo
-    echo "If \`main\`'s own build passes, the cause is a change in JUnit ${version}. Run the tests on it with:"
+    echo "If \`main\`'s own build passes, the cause is probably a change in JUnit ${version}. Run the tests on it with:"
     echo
     echo '```bash'
     echo "./gradlew check -PjunitVersion=${version} --continue"

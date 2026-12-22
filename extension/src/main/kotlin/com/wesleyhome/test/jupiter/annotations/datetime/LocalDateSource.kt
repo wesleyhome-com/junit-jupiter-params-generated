@@ -4,8 +4,8 @@ import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.provider.datetime.LocalDateValueSourceDataProvider
 
 /**
- * Annotation to indicate that the annotated LocalDate parameter should be populated with a random value from the provided
- * [values] array.
+ * Annotation to indicate that the annotated LocalDate parameter should be populated with each value of the provided
+ * [values] array, in order.
  *
  * @sample examples.LocalDateSource
  */
@@ -15,8 +15,8 @@ import com.wesleyhome.test.jupiter.provider.datetime.LocalDateValueSourceDataPro
 @MustBeDocumented
 annotation class LocalDateSource(
     /**
-     * The array of possible values to use for the random date.
-     * @return the array of possible values
+     * The dates to use, in the order they run.
+     * @return the array of dates
      * @see java.time.LocalDate.parse
      * @see java.time.format.DateTimeFormatter
      */
