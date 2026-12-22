@@ -406,6 +406,26 @@ class OrphanedFilterWarningTest {
     }
 
     @Test
+    fun testARenamedTestThatListsAnotherFilter() {
+        assertIgnored(
+            """
+            class Sample {
+                @GeneratedParametersTest(name = "{arguments}", filters = ["shared_filter"])
+                fun renamed($VALUE) {}
+                companion object {
+                    fun shared_filter(value: Int): Boolean = value < 4
+                    fun old_filter(value: Int): Boolean = value > 1
+                }
+            }
+            """,
+            "Sample#renamed",
+            misnamed("old_filter", "old", "renamed_filter") + ", or add filters = [\"old_filter\"] to that test.",
+            { it.replace("old_filter", "renamed_filter") },
+            { it.replace("[\"shared_filter\"]", "[\"shared_filter\", \"old_filter\"]") }
+        )
+    }
+
+    @Test
     fun testARenamedTestInAnOpenClass() {
         val base = kotlin(
             """
