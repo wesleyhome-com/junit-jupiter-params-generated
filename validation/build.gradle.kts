@@ -35,20 +35,20 @@ tasks.jacocoTestReport {
 tasks.jacocoTestCoverageVerification {
     executionData(testedByCoverageData)
     violationRules {
-        // A percent below the coverage when the gate was added, rounded down, because in a module
-        // this small one uncovered line or branch moves coverage by half a percent or more.
+        // A percent below the coverage when a minimum was last raised, rounded down, because in
+        // a module this small one uncovered line or branch moves coverage by half a percent or more.
         // Raising it: DEVELOPERS.md.
         rule {
             element = "BUNDLE"
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.94".toBigDecimal()
+                minimum = "0.97".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
                 value = "COVEREDRATIO"
-                minimum = "0.94".toBigDecimal()
+                minimum = "0.97".toBigDecimal()
             }
         }
     }
