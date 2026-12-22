@@ -127,49 +127,28 @@ class OrphanedFilterWarningTest {
     }
 
     @Test
-    fun testAListWithAConstantThatKspCannotEvaluate() {
-        val constant = kotlin("const val TRIMMED = \" trimmed_filter \".trim()", "Constants.kt")
+    fun testAListOfNothingButAConstantThatKspCannotEvaluate() {
+        val base = kotlin(
+            """
+            const val TRIMMED = " trimmed_filter ".trim()
+
+            abstract class Base {
+                @GeneratedParametersTest(name = "{arguments}", filters = [TRIMMED])
+                fun test($VALUE) {}
+            }
+            """,
+            "Base.kt"
+        )
         val child = kotlin(
             """
             class Child : Base() {
                 @GeneratedParametersTest(name = "{arguments}")
                 fun own($VALUE) {}
-                companion object {
-                    fun trimmed_filter(value: Int): Boolean = value > 1
-                    fun literal_filter(value: Int): Boolean = value < 4
-                }
+                companion object { fun trimmed_filter(value: Int): Boolean = value > 1 }
             }
             """
         )
-        fun assertUsed(base: SourceFile) = assertNoWarnings(
-            listOf(constant, base, child),
-            "Child#test" to "ran with 2, 3",
-            "Child#own" to "ran with 1, 2, 3"
-        )
-        listOf("[TRIMMED]", "[TRIMMED, \"literal_filter\"]", "arrayOf(TRIMMED, \"literal_filter\")").forEach { filters ->
-            assertUsed(
-                kotlin(
-                    """
-                    abstract class Base {
-                        @GeneratedParametersTest(name = "{arguments}", filters = $filters)
-                        fun test($VALUE) {}
-                    }
-                    """,
-                    "Base.kt"
-                )
-            )
-        }
-        assertUsed(
-            java(
-                """
-                public abstract class Base {
-                    @GeneratedParametersTest(name = "{arguments}", filters = {ConstantsKt.TRIMMED, "literal_filter"})
-                    public void test(@IntRangeSource(min = 1, max = 3) int value) {}
-                }
-                """,
-                "Base.java"
-            )
-        )
+        assertNoWarnings(listOf(base, child), "Child#test" to "ran with 2, 3", "Child#own" to "ran with 1, 2, 3")
     }
 
     @Test
@@ -302,10 +281,13 @@ class OrphanedFilterWarningTest {
         )
     }
 
-    /** Kotlin compiles the interface's function into the companion object too, which is where the test run finds it. */
+    /**
+     * Kotlin compiles the interface's function into the companion object too, which is where the test run
+     * finds it. It doesn't record the parameter's name there without `javaParameters`.
+     */
     @Test
     fun testAFilterThatACompanionGetsFromAnInterface() {
-        assertNoWarnings(
+        val sample = kotlin(
             """
             private interface Rules { fun test_filter(value: Int): Boolean = value > 1 }
 
@@ -314,9 +296,11 @@ class OrphanedFilterWarningTest {
                 fun test($VALUE) {}
                 companion object : Rules
             }
-            """,
-            "Sample#test" to "ran with 2, 3"
+            """
         )
+        val compiled = processed(listOf(sample), parameterNames = true)
+        assertThat(compiled.warnings).isEmpty()
+        assertThat(compiled.run("Sample#test")).isEqualTo("ran with 2, 3")
     }
 
     /** KSP doesn't show calls, so nothing in the first file tells these helpers from unused filters. */
@@ -417,35 +401,6 @@ class OrphanedFilterWarningTest {
     }
 
     @Test
-    fun testARenamedTestThatListsOtherFilters() {
-        assertIgnored(
-            """
-            const val SHARED = "shared" + "_filter"
-
-            class Sample {
-                @GeneratedParametersTest(
-                    name = "{arguments}",
-                    filters = [
-                        SHARED,
-                        "literal_filter",
-                    ]
-                )
-                fun renamed($VALUE) {}
-                companion object {
-                    fun shared_filter(value: Int): Boolean = value < 4
-                    fun literal_filter(value: Int): Boolean = value < 4
-                    fun old_filter(value: Int): Boolean = value > 1
-                }
-            }
-            """,
-            "Sample#renamed",
-            misnamed("old_filter", "old", "renamed_filter") + ", or add filters = [\"old_filter\"] to that test.",
-            { it.replace("old_filter", "renamed_filter") },
-            { it.replace("SHARED,", "SHARED, \"old_filter\",") }
-        )
-    }
-
-    @Test
     fun testARenamedTestInAnOpenClass() {
         val base = kotlin(
             """
@@ -503,7 +458,6 @@ class OrphanedFilterWarningTest {
         assertThat(compiled.run("Base#renamed")).isEqualTo("ran with 1, 2, 3")
     }
 
-    /** Another file could call a filter that isn't private, so only a private one is known to be unused. */
     @Test
     fun testARenamedTestInABaseClass() {
         val base = kotlin(
@@ -518,7 +472,9 @@ class OrphanedFilterWarningTest {
         assertIgnored(
             """
             class Child : Base<Int>() {
-                companion object { private fun old_filter(value: Int): Boolean = value > 1 }
+                @GeneratedParametersTest
+                fun own(@StringSource(["a"]) text: String) {}
+                companion object { fun old_filter(value: Int): Boolean = value > 1 }
             }
             """,
             "Child#renamed",
@@ -532,7 +488,9 @@ class OrphanedFilterWarningTest {
     fun testARenamedTestInANestedClass() {
         assertIgnored(
             """
-            private class Outer {
+            class Outer {
+                @GeneratedParametersTest
+                fun outerTest(@StringSource(["a"]) text: String) {}
                 @Nested inner class Inner {
                     @GeneratedParametersTest(name = "{arguments}")
                     fun renamed($VALUE) {}

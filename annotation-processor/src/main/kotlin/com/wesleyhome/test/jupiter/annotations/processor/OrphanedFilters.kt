@@ -2,8 +2,6 @@ package com.wesleyhome.test.jupiter.annotations.processor
 
 import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.isAbstract
-import com.google.devtools.ksp.isOpen
-import com.google.devtools.ksp.isPrivate
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
@@ -15,9 +13,14 @@ import java.io.File
 
 /**
  * Finds the functions in [file] that are meant as filters but that no test uses. Some builds treat
- * warnings as errors, so a function that may have another use isn't reported.
+ * warnings as errors, so it reports nothing that 4.1.3 didn't. [classesInSight] is only read for a filter
+ * that no test of its own class uses, because going through them resolves the supertypes of each.
  */
-internal class OrphanedFilters(private val resolver: Resolver, private val file: KSFile) {
+internal class OrphanedFilters(
+    private val resolver: Resolver,
+    private val file: KSFile,
+    private val classesInSight: Sequence<KSClassDeclaration>
+) {
 
     class Orphan(val function: KSFunctionDeclaration, val message: String)
 
@@ -29,16 +32,7 @@ internal class OrphanedFilters(private val resolver: Resolver, private val file:
     private val candidates: List<KSFunctionDeclaration> =
         functions.filter { it.parentDeclaration != null && FILTER_NAME.matches(it.name) }
 
-    private val tests: List<GeneratedTest> by lazy { classes.flatMap { generatedTestsOf(it) } }
-
     private val source: String by lazy { File(file.filePath).readText() }
-
-    /** An incremental build's files are only those compiled again, but a package has the classes of them all. */
-    @OptIn(KspExperimental::class)
-    private val classesInSight: List<KSClassDeclaration> by lazy {
-        val inPackage = resolver.getDeclarationsFromPackage(file.packageName.asString())
-        classesIn(resolver.getAllFiles().flatMap { it.declarations } + inPackage).toList()
-    }
 
     fun lackTypes(): Boolean = candidates.isNotEmpty() && (
         classes.flatMap { supertypesOf(it) }.any { type -> type.superTypes.any { it.resolve().isError } } ||
@@ -64,33 +58,23 @@ internal class OrphanedFilters(private val resolver: Resolver, private val file:
     private fun warningAbout(function: KSFunctionDeclaration): String? {
         val owner = function.parentDeclaration as KSClassDeclaration
         val holder = if (owner.isCompanionObject) owner.parentDeclaration as KSClassDeclaration else owner
-        if (mayBeUsedOutOfSight(function, holder)) return null
+        val isFoundInHolder = generatedTestsOf(holder).any { !it.isInherited && it.findsByName(function) }
+        if (!isFoundInHolder || holder.isAbstract() || Modifier.SEALED in holder.modifiers) return null
         val inSight = testsInSightOf(holder)
         if (isUsed(function, inSight)) return null
-        val advice = adviceFor(function, holder, inSight.filter { it.findsByName(function) }) ?: return null
+        val advice = adviceFor(function, holder, inSight) ?: return null
         return "[${function.name}] looks like a filter, but there's no @GeneratedParametersTest named " +
             "[${testNameIn(function.name)}] that would use it, so it filters nothing. $advice"
     }
 
-    /**
-     * A subclass in another module may have the function's test, and another file may call it. In a concrete
-     * class that declares tests it's reported all the same, as in 4.1.3. Elsewhere, both have to be ruled out.
-     */
-    private fun mayBeUsedOutOfSight(function: KSFunctionDeclaration, holder: KSClassDeclaration): Boolean =
-        if (generatedTestsOf(holder).any { !it.isInherited }) {
-            holder.isAbstract() || Modifier.SEALED in holder.modifiers
-        } else {
-            holder.isOpen() || generateSequence<KSDeclaration>(function) { it.parentDeclaration }.none { it.isPrivate() }
-        }
-
     /** Subclasses count even if [holder] is final here, because KSP doesn't see what the all-open plugin opens. */
-    private fun testsInSightOf(holder: KSClassDeclaration): List<GeneratedTest> =
-        (listOf(holder) + classesInSight.filter { it != holder && holder in supertypesOf(it) })
+    private fun testsInSightOf(holder: KSClassDeclaration): Sequence<GeneratedTest> =
+        (sequenceOf(holder) + classesInSight.filter { it != holder && holder in supertypesOf(it) })
             .flatMap { type -> classesIn(sequenceOf(type)).filter { type in enclosingClassesOf(it) } }
             .flatMap { generatedTestsOf(it) }
 
     @OptIn(KspExperimental::class)
-    private fun isUsed(function: KSFunctionDeclaration, inSight: List<GeneratedTest>): Boolean {
+    private fun isUsed(function: KSFunctionDeclaration, inSight: Sequence<GeneratedTest>): Boolean {
         val names = listOfNotNull(function.name, resolver.getJvmName(function))
         return inSight.any { it.mightList(names) || (it.isNamedIn(function.name) && it.reaches(function)) }
     }
@@ -98,16 +82,16 @@ internal class OrphanedFilters(private val resolver: Resolver, private val file:
     private fun adviceFor(
         function: KSFunctionDeclaration,
         holder: KSClassDeclaration,
-        finding: List<GeneratedTest>
+        inSight: Sequence<GeneratedTest>
     ): String? {
-        val namesake = tests.firstOrNull { it.isNamedIn(function.name) && it.fits(function) }
-        return when {
-            namesake == null ->
-                finding.firstOrNull { it.reaches(function) && it.fits(function) }?.let { renaming(function, it) }
-            finding.any { it.function.parentDeclaration == holder } ->
-                "[${namesake.name}] in ${namesake.running.name} doesn't look for filters in ${holder.name}."
-            else -> null
+        val namesake = classes.flatMap { generatedTestsOf(it) }
+            .firstOrNull { it.isNamedIn(function.name) && it.fits(function) }
+        if (namesake != null) {
+            return "[${namesake.name}] in ${namesake.running.name} doesn't look for filters in ${holder.name}."
         }
+        return inSight
+            .firstOrNull { it.reaches(function) && it.findsByName(function) && it.fits(function) }
+            ?.let { renaming(function, it) }
     }
 
     /** An inherited test isn't told to list a filter, because its other subclasses would then look for it too. */
@@ -124,8 +108,5 @@ internal class OrphanedFilters(private val resolver: Resolver, private val file:
 
     private companion object {
         val FILTER_NAME = Regex("(.+?)$FILTER_SUFFIX(_.+)?")
-
-        fun classesIn(declarations: Sequence<KSDeclaration>): Sequence<KSClassDeclaration> =
-            declarations.filterIsInstance<KSClassDeclaration>().flatMap { sequenceOf(it) + classesIn(it.declarations) }
     }
 }

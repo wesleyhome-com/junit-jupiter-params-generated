@@ -1,7 +1,6 @@
 package com.wesleyhome.test.jupiter.annotations.processor
 
 import com.google.devtools.ksp.getDeclaredFunctions
-import com.google.devtools.ksp.symbol.FileLocation
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
@@ -9,7 +8,6 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSValueArgument
 import com.google.devtools.ksp.symbol.Origin
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
-import java.io.File
 
 internal const val FILTER_SUFFIX: String = "_filter"
 
@@ -26,15 +24,13 @@ internal fun generatedTestsOf(type: KSClassDeclaration): List<GeneratedTest> =
 internal class GeneratedTest(
     val function: KSFunctionDeclaration,
     val running: KSClassDeclaration,
-    private val annotation: KSAnnotation
+    annotation: KSAnnotation
 ) {
     val name: String = function.name
 
-    private val filtersArgument: KSValueArgument? =
-        annotation.arguments.firstOrNull { it.name?.asString() == "filters" && it.origin != Origin.SYNTHETIC }
+    private val filtersArgument: KSValueArgument? = annotation.arguments.firstOrNull { it.name?.asString() == "filters" }
 
-    private val listedFilters: List<Any?> =
-        filtersArgument?.let { it.value as? List<*> ?: listOf(it.value) }.orEmpty()
+    private val listedFilters: List<Any?> = filtersArgument?.value.let { it as? List<*> ?: listOf(it) }
 
     private val inReach: List<KSFunctionDeclaration> by lazy {
         val enclosing = enclosingClassesOf(running).drop(1).takeWhile { !it.hasTestNamed(name) }
@@ -58,17 +54,9 @@ internal class GeneratedTest(
             .orEmpty()
             .contains(filter)
 
+    /** KSP leaves out an element it can't evaluate, such as `" a_filter ".trim()`, so an empty list may have had some. */
     fun mightList(names: List<String>): Boolean =
-        listedFilters.any { it in names || it !is String } || leavesOutFilters()
-
-    /** In Kotlin, KSP drops an element it can't evaluate, such as `" a_filter ".trim()`. Only the source still has it. */
-    private fun leavesOutFilters(): Boolean {
-        if (filtersArgument == null || function.origin != Origin.KOTLIN) return false
-        val location = annotation.location as? FileLocation ?: return true
-        val source = File(location.filePath).readLines().drop(location.lineNumber - 1).joinToString("\n")
-        val written = FILTERS_LIST.find(source)?.groupValues?.last()?.split(',')?.count { it.isNotBlank() }
-        return written != listedFilters.size
-    }
+        listedFilters.any { it in names } || (listedFilters.isEmpty() && filtersArgument?.origin == Origin.KOTLIN)
 
     fun fits(filter: KSFunctionDeclaration): Boolean {
         val types = function.asMemberOf(running.asStarProjectedType()).parameterTypes
@@ -94,5 +82,3 @@ private fun KSAnnotation.isTestable(seen: Set<KSClassDeclaration>): Boolean {
 private val GENERATED_TEST = GeneratedParametersTest::class.qualifiedName
 
 private const val TESTABLE = "org.junit.platform.commons.annotation.Testable"
-
-private val FILTERS_LIST = Regex("""\bfilters\s*=\s*\[([^\]]*)\]""")

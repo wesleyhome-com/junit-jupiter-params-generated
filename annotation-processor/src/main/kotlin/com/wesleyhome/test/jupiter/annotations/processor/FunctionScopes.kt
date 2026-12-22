@@ -5,6 +5,7 @@ import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.isPrivate
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeAlias
@@ -79,3 +80,7 @@ private fun KSClassDeclaration.directSupertypes(kind: ClassKind): Sequence<KSCla
 /** The class [type] names, directly or through a type alias. */
 internal fun classOf(type: KSType): KSClassDeclaration? =
     type.declaration.let { if (it is KSTypeAlias) it.findActualType() else it as? KSClassDeclaration }
+
+/** The classes among [declarations], and those nested in them. */
+internal fun classesIn(declarations: Sequence<KSDeclaration>): Sequence<KSClassDeclaration> =
+    declarations.filterIsInstance<KSClassDeclaration>().flatMap { sequenceOf(it) + classesIn(it.declarations) }

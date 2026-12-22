@@ -395,19 +395,17 @@ function looks like one of the class's own filters:
 - It's named `<something>_filter` or `<something>_filter_<rule>`, and returns `Boolean`.
 - All its parameters are parameters of one test, by name and type.
 - No test that the processor can see uses it, by its name or in `filters = [...]`. That includes
-  inherited tests, and the tests of `@Nested` classes and subclasses. If it can't work out everything
-  a `filters` list has, it takes the function to be listed.
+  inherited tests, and the tests of `@Nested` classes and subclasses.
 - Its name appears nowhere else in its file. A function that's called there is a helper.
 
 What the processor can't see is a test in another module, or a call from another file. If a base class
 has a filter for a subclass in another module, declare the base class `abstract`: the processor doesn't
-warn about the filters of abstract classes and interfaces. In an incremental build it can also miss a
-subclass in another package. In a class that only inherits its tests, or only has them in `@Nested`
-classes, it warns about a filter only if the class is final and nothing outside the file could call the
-filter, because the filter or a class around it is `private`.
+warn about the filters of abstract and sealed classes and interfaces. In an incremental build it can
+also miss a subclass in another package. And KSP leaves out a constant it can't evaluate, such as
+`" a_filter ".trim()`, from a `filters` list, so if the list has other names too, write that name out.
 
-It doesn't warn about a top-level function named like a filter, or one in an `object` or another class
-without generated tests, although a test doesn't look for its filters there.
+The processor doesn't warn about a filter in a class without generated tests of its own, such as one
+that only inherits its tests or only has them in `@Nested` classes, nor about a top-level function.
 
 ## Invocation Display Names
 

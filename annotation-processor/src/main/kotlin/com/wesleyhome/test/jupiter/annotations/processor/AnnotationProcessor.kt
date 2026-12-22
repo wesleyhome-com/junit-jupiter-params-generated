@@ -1,10 +1,13 @@
 package com.wesleyhome.test.jupiter.annotations.processor
 
+import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSAnnotation
+import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
@@ -71,9 +74,10 @@ class AnnotationProcessor(private val environment: SymbolProcessorEnvironment) :
     }
 
     private fun warnAboutOrphanedFilters(resolver: Resolver) {
-        val files = resolver.getNewFiles() + resolver.getAllFiles().filter { it.filePath in filesLackingTypes }
-        files.toList().forEach { file ->
-            val orphanedFilters = OrphanedFilters(resolver, file)
+        val files = (resolver.getNewFiles() + resolver.getAllFiles().filter { it.filePath in filesLackingTypes }).toList()
+        val classesInSight by lazy { findClassesInSight(resolver, files) }
+        files.forEach { file ->
+            val orphanedFilters = OrphanedFilters(resolver, file, Sequence { classesInSight.iterator() })
             if (orphanedFilters.lackTypes()) {
                 filesLackingTypes += file.filePath
             } else {
@@ -81,6 +85,15 @@ class AnnotationProcessor(private val environment: SymbolProcessorEnvironment) :
                 orphanedFilters.find().forEach { environment.logger.warn(it.message, it.function) }
             }
         }
+    }
+
+    /** An incremental build's files are only those compiled again, but a package has the classes of them all. */
+    @OptIn(KspExperimental::class)
+    private fun findClassesInSight(resolver: Resolver, files: List<KSFile>): List<KSClassDeclaration> {
+        val packages = files.map { it.packageName.asString() }.distinct().asSequence()
+        val declarations = resolver.getAllFiles().flatMap { it.declarations } +
+            packages.flatMap { resolver.getDeclarationsFromPackage(it) }
+        return classesIn(declarations.distinct()).toList()
     }
 
     private fun validate(parameter: KSValueParameter, simpleName: String) {

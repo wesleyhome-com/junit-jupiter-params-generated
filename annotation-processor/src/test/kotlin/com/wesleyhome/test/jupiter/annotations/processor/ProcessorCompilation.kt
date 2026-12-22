@@ -33,10 +33,17 @@ internal fun processorWarnings(source: String): List<String> =
 /** The [warnings] KSP reported, without their location, and the classes the same build compiled. */
 internal class ProcessedSources(val warnings: List<String>, val classLoader: ClassLoader)
 
-/** Compiles [sources] through the processor, along with any [others]. */
+/**
+ * Compiles [sources] through the processor, along with any [others]. [parameterNames] turns on Kotlin's
+ * `javaParameters`, which is off by default.
+ */
 @OptIn(ExperimentalCompilerApi::class)
-internal fun processed(sources: List<SourceFile>, vararg others: SymbolProcessorProvider): ProcessedSources {
-    val result = compiledWithProcessor(sources, *others)
+internal fun processed(
+    sources: List<SourceFile>,
+    vararg others: SymbolProcessorProvider,
+    parameterNames: Boolean = false
+): ProcessedSources {
+    val result = compiledWithProcessor(sources, *others, parameterNames = parameterNames)
     check(result.exitCode == KotlinCompilation.ExitCode.OK) { result.messages }
     val warnings = result.messages.lines()
         .filter { it.startsWith("w: [ksp] ") }
@@ -55,9 +62,11 @@ internal fun compiledWithoutProcessor(sources: List<SourceFile>): ClassLoader {
 @OptIn(ExperimentalCompilerApi::class)
 private fun compiledWithProcessor(
     sources: List<SourceFile>,
-    vararg others: SymbolProcessorProvider
+    vararg others: SymbolProcessorProvider,
+    parameterNames: Boolean = false
 ): JvmCompilationResult =
     compilationOf(sources).apply {
+        javaParameters = parameterNames
         configureKsp { symbolProcessorProviders += listOf(AnnotationProcessorProvider(), *others) }
     }.compile()
 
@@ -65,6 +74,5 @@ private fun compiledWithProcessor(
 private fun compilationOf(sourceFiles: List<SourceFile>) = KotlinCompilation().apply {
     sources = sourceFiles
     inheritClassPath = true
-    javaParameters = true
     javacArguments += "-parameters"
 }
