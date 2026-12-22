@@ -4,6 +4,8 @@ import org.junit.jupiter.api.extension.ParameterContext
 import org.junit.jupiter.api.extension.ParameterResolutionException
 import org.junit.platform.commons.JUnitException
 import java.lang.reflect.Method
+import kotlin.reflect.KFunction
+import kotlin.reflect.KParameter
 import kotlin.reflect.jvm.kotlinFunction
 
 internal class GeneratedParametersTemplate(
@@ -23,6 +25,9 @@ internal class GeneratedParametersTemplate(
     private val unboxing: Array<Array<ValueClassShape>>? = testMethod.kotlinValueParameters()?.let { parameters ->
         Array(parameters.size) { index -> unboxedLayers(parameters[index].type, testMethod.parameterTypes[index]) }
     }
+
+    /** Read now rather than when JUnit fails, so a failure to read it can't hide JUnit's. */
+    private val suspendsInContext: Boolean = testMethod.kotlinFunction?.suspendsInContext() == true
 
     /**
      * A resolver is consulted for constructor and lifecycle-method parameters too, so matching on
@@ -78,15 +83,19 @@ internal class GeneratedParametersTemplate(
      * user's own calls it, and will on a JUnit that can.
      */
     fun explained(failure: JUnitException): JUnitException =
-        if (failure.message == "Unsupported parameter kind: CONTEXT" && testMethod.kotlinFunction?.isSuspend == true) {
+        if (suspendsInContext && failure.message == "Unsupported parameter kind: CONTEXT") {
             JUnitException(
                 "@GeneratedParametersTest can't run [$testMethod]: JUnit can't call a suspend function that has " +
-                    "context parameters. Remove suspend from the test and wrap its body in runBlocking.",
+                    "context parameters. Remove suspend from the test and wrap its body in runBlocking<Unit>.",
                 failure
             )
         } else {
             failure
         }
+
+    @OptIn(ExperimentalContextParameters::class)
+    private fun KFunction<*>.suspendsInContext(): Boolean =
+        isSuspend && parameters.any { it.kind == KParameter.Kind.CONTEXT }
 
     fun valuesByName(values: Array<Any?>): Map<String, String> =
         (0 until layout.size).associate { slot ->

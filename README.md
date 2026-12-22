@@ -647,13 +647,13 @@ resolvers.
 A test function can't have both context parameters and `suspend`: JUnit can't call one, as of 6.1.3,
 whether it's a `@GeneratedParametersTest` or a plain `@Test`. JUnit's own message is `Unsupported
 parameter kind: CONTEXT`; a `@GeneratedParametersTest` says what the cause is. Remove `suspend` and
-wrap the body in `runBlocking`, with `Unit` as the declared return type, since JUnit doesn't run a
-test function that returns anything else:
+wrap the body in `runBlocking<Unit>`. Without `<Unit>`, a body ending in `assertThrows`, for
+example, gives the function another return type, and JUnit doesn't run it:
 
 ```kotlin
 context(client: Client)
 @GeneratedParametersTest
-fun fetchesPages(@IntSource([1, 10]) size: Int): Unit = runBlocking {
+fun fetchesPages(@IntSource([1, 10]) size: Int) = runBlocking<Unit> {
     assertEquals(size, client.fetch(size).count())
 }
 ```

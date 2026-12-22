@@ -9,6 +9,7 @@ import assertk.assertions.hasMessage
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import assertk.assertions.isSameInstanceAs
 import assertk.assertions.prop
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.WithNull
@@ -106,7 +107,7 @@ class SignatureShapesTest {
                     "com.wesleyhome.test.jupiter.generator.SignatureShapesTest\$SuspendingContextFixture" +
                     ".suspendingInContext(java.lang.String,int,kotlin.coroutines.Continuation)]: JUnit can't call a " +
                     "suspend function that has context parameters. Remove suspend from the test and wrap its body in " +
-                    "runBlocking."
+                    "runBlocking<Unit>."
             )
             it.prop(Throwable::cause).isNotNull().hasMessage("Unsupported parameter kind: CONTEXT")
         }
@@ -118,17 +119,25 @@ class SignatureShapesTest {
             .containsExactly("1", "2")
     }
 
-    /** One suspends and one says what JUnit does, but neither has a context parameter JUnit refused. */
     @Test
     fun testAJUnitExceptionFromTheTestItselfIsLeftAsItIs() {
-        assertThat(executionFailure(ThrowingFixture::class.java, "suspending")).all {
-            hasMessage("thrown by the test")
-            prop(Throwable::cause).isNull()
+        for (fixture in listOf(ThrowingSuspendingFixture::class, ThrowingContextFixture::class)) {
+            assertThat(executionFailure(fixture.java, "throwing"), fixture.simpleName).all {
+                hasMessage("Unsupported parameter kind: CONTEXT")
+                prop(Throwable::cause).isNull()
+            }
         }
-        assertThat(executionFailure(ThrowingFixture::class.java, "notSuspending")).all {
-            hasMessage("Unsupported parameter kind: CONTEXT")
-            prop(Throwable::cause).isNull()
-        }
+    }
+
+    @Test
+    fun testAnotherReasonJUnitCannotCallASuspendingTestIsLeftAsItIs() {
+        val method = SuspendingContextFixture::class.java.declaredMethods.single { it.name == "suspendingInContext" }
+        val layout = GeneratedParameterLayout(arrayOf("v"), arrayOf(Int::class), booleanArrayOf(false), intArrayOf(1))
+        val template = GeneratedParametersTemplate(
+            method, InvocationDisplayNameFormatter.compile("{arguments}", method.name, layout), layout
+        )
+        val failure = JUnitException("requires org.jetbrains.kotlinx:kotlinx-coroutines-core to be on the classpath")
+        assertThat(template.explained(failure)).isSameInstanceAs(failure)
     }
 
     private fun events(methodName: String, parameterTypes: String): Events =
@@ -254,14 +263,18 @@ class SignatureShapesTest {
         }
     }
 
-    class ThrowingFixture {
+    class ThrowingSuspendingFixture {
         @GeneratedParametersTest
-        suspend fun suspending(@IntSource([1]) v: Int) {
-            throw JUnitException("thrown by the test")
+        suspend fun throwing(@IntSource([1]) v: Int) {
+            throw JUnitException("Unsupported parameter kind: CONTEXT")
         }
+    }
 
+    class ThrowingContextFixture {
+        @ExtendWith(LeadingResolver::class)
+        context(greeting: String)
         @GeneratedParametersTest
-        fun notSuspending(@IntSource([1]) v: Int) {
+        fun throwing(@IntSource([1]) v: Int) {
             throw JUnitException("Unsupported parameter kind: CONTEXT")
         }
     }
