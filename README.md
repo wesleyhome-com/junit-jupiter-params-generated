@@ -741,7 +741,9 @@ when the test does, and each failure names the parameter and the function:
 
 The processor looks for the function in the same places the test run does, starting from the class
 that declares the test. It can't tell which subclasses will run an inherited test, so it reports a
-function that only a subclass has as missing.
+function that only a subclass has as missing. For a parameter whose type involves a type parameter, such
+as `T` or `List<T>`, it reports only values that no subclass could take, such as strings for
+`T : Number`. Whether a value fits the type a subclass binds `T` to is checked when the test runs.
 
 A compiled version of these, checked by the annotation processor, is `examples.ValuesFrom` in the
 `examples` module.
