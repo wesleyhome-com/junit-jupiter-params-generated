@@ -91,6 +91,20 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   run at all, takes its null there too. A type that compiles to a primitive, such as `Int` or a value
   class over `Long`, can't be given a null and is refused as before. Tests that aren't `suspend` don't
   change.
+- **The annotation processor no longer crashes on a `@ValuesFrom` argument that isn't a constant**
+  (#127). In Kotlin, a nested class written the Java way, as in
+  `@ValuesFrom("com.example.Outer$Nested#ints")`, is a string template. It stopped the build with
+  `NullPointerException: null cannot be cast to non-null type kotlin.String`. The build now fails
+  with the compiler's own error, `Annotation argument must be a compile-time constant`; write
+  `Outer.Nested` or `Outer\$Nested` instead. A missing argument, one that isn't a `String`, and one
+  that isn't a constant in Java source crashed the processor too, and now get the compiler's error.
+  - **Range sources** didn't crash on an argument that isn't a constant, but reported
+    `Unable to read [max]` or, for a date or time format, that `min` didn't match the default one.
+    With some KSP versions, and in Java source, the compiler's error never appeared. Now it's the
+    one reported.
+  - **Constants KSP can't evaluate,** such as `" ints ".trim()`, which Kotlin 2.5 accepts, failed the
+    build in the same ways, and now compile. The processor can't check a source that uses one, so a
+    mistake in it is reported when the test runs.
 
 ### Build and docs
 
@@ -118,6 +132,12 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `-PpitThreads=8` raises that. By default it now runs the test classes outside `com.wesleyhome`
   too; `custom.CustomProviderTest` was left out. DEVELOPERS.md says what to do about a memory error,
   and what a review has to check besides PIT.
+- **The README covers parallel execution** (#155). Generated tests run under JUnit's parallel
+  execution, but nothing said so. A new "Parallel Execution" section covers how to turn it on, what
+  has to be thread-safe, and how to run more tests at once than there are processors. One thing to
+  check if you already use it: a mutable value from a `@ValuesFrom` function is shared by every
+  invocation that uses it. Each build now also runs generated tests in parallel, and fails unless
+  they match a sequential run.
 
 ## [4.1.3] - 2026-12-16
 
