@@ -79,10 +79,10 @@ annotation processor checks them, and `./gradlew check`, and so `build`, runs th
   function's body, which for a test would leave out its annotated parameters, so `dokkaSamples`
   gives Dokka a copy in which each `class Name {` is `fun Name() {`, and the docs show everything in
   the class. A class declared any other way, such as `internal class Name {`, isn't converted.
-- **`./gradlew dokkaGenerate`,** which CI runs after `build`, fails on any warning from Dokka
-  (`failOnWarning`), such as `Unable to resolve a @sample link` for a class that's misspelled or
-  wasn't converted. A package list Dokka can't download isn't a warning, so a network problem
-  doesn't fail it.
+- **`./gradlew dokkaGenerate`,** which CI runs after `build`, fails on any Dokka warning in the
+  `extension` module's HTML docs (`failOnWarning`), such as `Unable to resolve a @sample link` for a
+  class that's misspelled or wasn't converted. A package list Dokka can't download isn't a warning
+  and doesn't fail it. A download cut off midway does, with or without `failOnWarning`.
 
 ## Coverage Gate
 

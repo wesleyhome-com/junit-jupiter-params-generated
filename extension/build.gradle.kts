@@ -63,6 +63,8 @@ val dokkaSamples = tasks.register<Sync>("dokkaSamples") {
     into(layout.buildDirectory.dir("dokka-samples"))
     filteringCharset = "UTF-8"
     val exampleClass = Regex("""^class (\w+) \{""")
+    // Gradle doesn't track what a filter does, so without this a new pattern would leave the old output.
+    inputs.property("exampleClass", exampleClass.pattern)
     filter { line -> line.replace(exampleClass, "fun $1() {") }
 }
 

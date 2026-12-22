@@ -114,7 +114,7 @@ val checkExamples = tasks.register<CheckExamples>("checkExamples") {
 
 // With `-x test` there are no tests to compare.
 gradle.taskGraph.whenReady {
-    if (!hasTask(":examples:test")) checkExamples.configure { enabled = false }
+    if (!hasTask(tasks.test.get())) checkExamples.configure { enabled = false }
 }
 
 tasks.check {
