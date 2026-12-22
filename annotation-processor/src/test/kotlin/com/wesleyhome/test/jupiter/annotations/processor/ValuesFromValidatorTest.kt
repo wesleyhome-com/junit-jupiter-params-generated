@@ -2,7 +2,9 @@ package com.wesleyhome.test.jupiter.annotations.processor
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
+import com.tschuchort.compiletesting.SourceFile
 import org.junit.jupiter.api.Test
 
 /** Compiles real sources through the processor, so these are the errors a build reports. */
@@ -38,6 +40,68 @@ class ValuesFromValidatorTest {
     @Test
     fun testNullableElementsIntoAWithNullParameterCompile() {
         assertThat(errorsFor("@ValuesFrom(\"pointsAndNull\") @WithNull point: Point?")).isEmpty()
+    }
+
+    @Test
+    fun testNullableElementsIntoAJavaParameterNeedWithNull() {
+        fun errorsFor(annotations: String) = processorErrors(
+            listOf(
+                SourceFile.kotlin(
+                    "Names.kt",
+                    """
+                    package fixtures
+
+                    object Names { @JvmStatic fun orNull(): List<String?> = listOf(null) }
+                    """
+                ),
+                SourceFile.java(
+                    "JavaSample.java",
+                    """
+                    package fixtures;
+
+                    import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+                    import com.wesleyhome.test.jupiter.annotations.ValuesFrom;
+                    import com.wesleyhome.test.jupiter.annotations.WithNull;
+
+                    class JavaSample {
+                        @GeneratedParametersTest
+                        void test($annotations String name) {}
+                    }
+                    """
+                )
+            )
+        )
+        assertThat(errorsFor("@ValuesFrom(\"fixtures.Names#orNull\") @WithNull")).isEmpty()
+        assertThat(errorsFor("@ValuesFrom(\"fixtures.Names#orNull\")")).containsExactly(
+            "@ValuesFrom(\"fixtures.Names#orNull\") on [name]: [orNull] may return null, but [name] is not nullable. " +
+                "Declare it nullable or annotate it @WithNull"
+        )
+    }
+
+    @Test
+    fun testEveryPrimitiveArrayIsCheckedByItsElementType() {
+        val types = listOf("Boolean", "Byte", "Char", "Short", "Int", "Long", "Float", "Double")
+        fun functionOf(type: String) = "fixtures.Arrays#of$type"
+        val tests = types.map { "@GeneratedParametersTest fun test$it(@ValuesFrom(\"${functionOf(it)}\") name: String) {}" }
+        val source = """
+            package fixtures
+
+            import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
+            import com.wesleyhome.test.jupiter.annotations.ValuesFrom
+
+            object Arrays {
+                ${types.joinToString("\n") { "fun of$it() = ${it}Array(1)" }}
+            }
+
+            class Sample {
+                ${tests.joinToString("\n")}
+            }
+        """
+        assertThat(processorErrors(source)).containsExactlyInAnyOrder(
+            *types.map {
+                "@ValuesFrom(\"${functionOf(it)}\") on [name]: [of$it] returns $it values, but [name] is String"
+            }.toTypedArray()
+        )
     }
 
     @Test

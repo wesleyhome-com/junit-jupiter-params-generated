@@ -1,7 +1,9 @@
 package com.wesleyhome.test.jupiter.generator
 
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import kotlin.reflect.KClass
 import kotlin.reflect.full.companionObject
 
 /** A function that can be called before the test instance exists, and what to call it on. */
@@ -129,13 +131,25 @@ private fun objectInstanceOf(type: Class<*>): Any? =
     runCatching { type.getDeclaredField("INSTANCE").get(null) }.getOrNull() ?: privateOrCompanionObjectOf(type)
 
 private fun privateOrCompanionObjectOf(type: Class<*>): Any? = runCatching {
-    when {
-        !type.isAnnotationPresent(Metadata::class.java) -> null
-        type.kotlin.isCompanion -> companionOf(type.declaringClass)
-        else -> try {
-            type.kotlin.objectInstance
-        } catch (_: IllegalAccessException) {
-            type.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
-        }
-    }
+    if (type.isAnnotationPresent(Metadata::class.java)) objectInstance(type.kotlin) else null
 }.getOrNull()
+
+/**
+ * [KClass.objectInstance] can't read the field of a private object, such as one nested in a test
+ * class, or of a companion object that is private or in a private class.
+ */
+internal fun <T : Any> objectInstance(objectClass: KClass<T>): T? =
+    try {
+        objectClass.objectInstance
+    } catch (_: IllegalAccessException) {
+        val field = instanceField(objectClass)
+        field.isAccessible = true
+        objectClass.java.cast(field.get(null))
+    }
+
+private fun instanceField(objectClass: KClass<*>): Field =
+    if (objectClass.isCompanion) {
+        objectClass.java.declaringClass.getDeclaredField(objectClass.java.simpleName)
+    } else {
+        objectClass.java.getDeclaredField("INSTANCE")
+    }
