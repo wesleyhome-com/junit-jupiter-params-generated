@@ -13,8 +13,8 @@ import org.junit.jupiter.api.extension.ExtensionContext.Namespace.create
 import org.junit.jupiter.api.extension.TestTemplateInvocationContext
 import org.junit.jupiter.api.extension.TestTemplateInvocationContextProvider
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.platform.commons.PreconditionViolationException
 import org.junit.platform.commons.support.AnnotationSupport
-import org.junit.platform.commons.util.Preconditions
 import java.util.stream.Stream
 import java.util.stream.StreamSupport
 import kotlin.reflect.full.hasAnnotation
@@ -23,16 +23,16 @@ import kotlin.reflect.jvm.kotlinFunction
 internal class GeneratedParametersTestExtension : TestTemplateInvocationContextProvider {
     override fun supportsTestTemplate(context: ExtensionContext): Boolean {
         return if (!context.testMethod.isPresent) false else {
-            val kFunction = Preconditions.notNull(context.requiredTestMethod.kotlinFunction) {
+            val kFunction = context.requiredTestMethod.kotlinFunction ?: throw PreconditionViolationException(
                 "@GeneratedParametersTest can't run [${context.requiredTestMethod}]: Kotlin reflection doesn't " +
                     "describe it, as happens for the overloads @JvmOverloads adds. Remove @JvmOverloads from the test."
-            }
+            )
             if (kFunction.hasAnnotation<GeneratedParametersTest>()) {
-                val isParameterizedTest = kFunction.hasAnnotation<ParameterizedTest>()
-                Preconditions.condition(
-                    !isParameterizedTest,
-                    "Test annotated with @GeneratedParametersTest cannot be annotated with @ParameterizedTest"
-                )
+                if (kFunction.hasAnnotation<ParameterizedTest>()) {
+                    throw PreconditionViolationException(
+                        "Test annotated with @GeneratedParametersTest cannot be annotated with @ParameterizedTest"
+                    )
+                }
                 val methodContext = GeneratedParametersTestMethodContext(context)
                 requireNoRepetitionsOfGeneratedParameters(context, methodContext)
                 getStore(context).put(METHOD_CONTEXT_KEY, methodContext)
@@ -54,10 +54,12 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
             return
         }
         val generated = ParametersGenerator.generatedIn(methodContext.testModel)
-        Preconditions.condition(generated.isEmpty()) {
-            "Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its " +
-                "repetitions can't resolve the generated parameters " +
-                generated.joinToString(", ", "[", "]") { it.name }
+        if (generated.isNotEmpty()) {
+            throw PreconditionViolationException(
+                "Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its " +
+                    "repetitions can't resolve the generated parameters " +
+                    generated.joinToString(", ", "[", "]") { it.name }
+            )
         }
     }
 
@@ -65,9 +67,11 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
         val methodContext =
             getStore(extensionContext).get(METHOD_CONTEXT_KEY, GeneratedParametersTestMethodContext::class.java)
                 ?: return Stream.empty()
-        Preconditions.condition(methodContext.namePattern.isNotBlank()) {
-            "Configuration error: @GeneratedParametersTest on method " +
-                "[${extensionContext.requiredTestMethod.toGenericString()}] must be declared with a non-empty name."
+        if (methodContext.namePattern.isBlank()) {
+            throw PreconditionViolationException(
+                "Configuration error: @GeneratedParametersTest on method " +
+                    "[${extensionContext.requiredTestMethod.toGenericString()}] must be declared with a non-empty name."
+            )
         }
         val generator = ParametersGenerator(
             methodContext.testModel,
