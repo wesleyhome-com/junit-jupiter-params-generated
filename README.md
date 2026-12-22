@@ -864,9 +864,9 @@ class CustomSourceDataProvider : AbstractAnnotatedParameterDataProvider<Int, Cus
 Intermediate classes of your own between the provider and the library base are supported, so shared
 behaviour across several providers can live in a base class you control.
 
-A provider is an `object` or a concrete class with a constructor that takes no arguments or whose
-parameters all have defaults. The object or the constructor may be private. One instance serves
-every test that uses its annotation.
+A provider is an `object`, which may be a companion object, or a concrete class with a constructor
+that takes no arguments or whose parameters all have defaults. The object or the constructor may be
+private. One instance serves every test that uses its annotation.
 
 A provider built on the library's base classes matches a parameter by its class alone, without type
 arguments: one for `List<String>` also claims a `List<Int>` parameter, whose test then fails when it

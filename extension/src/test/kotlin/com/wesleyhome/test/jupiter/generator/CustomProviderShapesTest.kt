@@ -11,8 +11,17 @@ import com.wesleyhome.test.jupiter.InvalidParameterException
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
+import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionOfPrivateClass
+import com.wesleyhome.test.jupiter.generator.otherpackage.NamedInterfaceCompanion
+import com.wesleyhome.test.jupiter.generator.otherpackage.NamedPrivateCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.OtherPackagePrivateConstructorSource
+import com.wesleyhome.test.jupiter.generator.otherpackage.OuterClass
+import com.wesleyhome.test.jupiter.generator.otherpackage.PrivateObjectHolder
 import com.wesleyhome.test.jupiter.generator.otherpackage.PrivateObjectSource
+import com.wesleyhome.test.jupiter.generator.otherpackage.ProtectedCompanion
+import com.wesleyhome.test.jupiter.generator.otherpackage.PublicCompanion
+import com.wesleyhome.test.jupiter.generator.otherpackage.UnnamedInterfaceCompanion
+import com.wesleyhome.test.jupiter.generator.otherpackage.UnnamedPrivateCompanion
 import com.wesleyhome.test.jupiter.provider.AbstractParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestParameter
@@ -39,6 +48,11 @@ class CustomProviderShapesTest {
     @Test
     fun testANoArgumentPrimaryConstructorIsStillUsed() {
         assertThat(names("primaryNoArg")).containsExactly("9")
+    }
+
+    @Test
+    fun testANoArgumentConstructorIsPreferredToOneWithDefaults() {
+        assertThat(names("noArgAndDefaults")).containsExactly("11")
     }
 
     @Test
@@ -140,6 +154,19 @@ class CustomProviderShapesTest {
     @Test
     fun testAPrivateObjectIsUsed() {
         assertThat(names("privateObject")).containsExactly("7")
+        assertThat(names("nestedPrivateObject")).containsExactly("12")
+    }
+
+    @Test
+    fun testACompanionObjectIsUsedWhateverItsVisibility() {
+        assertThat(names("publicCompanion")).containsExactly("20")
+        assertThat(names("namedPrivateCompanion")).containsExactly("21")
+        assertThat(names("unnamedPrivateCompanion")).containsExactly("22")
+        assertThat(names("nestedPrivateCompanion")).containsExactly("23")
+        assertThat(names("namedInterfaceCompanion")).containsExactly("24")
+        assertThat(names("unnamedInterfaceCompanion")).containsExactly("25")
+        assertThat(names("protectedCompanion")).containsExactly("26")
+        assertThat(names("companionOfPrivateClass")).containsExactly("27")
     }
 
     @Test
@@ -208,6 +235,10 @@ class CustomProviderShapesTest {
         }
 
         @GeneratedParametersTest(name = "{arguments}")
+        fun noArgAndDefaults(@NoArgAndDefaultsSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
         fun objectProvider(@ObjectSource v: Int) {
         }
 
@@ -257,6 +288,42 @@ class CustomProviderShapesTest {
 
         @GeneratedParametersTest(name = "{arguments}")
         fun privateObject(@PrivateObjectSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun nestedPrivateObject(@PrivateObjectHolder.Source v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun publicCompanion(@PublicCompanion.Source v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun namedPrivateCompanion(@NamedPrivateCompanion.Source v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun unnamedPrivateCompanion(@UnnamedPrivateCompanion.Source v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun nestedPrivateCompanion(@OuterClass.NestedPrivateCompanion.Source v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun namedInterfaceCompanion(@NamedInterfaceCompanion.Source v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun unnamedInterfaceCompanion(@UnnamedInterfaceCompanion.Source v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun protectedCompanion(@ProtectedCompanion.Source v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun companionOfPrivateClass(@CompanionOfPrivateClass.Source v: Int) {
         }
 
         @GeneratedParametersTest(name = "{arguments}")
@@ -317,6 +384,12 @@ class PrimaryNoArgProvider() : AbstractParameterDataProvider<Int>() {
     override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(9)
 }
 
+class NoArgAndDefaultsProvider(private val start: Int = 12) : AbstractParameterDataProvider<Int>() {
+    constructor() : this(11)
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(start)
+}
+
 object ObjectProvider : AbstractParameterDataProvider<Int>() {
     override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(3)
 }
@@ -349,6 +422,9 @@ annotation class SecondaryNoArgSource
 
 @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(PrimaryNoArgProvider::class)
 annotation class PrimaryNoArgSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(NoArgAndDefaultsProvider::class)
+annotation class NoArgAndDefaultsSource
 
 @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(ObjectProvider::class)
 annotation class ObjectSource
