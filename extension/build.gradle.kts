@@ -67,6 +67,10 @@ val dokkaSamples = tasks.register<Sync>("dokkaSamples") {
 }
 
 dokka {
+    dokkaPublications.html {
+        // Dokka only warns about a @sample it can't resolve, and leaves the example out of the docs.
+        failOnWarning = true
+    }
     dokkaSourceSets {
         main {
             samples.from(dokkaSamples)

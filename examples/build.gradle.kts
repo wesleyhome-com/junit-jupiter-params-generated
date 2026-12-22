@@ -19,11 +19,14 @@ dependencies {
     kspTest(project(":annotation-processor"))
 }
 
-val passedExamples = layout.buildDirectory.file("test-results/passed-examples.txt")
+val passedTests = layout.buildDirectory.file("test-results/passed-examples.txt")
 
 tasks.test {
-    val passed = TreeMap<String, Int>()
+    val report = passedTests.get().asFile
+    outputs.file(report)
     addTestListener(object : TestListener {
+        private val passed = TreeMap<String, Int>()
+
         override fun afterTest(test: TestDescriptor, result: TestResult) {
             if (result.resultType == TestResult.ResultType.SUCCESS) {
                 // Kotlin compiles a function that takes a value class under a name such as formatsAmounts-0EmGYu8.
@@ -31,44 +34,29 @@ tasks.test {
                 passed.merge("${test.className}.$function", 1, Int::plus)
             }
         }
+
+        override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+            val wholeRun = suite.parent == null
+            if (wholeRun) report.writeText(passed.entries.joinToString("\n") { (example, tests) -> "$example=$tests" })
+        }
+
         override fun beforeTest(test: TestDescriptor) = Unit
         override fun beforeSuite(suite: TestDescriptor) = Unit
-        override fun afterSuite(suite: TestDescriptor, result: TestResult) = Unit
     })
-    outputs.file(passedExamples)
-    doLast {
-        passedExamples.get().asFile.writeText(passed.entries.joinToString("\n") { (example, tests) -> "$example=$tests" })
-    }
-}
-
-/** What each function of a top-level class says about its tests, such as `examples.Filtering.priceRange` to 10. */
-fun statedTests(source: File): Map<String, Int?> = buildMap {
-    val topLevelClass = Regex("""^(?!data )(?:\w+ )*class (\w+)""")
-    val memberFunction = Regex("""^ {4}(?:\S+ )*fun (.+?)\(""")
-    val testCount = Regex("""(\d+) tests?\b""")
-    var packageName = ""
-    var className: String? = null
-    var stated: Int? = null
-    source.forEachLine { line ->
-        if (line.startsWith("package ")) packageName = line.removePrefix("package ")
-        if (line.firstOrNull()?.isLetter() == true) className = topLevelClass.find(line)?.groupValues?.get(1)
-        stated = stated ?: testCount.find(line)?.groupValues?.get(1)?.toInt()
-        memberFunction.find(line)?.let { function ->
-            if (className != null) put("$packageName.$className.${function.groupValues[1]}", stated)
-            stated = null
-        }
-    }
 }
 
 // An example that never runs fails nothing, so this compares the tests that passed with the source:
 // an example without @GeneratedParametersTest, or in a class the test task leaves out, passed none.
-val checkExamples = tasks.register("checkExamples") {
-    group = "verification"
-    description = "Fails unless every example passed as many tests as its comment says it generates."
-    dependsOn(tasks.test)
-    onlyIf("the tests are part of this build") { gradle.taskGraph.hasTask(tasks.test.get()) }
-    val sources = fileTree("src/test/kotlin")
-    doLast {
+abstract class CheckExamples : DefaultTask() {
+
+    @get:InputFiles
+    abstract val sources: ConfigurableFileCollection
+
+    @get:InputFile
+    abstract val passedExamples: RegularFileProperty
+
+    @TaskAction
+    fun compare() {
         val stated = sources.flatMap { statedTests(it).entries }.associate { it.toPair() }
         val passed = passedExamples.get().asFile.readLines().associate { line ->
             line.substringBefore('=') to line.substringAfter('=').toInt()
@@ -86,6 +74,47 @@ val checkExamples = tasks.register("checkExamples") {
         check(problems.isEmpty()) { problems.joinToString("\n", prefix = "Examples that don't do what they say:\n") }
         logger.lifecycle("${passed.size} examples passed ${passed.values.sum()} tests")
     }
+
+    /**
+     * What each function's comment says about its tests, such as `examples.Filtering.priceRange` to 10.
+     * Lists the functions of top-level classes, and top-level functions, which JUnit never runs.
+     */
+    private fun statedTests(source: File): Map<String, Int?> = buildMap {
+        val testCount = Regex("""(\d+) tests?\b""")
+        val type = Regex("""\b(data class|class|object|interface) (\w+)""")
+        val function = Regex("""\bfun (.+?)\(""")
+        var owner: String? = null
+        var packageName = ""
+        var depth = 0
+        var stated: Int? = null
+        source.readLines().forEach { line ->
+            stated = stated ?: testCount.find(line)?.groupValues?.get(1)?.toInt()
+            if (line.trim().startsWith("*") || line.trim().startsWith("/")) return@forEach
+            if (line.startsWith("package ")) packageName = line.removePrefix("package ")
+            if (depth == 0) type.find(line)?.destructured?.let { (kind, name) ->
+                owner = "$packageName.$name".takeIf { kind == "class" }
+            }
+            function.find(line)?.groupValues?.get(1)?.let { name ->
+                if (depth == 0) put("$packageName.$name", stated)
+                if (depth == 1 && owner != null) put("$owner.$name", stated)
+                stated = null
+            }
+            depth += line.count { it == '{' } - line.count { it == '}' }
+        }
+    }
+}
+
+val checkExamples = tasks.register<CheckExamples>("checkExamples") {
+    group = "verification"
+    description = "Fails unless every example passed as many tests as its comment says it generates."
+    dependsOn(tasks.test)
+    sources.from(fileTree("src/test/kotlin"))
+    passedExamples = passedTests
+}
+
+// With `-x test` there are no tests to compare.
+gradle.taskGraph.whenReady {
+    if (!hasTask(":examples:test")) checkExamples.configure { enabled = false }
 }
 
 tasks.check {

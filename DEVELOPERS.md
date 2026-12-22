@@ -72,13 +72,17 @@ annotation processor checks them, and `./gradlew check`, and so `build`, runs th
   says how many tests it generates, as in `This will generate 10 tests with ...`.
 - **`checkExamples`,** part of `check`, compares that number with the tests that passed, for every
   function of those classes. An example that never ran, because its annotation is missing or the
-  `test` task leaves its class out, passed none and fails the build. Put a function that isn't an
-  example in a companion object, a nested class or an `object`.
+  `test` task leaves its class out, passed none and fails the build. So does a top-level function,
+  which JUnit never runs. Put a function that isn't an example in a companion object, a nested class
+  or an `object`.
 - **Show one** in an annotation's KDoc with `@sample examples.<class>`. Dokka shows only a
   function's body, which for a test would leave out its annotated parameters, so `dokkaSamples`
   gives Dokka a copy in which each `class Name {` is `fun Name() {`, and the docs show everything in
-  the class. `./gradlew dokkaGenerate` only warns about a `@sample` it can't resolve:
-  `Unable to resolve a @sample link`.
+  the class. A class declared any other way, such as `internal class Name {`, isn't converted.
+- **`./gradlew dokkaGenerate`,** which CI runs after `build`, fails on any warning from Dokka
+  (`failOnWarning`), such as `Unable to resolve a @sample link` for a class that's misspelled or
+  wasn't converted. A package list Dokka can't download isn't a warning, so a network problem
+  doesn't fail it.
 
 ## Coverage Gate
 

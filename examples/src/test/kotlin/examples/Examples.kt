@@ -3,7 +3,6 @@ package examples
 import assertk.assertThat
 import assertk.assertions.isBetween
 import assertk.assertions.isEqualTo
-import assertk.assertions.isGreaterThan
 import assertk.assertions.isIn
 import assertk.assertions.isLessThan
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
@@ -29,6 +28,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 class IntRangeSource {
 
@@ -412,7 +412,8 @@ class RandomInstantSource {
 
     /**
      * This will generate 10 tests with random Instant values
-     * between one and two hours after the current time, truncated to the minute
+     * between one and two hours after the current time
+     * The current time is truncated to the minute, so a value can be up to a minute early
      */
     @GeneratedParametersTest
     fun testRandomInstantSourceWithOffset(
@@ -424,7 +425,8 @@ class RandomInstantSource {
         )
         value: Instant
     ) {
-        assertThat(value).isGreaterThan(Instant.now())
+        val now = Instant.now()
+        assertThat(value).isBetween(now.plus(59, ChronoUnit.MINUTES), now.plus(2, ChronoUnit.HOURS))
     }
 }
 
