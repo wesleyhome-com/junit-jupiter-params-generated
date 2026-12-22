@@ -17,8 +17,6 @@ val versionString = providers.gradleProperty("version").get()
 version = versionString
 
 repositories {
-    // Use Maven Central for resolving dependencies.
-    mavenLocal()
     mavenCentral()
 }
 tasks.register<Jar>("javadocJar") {
@@ -124,8 +122,6 @@ tasks.withType<JavaCompile>() {
 
 tasks.withType<Javadoc>() {
     options.encoding = "UTF-8"
-
-    setDestinationDir(file("$buildFile/javadoc"))
     if (JavaVersion.current().isJava9Compatible) {
         (options as StandardJavadocDocletOptions).apply {
             addBooleanOption("html5", true)

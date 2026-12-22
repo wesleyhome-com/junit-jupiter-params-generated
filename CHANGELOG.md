@@ -61,6 +61,11 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   Several comments gave the wrong number of tests or called a range's values random. If you copied
   one of these, compare it with the current docs. Every example now runs as a test in each build,
   which also checks the number of tests its comment gives.
+- **The build uses one KSP version and no local Maven repository** (#147). Nothing published changes.
+  The examples ran the annotation processor on KSP 2.3.4, whatever version it was compiled against;
+  both versions now come from the version catalog. The build no longer reads `~/.m2`, so it can't pick
+  up an artifact that only one machine has. A test class of the `extension` module whose name doesn't
+  end in `Test`, which was silently never run, now fails the build unless it's a `*Fixture`.
 
 ## [4.1.3] - 2026-12-16
 

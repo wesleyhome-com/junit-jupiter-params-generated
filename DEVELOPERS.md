@@ -62,6 +62,9 @@ Run from repository root.
 - Prefer behavior-focused tests around tuple generation and invocation output.
 - Cover both Kotlin and Java interop paths for API-facing features.
 - For deterministic behavior claims, add explicit repeatability assertions.
+- In `extension`, end a test class's name in `Test`: the `test` task runs no other class. Nest a
+  fixture, which only a test runs, in that test, or name it `*Fixture`. `TestClassNamesTest` fails on
+  any other class with tests.
 
 ### Examples
 
@@ -311,11 +314,11 @@ own, so they don't take other tests with them, and their tests are skipped on a 
 
 `consumer-tests/kotlin-2.2` is a separate Gradle build: a project's test setup, compiled by Kotlin
 2.2.21. It runs a generated test with a filter, `@ValuesFrom` and a value class, and the annotation
-processor under KSP 2.2.21-2.0.4, the oldest KSP it supports. The processor's own tests run the KSP
-it's compiled against, from the version catalog. `.github/scripts/consumer-smoke-test.sh`
-publishes the three modules with `publishToMavenLocal` into `build/consumer-repository` (through
-`-Dmaven.repo.local`, so `~/.m2` is untouched), then builds and tests that project against them
-twice, with this repository's Gradle wrapper:
+processor under KSP 2.2.21-2.0.4, the oldest KSP it supports. The processor's own tests, and
+`examples`, run the KSP it's compiled against, from the version catalog.
+`.github/scripts/consumer-smoke-test.sh` publishes the three modules with `publishToMavenLocal` into
+`build/consumer-repository` (through `-Dmaven.repo.local`, so `~/.m2` is untouched), then builds and
+tests that project against them twice, with this repository's Gradle wrapper:
 
 - with Spring Boot 4.0.9's dependency management, so it runs on JUnit 6.0.3 and `kotlin-stdlib`
   and `kotlin-reflect` 2.2.21;

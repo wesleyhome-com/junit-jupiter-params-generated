@@ -6,13 +6,12 @@ import java.util.TreeMap
 
 plugins {
     id("buildlogic.kotlin-common-conventions")
-    id("com.google.devtools.ksp") version "2.3.4"
+    alias(libs.plugins.ksp)
 }
 
 dependencies {
     testImplementation(project(":junit-jupiter-params-generated"))
     testImplementation(project(":validation"))
-    testImplementation(project(":${rootProject.name.removeSuffix("-parent")}"))
     testImplementation("com.willowtreeapps.assertk:assertk:0.28.1")
     testRuntimeOnly(libs.junit.jupiter.engine)
     testRuntimeOnly(libs.junit.platform.launcher)
