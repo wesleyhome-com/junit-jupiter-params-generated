@@ -3,7 +3,6 @@ package com.wesleyhome.test.jupiter.generator
 import com.wesleyhome.test.jupiter.provider.BooleanParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.EnumParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
-import java.lang.reflect.Field
 import java.lang.reflect.InaccessibleObjectException
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
@@ -75,26 +74,6 @@ internal object DataProviderRegistry {
                 ?: throw IllegalArgumentException("$source needs a no-argument constructor or must be an object")
         return callWithoutArguments(constructor)
     }
-
-    /**
-     * [KClass.objectInstance] can't read the field of a private object, such as one nested in a test
-     * class, or of a companion object that is private or in a private class.
-     */
-    private fun objectInstance(providerClass: KClass<out ParameterDataProvider<*>>): ParameterDataProvider<*>? =
-        try {
-            providerClass.objectInstance
-        } catch (_: IllegalAccessException) {
-            val field = instanceField(providerClass)
-            field.isAccessible = true
-            field.get(null) as ParameterDataProvider<*>
-        }
-
-    private fun instanceField(objectClass: KClass<*>): Field =
-        if (objectClass.isCompanion) {
-            objectClass.java.declaringClass.getDeclaredField(objectClass.java.simpleName)
-        } else {
-            objectClass.java.getDeclaredField("INSTANCE")
-        }
 
     private fun initializationFailure(source: String, cause: Throwable) =
         IllegalStateException("$source failed to initialize: ${cause.javaClass.simpleName}: ${cause.message}", cause)

@@ -30,6 +30,40 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `IllegalArgumentException` for every invalid pattern; a few, such as `timeFormat = "ppHmm"`, failed
   a value source with a `ClassCastException`. Only tests that already failed change. The annotation
   processor reports the same messages as before.
+- **A suspending test with context parameters fails with the reason and what to do about it** (#213).
+  JUnit can't call a `suspend` test function that has context parameters, whatever its test
+  annotation, so each invocation of such a `@GeneratedParametersTest` failed with only `Unsupported
+  parameter kind: CONTEXT`. It still fails, but now with `@GeneratedParametersTest can't run [...]:
+  JUnit can't call a suspend function that has context parameters. Remove suspend from the test and
+  wrap its body in runBlocking<Unit>.`, with JUnit's exception as its cause. A test that an
+  `InvocationInterceptor` of your own calls in JUnit's place runs as before, and one on a JUnit that
+  learns to call it will run too. The README describes the limitation.
+- **The annotation processor and the test run now agree on what a `@ValuesFrom` reference names**
+  (#126). Each accepted references the other refused, so a build could pass and its test fail, or
+  the reverse. A function in a nested object couldn't be used with the processor at all:
+  `com.example.Fixtures.Dates#ranges` failed the test with `no class named
+  [com.example.Fixtures.Dates]`, and `com.example.Fixtures$Dates#ranges` failed the build. Both now
+  follow the same rule:
+  - **Nested classes** can be written with either `.` or `$`.
+  - **Spaces** around the class and the function are ignored, so `com.example.Fixtures #ranges` works.
+  - **A top-level function** is named by the class its file compiles into: `FixturesKt` for
+    `Fixtures.kt`, or the file's `@file:JvmName`. The processor accepted any class name in the
+    function's package, and the test then failed. It now reports such a reference at compile time,
+    as `no class named [com.example.WrongNameKt]`, or as `no function named [ranges] on OtherKt` if
+    that file exists without the function.
+  - **Functions on an interface of the test class, or on a class enclosing a `@Nested` one,** are now
+    found by the processor too, so you no longer have to name their class. Naming it still works.
+  - **Functions in a private object,** or in a companion object named as a class, such as
+    `com.example.Fixtures.Companion#ranges`, now run. The processor accepted them, but the test
+    failed. If the object's superclass has a companion object with a function of the same name, the
+    test has always used that one. It still does, and the processor now checks that one too.
+  - **A class name in the wrong letter case** is reported as `no class named […]`. On Windows and
+    macOS, whose file systems ignore case, the test failed with a `NoClassDefFoundError` instead.
+
+  References that already worked still use the same functions and generate the same values.
+- **The error for a `@ValuesFrom` function with an unsupported return type names everything that's
+  accepted** (#126). A `Set`, or any other `Iterable`, has always worked, but the message said `must
+  return a List, Sequence or array`. It now says `must return an Iterable, Sequence or array`.
 - **`@WithNull` on a `T & Any` parameter is refused with a message naming the parameter** (#215). A
   definitely non-null type parameter, such as `value: T & Any` in a generic base class or interface,
   was taken to hold null whenever `T` can, so the null invocation failed inside the test method with
@@ -39,15 +73,24 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   as `V : T & Any`, is refused the same way. When a filter applies, the test runs as before, and a null
   the filter lets through fails its own invocation with the same message.
 
-  `T?`, `List<T & Any>?` and a `T` whose bound is nullable still take their null. So does a `T & Any`
-  that Kotlin doesn't check for null: one in a `suspend` test, or one whose `T` has a nullable value
-  class as its bound. A project compiled with `-Xno-param-assertions` has no null check on entry, so a
-  `@WithNull` test on a `T & Any` without a filter could pass there; it's now refused too.
+  `T?`, `List<T & Any>?` and a `T` whose bound is nullable still take their null. So does a type
+  parameter that Kotlin doesn't check for null: any in a `suspend` test, or a `T & Any` whose `T` has a
+  nullable value class as its bound. A project compiled with `-Xno-param-assertions` has no null check
+  on entry, so a `@WithNull` test on a `T & Any` without a filter could pass there; it's now refused
+  too.
 - **`@WithNull` on an interface's `T` isn't refused when a class binds `T` to a non-null type** (#215).
   A test an interface declares with `value: T` was refused in a class such as
   `abstract class Base<V : Any> : Contract<V>`, with `@WithNull cannot be applied to [value]: V cannot
   hold null`, although the interface's method takes the null. It now runs with its null, as it already
   did when `Contract` is an abstract class.
+- **`@WithNull` on a type that isn't nullable runs its null in a `suspend` test again** (#224). 4.1.3
+  broke this: a `suspend` test with `@WithNull` on a `String`, an enum or a `List<String>` passed on
+  4.1.2, and 4.1.3 refused the whole test with `@WithNull cannot be applied to [value]: kotlin.String
+  cannot hold null`. Kotlin doesn't check a suspending function's parameters for null, so the null
+  reaches the test, and it now does so again. A type parameter such as `T : Any`, which 4.1.2 couldn't
+  run at all, takes its null there too. A type that compiles to a primitive, such as `Int` or a value
+  class over `Long`, can't be given a null and is refused as before. Tests that aren't `suspend` don't
+  change.
 
 ### Build and docs
 

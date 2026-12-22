@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ParameterContext
 import org.junit.jupiter.api.extension.ParameterResolver
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext
 import org.junit.jupiter.api.extension.TestTemplateInvocationContext
+import org.junit.platform.commons.JUnitException
 import org.junit.platform.commons.support.ReflectionSupport
 import java.lang.reflect.Method
 
@@ -59,10 +60,22 @@ internal class GeneratedParametersTestInvocationContext(
     ) {
         val arguments = template.compiledArguments(invocationContext.arguments)
         if (arguments == null) {
-            invocation.proceed()
+            proceed(invocation)
         } else {
             invocation.skip()
             ReflectionSupport.invokeMethod(invocationContext.executable, invocationContext.target.orElse(null), *arguments)
+        }
+    }
+
+    /**
+     * Typed by `*`, because JUnit returns `Unit` for a suspending test, not the `Void` it declares, and
+     * Kotlin casts the value of a `try` to its type.
+     */
+    private fun proceed(invocation: InvocationInterceptor.Invocation<*>) {
+        try {
+            invocation.proceed()
+        } catch (failure: JUnitException) {
+            throw template.explained(failure)
         }
     }
 }

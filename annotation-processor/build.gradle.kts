@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":junit-jupiter-params-generated"))
     implementation(libs.ksp.api)
     testImplementation(libs.junit.jupiter.api)
+    testImplementation(libs.junit.platform.testkit)
     testImplementation("com.willowtreeapps.assertk:assertk:0.28.1")
     testImplementation("dev.zacsweers.kctfork:ksp:0.16.0")
     // kctfork bundles an older KSP; it has to match the API version above.
@@ -32,12 +33,12 @@ tasks.jacocoTestCoverageVerification {
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.86".toBigDecimal()
+                minimum = "0.95".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
                 value = "COVEREDRATIO"
-                minimum = "0.67".toBigDecimal()
+                minimum = "0.83".toBigDecimal()
             }
         }
     }

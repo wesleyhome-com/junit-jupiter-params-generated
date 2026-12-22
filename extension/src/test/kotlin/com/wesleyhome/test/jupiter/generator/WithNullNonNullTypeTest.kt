@@ -10,6 +10,8 @@ import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.StringSource
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
 import com.wesleyhome.test.jupiter.annotations.WithNull
+import com.wesleyhome.test.jupiter.annotations.number.IntSource
+import com.wesleyhome.test.jupiter.annotations.number.LongSource
 import com.wesleyhome.test.jupiter.testkit.executeFixture
 import com.wesleyhome.test.jupiter.testkit.executionFailure
 import com.wesleyhome.test.jupiter.testkit.invocationNames
@@ -284,6 +286,31 @@ class WithNullNonNullTypeTest {
     fun testOnATypeParameterWithANonNullValueClassBoundStillGeneratesItsNull() {
         assertThat(invocationNames(UncheckedFixture::class.java, "boundedByANonNullValueClass"))
             .containsExactly("Box(value=a)", "null")
+    }
+
+    /** Kotlin doesn't check a suspending function's parameters, so the null reaches the test, which passes. */
+    @Test
+    fun testOnANonNullTypeInASuspendingTestStillGeneratesItsNull() {
+        Received.values.clear()
+        assertThat(invocationNames(SuspendingFixture::class.java, "onString")).containsExactly("a", "null")
+        assertThat(Received.values).containsExactly("a", null)
+        assertThat(invocationNames(SuspendingFixture::class.java, "onEnum")).containsExactly("ONE", "null")
+        assertThat(invocationNames(SuspendingFixture::class.java, "onValueClass")).containsExactly("AnyBox(value=a)", "null")
+        assertThat(invocationNames(SuspendingFixture::class.java, "onBoundedT")).containsExactly("a", "null")
+        assertThat(invocationNames(SuspendingFixture::class.java, "onInheritedString")).containsExactly("a", "null")
+        assertThat(invocationNames(SuspendingFixture::class.java, "onInheritedT")).containsExactly("a", "null")
+    }
+
+    @Test
+    fun testANullAFilterKeepsReachesASuspendingTest() {
+        assertThat(invocationNames(SuspendingFixture::class.java, "filteredIn")).containsExactly("a", "null")
+    }
+
+    /** The compiled method takes an `int` or a `long`, so there is no null to pass it. */
+    @Test
+    fun testOnATypeThatCompilesToAPrimitiveInASuspendingTestIsRefused() {
+        assertRefused(SuspendingFixture::class.java, "onInt", "int")
+        assertRefused(SuspendingFixture::class.java, "onValueClassOverAPrimitive", "long")
     }
 
     private fun assertRefused(fixture: Class<*>, methodName: String, type: String) {
@@ -566,6 +593,59 @@ class WithNullNonNullTypeTest {
 
             @JvmStatic
             fun boxes(): List<DefinitelyNonNullBox<String>> = listOf(DefinitelyNonNullBox("a"))
+        }
+    }
+
+    interface SuspendingInterface<S : Any> {
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun onInheritedString(@WithNull @StringSource(["a"]) value: String) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun onInheritedT(@WithNull @StringSource(["a"]) value: S) {
+        }
+    }
+
+    abstract class SuspendingContract<T : Any> : SuspendingInterface<T> {
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun onBoundedT(@WithNull @StringSource(["a"]) value: T) {
+        }
+    }
+
+    enum class Choice { ONE }
+
+    class SuspendingFixture : SuspendingContract<String>() {
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun onString(@WithNull @StringSource(["a"]) value: String) {
+            Received.values += value
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun onEnum(@WithNull value: Choice) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun onValueClass(@WithNull @ValuesFrom("anyBoxes") value: AnyBox) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        suspend fun filteredIn(@WithNull @StringSource(["a"]) value: String) {
+        }
+
+        @GeneratedParametersTest
+        suspend fun onInt(@WithNull @IntSource([1]) value: Int) {
+        }
+
+        @GeneratedParametersTest
+        suspend fun onValueClassOverAPrimitive(@WithNull @LongSource([1]) value: Money) {
+        }
+
+        companion object {
+            @JvmStatic
+            fun filteredIn_filter(value: String?): Boolean = true
+
+            @JvmStatic
+            fun anyBoxes(): List<AnyBox> = listOf(AnyBox("a"))
         }
     }
 

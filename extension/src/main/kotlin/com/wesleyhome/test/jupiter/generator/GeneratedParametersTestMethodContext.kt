@@ -155,10 +155,11 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         return withNull || parameter.type.isMarkedNullable
     }
 
-    /** Kotlin doesn't check a suspending function's parameters, so a `T & Any` there takes its null. */
+    /** Kotlin doesn't check a suspending function's parameters, so the null reaches it whatever their types. */
     private fun KFunction<*>.refusesNullAt(valueIndex: Int): Boolean {
+        if (isSuspend) return false
         val type = asDeclared().valueParameters[valueIndex].type
-        return type.refusesNull() || !isSuspend && type.isDefinitelyNonNull()
+        return type.refusesNull() || type.isDefinitelyNonNull()
     }
 
     /**

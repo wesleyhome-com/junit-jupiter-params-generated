@@ -10,7 +10,24 @@ import org.junit.jupiter.api.Test
 @JvmInline
 value class Cents(val value: Long)
 
+fun topLevelPrices(): List<Cents> = listOf(Cents(300))
+
+object Catalog {
+    object Sale {
+        fun prices(): List<Cents> = listOf(Cents(50))
+    }
+}
+
 class Kotlin22ConsumerTest {
+
+    @GeneratedParametersTest(name = "{arguments}")
+    fun namedClasses(
+        @ValuesFrom("consumer.Kotlin22ConsumerTestKt#topLevelPrices") topLevel: Cents,
+        @ValuesFrom("consumer.Catalog.Sale#prices") nested: Cents,
+        @ValuesFrom("consumer.Catalog\$Sale#prices") nestedAsTheJvmNamesIt: Cents
+    ) {
+        assertEquals(listOf(300L, 50L, 50L), listOf(topLevel, nested, nestedAsTheJvmNamesIt).map { it.value })
+    }
 
     @GeneratedParametersTest(name = "{arguments}")
     fun order(@IntRangeSource(min = 1, max = 3) quantity: Int, @ValuesFrom("prices") price: Cents) {
