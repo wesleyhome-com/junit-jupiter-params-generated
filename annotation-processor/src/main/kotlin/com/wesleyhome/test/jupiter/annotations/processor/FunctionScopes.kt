@@ -2,6 +2,7 @@ package com.wesleyhome.test.jupiter.annotations.processor
 
 import com.google.devtools.ksp.findActualType
 import com.google.devtools.ksp.getDeclaredFunctions
+import com.google.devtools.ksp.isPrivate
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
@@ -11,22 +12,40 @@ import com.google.devtools.ksp.symbol.Origin
 
 /**
  * The classes the extension looks for a function in, nearest first: [type] with its superclasses, then
- * its interfaces, then the same for each class enclosing it. The order has to stay the one in the
- * extension's `StaticFunctions.kt`, since the nearest class with a function of the name is the one used.
+ * its interfaces, then the same for each class enclosing it.
  */
 internal fun scopesOf(type: KSClassDeclaration): Sequence<KSClassDeclaration> =
     enclosingClassesOf(type).flatMap { supertypesOf(it) }
 
-/** What can be called before the test instance exists: Java statics, object members, companion members. */
-internal fun callableFunctions(type: KSClassDeclaration): Sequence<KSFunctionDeclaration> {
+/**
+ * What can be called before the test instance exists, one group for each class that can have it. The
+ * order has to stay the one in the extension's `StaticFunctions.kt`, since the first group with a
+ * function of the name is the one used. That's why the members of an object the extension can't read
+ * directly come last, after those of its supertypes.
+ */
+internal fun callableFunctions(type: KSClassDeclaration): Sequence<Sequence<KSFunctionDeclaration>> =
+    scopesOf(type).map { callableIn(it) } +
+        sequenceOf(if (type.isHiddenObject()) type.getDeclaredFunctions() else emptySequence())
+
+/** Static methods, an object's members and a companion's members. */
+private fun callableIn(type: KSClassDeclaration): Sequence<KSFunctionDeclaration> {
     val companion = type.declarations
         .filterIsInstance<KSClassDeclaration>()
         .filter { it.isCompanionObject }
         .flatMap { it.getDeclaredFunctions() }
     val own = type.getDeclaredFunctions()
-        .filter { type.classKind == ClassKind.OBJECT || Modifier.JAVA_STATIC in it.modifiers }
+        .filter { (type.classKind == ClassKind.OBJECT && !type.isHiddenObject()) || it.isStaticIn(type) }
     return own + companion
 }
+
+/** A private object's `INSTANCE` can't be read without forcing access, and a companion has none. */
+private fun KSClassDeclaration.isHiddenObject(): Boolean =
+    classKind == ClassKind.OBJECT && (isCompanionObject || isPrivate())
+
+/** `@JvmStatic` in a companion object makes the static method in the class around it. */
+private fun KSFunctionDeclaration.isStaticIn(type: KSClassDeclaration): Boolean =
+    Modifier.JAVA_STATIC in modifiers ||
+        (!type.isCompanionObject && annotations.any { it.shortName.asString() == JvmStatic::class.simpleName })
 
 private fun enclosingClassesOf(type: KSClassDeclaration): Sequence<KSClassDeclaration> =
     generateSequence(type) { nested -> (nested.parentDeclaration as? KSClassDeclaration)?.takeIf { nested.isInner() } }

@@ -79,7 +79,8 @@ class ValuesFromResolutionTest {
         assertResolves(
             "fixtures.Price\$Tag#ints" to "20",
             "fixtures.Price\$Tag.In\$ner#ints" to "21",
-            "fixtures.Price\$Tag\$In\$ner#ints" to "21"
+            "fixtures.Price\$Tag\$In\$ner#ints" to "21",
+            "fixtures.Price\$Tag.In#ints" to "22"
         )
     }
 
@@ -132,6 +133,70 @@ class ValuesFromResolutionTest {
         assertResolves("fixtures.Owner#setOfInts" to "41")
         assertRefused(
             "fixtures.Owner#oneInt" to "[oneInt] must return an Iterable, Sequence or array, but returns Int"
+        )
+    }
+
+    @Test
+    fun testAnObjectWithAFunctionItsSuperclassHasToo() {
+        assertResolves(
+            "fixtures.Hidden#ints" to "60",
+            "fixtures.Hidden#names" to "61",
+            "fixtures.WithDerivedCompanion.Companion#ints" to "60",
+            "fixtures.PublicObject#names" to "62",
+            "fixtures.InternalObject#names" to "63",
+            "fixtures.Shell.ProtectedObject#names" to "64",
+            "fixtures.PrivateShell.PublicObject#names" to "65"
+        )
+        assertRefused(
+            "fixtures.Hidden#moreNames" to "[moreNames] returns String values, but [value] is Int",
+            "fixtures.WithDerivedCompanion.Companion#names" to "[names] returns String values, but [value] is Int",
+            "fixtures.WithDerivedCompanion#ints" to "[ints] returns String values, but [value] is Int",
+            "fixtures.PublicObject#ints" to "[ints] returns String values, but [value] is Int"
+        )
+    }
+
+    @Test
+    fun testAStaticOverloadInAPrivateObjectIsFoundBeforeItsOtherFunctions() {
+        assertRefused(
+            "fixtures.Hidden#overloaded" to "[overloaded] must take no arguments, but takes 1",
+            "library.PrivateLibraryOwner#overloaded" to "[overloaded] must take no arguments, but takes 1"
+        )
+    }
+
+    @Test
+    fun testTheHiddenClassOfOneFileInAMultifileClass() {
+        assertResolves(
+            "fixtures.Merged__OnePartKt#inOnePart" to "6",
+            "fixtures.Merged__AnotherPartKt#inAnotherPart" to "7",
+            "fixtures.Merged___1_more_partKt#inAnOddlyNamedPart" to "9",
+            "library.LibraryMerged__LibraryPartKt#mergedLibraryInts" to "3"
+        )
+        assertRefused(
+            "fixtures.Merged__OnePartKt#inAnotherPart" to
+                "no function named [inAnotherPart] on Merged__OnePartKt or its companion object",
+            "fixtures.Merged__MissingKt#inOnePart" to "no class named [fixtures.Merged__MissingKt]",
+            "fixtures.ContextKt__ContextKt#topLevel" to "no class named [fixtures.ContextKt__ContextKt]",
+            "fixtures.Double#underscored" to "no class named [fixtures.Double]"
+        )
+    }
+
+    /** A file system that ignores letter case, as Windows and macOS have, finds a file for some of these. */
+    @Test
+    fun testAClassNameHasToMatchInLetterCase() {
+        assertResolves("fixtures.Shelf.Dates#ints" to "70")
+        assertRefused(
+            "fixtures.Outer.nested#ints" to "no class named [fixtures.Outer.nested]",
+            "fixtures.outer#ints" to "no class named [fixtures.outer]",
+            "fixtures.contextKt#topLevel" to "no class named [fixtures.contextKt]",
+            "library.LibraryOwner.nested#ints" to "no class named [library.LibraryOwner.nested]"
+        )
+    }
+
+    @Test
+    fun testAnInstanceFunctionNamedWithSpaces() {
+        assertRefused(
+            "fixtures.InstanceOnly# spaced " to "[spaced] $INSTANCE_FUNCTION",
+            "fixtures.InstanceOnly# plain " to "[plain] $INSTANCE_FUNCTION"
         )
     }
 
@@ -188,6 +253,10 @@ class ValuesFromResolutionTest {
     }
 
     private companion object {
+        const val INSTANCE_FUNCTION =
+            "must be static or declared in an object or companion object, because values are generated before " +
+                "the test instance exists"
+
         val FIXTURES: List<SourceFile> = listOf(
             SourceFile.kotlin(
                 "Context.kt",
@@ -202,6 +271,11 @@ class ValuesFromResolutionTest {
                     fun setOfInts(): Set<Int> = setOf(41)
                     fun oneInt(): Int = 1
                     fun ` spaced `(): List<Int> = listOf(42)
+                }
+
+                class InstanceOnly {
+                    fun ` spaced `(): List<Int> = listOf(1)
+                    fun plain(): List<Int> = listOf(1)
                 }
 
                 private object PrivateOwner {
@@ -235,6 +309,10 @@ class ValuesFromResolutionTest {
                 object `Price${'$'}Tag` {
                     fun ints(): List<Int> = listOf(20)
 
+                    object In {
+                        fun ints(): List<Int> = listOf(22)
+                    }
+
                     object `In${'$'}ner` {
                         fun ints(): List<Int> = listOf(21)
                     }
@@ -254,6 +332,69 @@ class ValuesFromResolutionTest {
                 }
                 """.trimIndent()
             ),
+            SourceFile.kotlin(
+                "Derived.kt",
+                """
+                package fixtures
+
+                open class Base {
+                    companion object {
+                        fun ints(): List<Int> = listOf(60)
+                        fun names(): List<String> = listOf("the superclass's")
+                        fun moreNames(): List<String> = listOf("the superclass's")
+                    }
+                }
+
+                private object Hidden : Base() {
+                    fun ints(): List<String> = listOf("its own")
+                    @JvmStatic fun names(): List<Int> = listOf(61)
+                    fun moreNames(): List<Int> = listOf(1)
+                    @JvmStatic fun overloaded(count: Int): List<Int> = List(count) { it }
+                    fun overloaded(): List<Int> = listOf(1)
+                }
+
+                class WithDerivedCompanion {
+                    companion object : Base() {
+                        @JvmStatic fun ints(): List<String> = listOf("its own")
+                        fun names(): List<Int> = listOf(1)
+                    }
+                }
+
+                object PublicObject : Base() {
+                    fun ints(): List<String> = listOf("its own")
+                    fun names(): List<Int> = listOf(62)
+                }
+
+                internal object InternalObject : Base() {
+                    fun names(): List<Int> = listOf(63)
+                }
+
+                open class Shell {
+                    protected object ProtectedObject : Base() {
+                        fun names(): List<Int> = listOf(64)
+                    }
+                }
+
+                private class PrivateShell {
+                    object PublicObject : Base() {
+                        fun names(): List<Int> = listOf(65)
+                    }
+                }
+                """.trimIndent()
+            ),
+            SourceFile.kotlin(
+                "Shelf.kt",
+                "package fixtures\n\nclass Shelf {\n    object Dates { fun ints(): List<Int> = listOf(70) }\n}"
+            ),
+            SourceFile.kotlin(
+                "ShelfPackage.kt",
+                "package fixtures.shelf\n\nobject Dates { fun ints(): List<String> = listOf(\"another package's\") }"
+            ),
+            SourceFile.kotlin(
+                "1-more.part.kt",
+                "@file:JvmName(\"Merged\")\n@file:JvmMultifileClass\npackage fixtures\n\nfun inAnOddlyNamedPart(): List<Int> = listOf(9)"
+            ),
+            SourceFile.kotlin("Double__underscore.kt", "package fixtures\n\nfun underscored(): List<Int> = listOf(1)"),
             SourceFile.kotlin("Properties.kt", "package fixtures\n\nval ints: List<Int> = listOf(1)"),
             SourceFile.kotlin("file-with-dashes.kt", "package fixtures\n\nfun dashed(): List<Int> = listOf(4)"),
             SourceFile.kotlin(
@@ -265,7 +406,7 @@ class ValuesFromResolutionTest {
                 "@file:JvmName(\"Merged\")\n@file:JvmMultifileClass\npackage fixtures\n\nfun inOnePart(): List<Int> = listOf(6)"
             ),
             SourceFile.kotlin(
-                "AnotherPart.kt",
+                "anotherPart.kt",
                 "@file:JvmName(\"Merged\")\n@file:JvmMultifileClass\npackage fixtures\n\nfun inAnotherPart(): List<Int> = listOf(7)"
             ),
             SourceFile.kotlin(

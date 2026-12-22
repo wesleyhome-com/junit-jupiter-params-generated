@@ -42,7 +42,7 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         val function = reference.findFunction { name ->
             findOverloads(owner, name).flatten().minByOrNull { it.method.parameterCount }
         } ?: throw InvalidValuesFromException(
-            if (hasInstanceFunction(owner, reference.functionName)) {
+            if (reference.findFunction { name -> name.takeIf { hasInstanceFunction(owner, it) } } != null) {
                 reference.instanceFunction()
             } else {
                 reference.missingFunction(owner.simpleName)
@@ -75,7 +75,13 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
             Class.forName(binaryName, true, classLoader)
         } catch (_: ClassNotFoundException) {
             null
+        } catch (e: NoClassDefFoundError) {
+            if (e.isForWrongLetterCaseOf(binaryName)) null else throw e
         }
+
+    /** A file system that ignores letter case has a file for `Outer$nested`, though it holds `Outer$Nested`. */
+    private fun NoClassDefFoundError.isForWrongLetterCaseOf(binaryName: String): Boolean =
+        message.orEmpty().startsWith("${binaryName.replace('.', '/')} (wrong name: ")
 
     private fun checkDeclaredType(method: Method, testParameter: TestParameter, reference: ValuesFromReference) {
         val returnType = method.returnType

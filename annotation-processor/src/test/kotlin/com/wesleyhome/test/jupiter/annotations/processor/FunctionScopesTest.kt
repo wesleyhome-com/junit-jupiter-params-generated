@@ -42,6 +42,23 @@ class FunctionScopesTest {
     }
 
     @Test
+    fun testTheNearestClassWithTheNameIsUsedEvenIfItsFunctionTakesArguments() {
+        assertFails(
+            """
+            class Outer {
+                @Nested inner class Inner : InnerBase() {
+                    @GeneratedParametersTest fun test(@ValuesFrom("ofBoth") value: Int) {}
+                }
+                companion object { fun ofBoth(): List<Int> = listOf(1) }
+            }
+            open class InnerBase { companion object { fun ofBoth(count: Int): List<Int> = List(count) { it } } }
+            """,
+            "Outer\$Inner",
+            "@ValuesFrom(\"ofBoth\") on [value]: [ofBoth] must take no arguments, but takes 1"
+        )
+    }
+
+    @Test
     fun testAClassNestedWithoutInnerDoesNotUseItsEnclosingClass() {
         assertFails(
             """

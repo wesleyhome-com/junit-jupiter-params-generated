@@ -8,3 +8,10 @@ object LibraryOwner {
         fun ints(): List<Int> = listOf(2)
     }
 }
+
+private object PrivateLibraryOwner {
+    @JvmStatic
+    fun overloaded(count: Int): List<Int> = List(count) { it }
+
+    fun overloaded(): List<Int> = listOf(5)
+}

@@ -47,7 +47,10 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
     found by the processor too, so you no longer have to name their class. Naming it still works.
   - **Functions in a private object,** or in a companion object named as a class, such as
     `com.example.Fixtures.Companion#ranges`, now run. The processor accepted them, but the test
-    failed.
+    failed. If the object's superclass has a companion object with a function of the same name, the
+    test has always used that one. It still does, and the processor now checks that one too.
+  - **A class name in the wrong letter case** is reported as `no class named […]`. On Windows and
+    macOS, whose file systems ignore case, the test failed with a `NoClassDefFoundError` instead.
 
   References that already worked still use the same functions and generate the same values.
 - **The error for a `@ValuesFrom` function with an unsupported return type names everything that's

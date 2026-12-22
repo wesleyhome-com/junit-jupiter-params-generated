@@ -5,6 +5,7 @@ import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
+import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -12,6 +13,7 @@ import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.validation.ValuesFromReference
+import java.util.Locale
 
 /**
  * Applies the checks the extension makes when the test runs, so a misnamed or mistyped function
@@ -52,12 +54,14 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
     }
 
     private fun lookUpInClass(owner: KSClassDeclaration, reference: ValuesFromReference): Lookup {
-        nearest(reference, scopesOf(owner).map { callableFunctions(it) })?.let { return Lookup.Found(it) }
-        val instanceFunction = scopesOf(owner)
-            .flatMap { it.getDeclaredFunctions() }
-            .any { it.simpleName.asString() == reference.functionName }
+        nearest(reference, callableFunctions(owner))?.let { return Lookup.Found(it) }
+        val instanceFunction = nearest(reference, scopesOf(owner).map { it.getDeclaredFunctions() })
         return Lookup.Problem(
-            if (instanceFunction) reference.instanceFunction() else reference.missingFunction(owner.simpleName.asString())
+            if (instanceFunction != null) {
+                reference.instanceFunction()
+            } else {
+                reference.missingFunction(owner.simpleName.asString())
+            }
         )
     }
 
@@ -70,10 +74,6 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
             ?: Lookup.Problem(reference.missingFunction(binaryName.substringAfterLast('.')))
     }
 
-    /**
-     * For a `@file:JvmMultifileClass` compiled in another module, KSP names the class of the one file,
-     * `Name__FileKt`, rather than the `Name` that callers see.
-     */
     @OptIn(KspExperimental::class)
     private fun topLevelCallablesOf(fileClass: String): List<KSDeclaration> =
         resolver.getDeclarationsFromPackage(fileClass.substringBeforeLast('.', "")).filter { declaration ->
@@ -82,8 +82,27 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
                 is KSPropertyDeclaration -> resolver.getOwnerJvmClassName(declaration)
                 else -> null
             }
-            owner != null && (owner == fileClass || owner.startsWith("${fileClass}__"))
+            owner != null && (owner == fileClass || isPartOfMultifileClass(declaration.containingFile, owner, fileClass))
         }.toList()
+
+    /**
+     * A `@file:JvmMultifileClass` compiles into `Name`, which callers see, and a hidden `Name__FileKt`
+     * for each file, which a reference can name too. KSP gives `Name` as the owner of a function in
+     * this module's [file], and `Name__FileKt` as the owner of another module's.
+     */
+    private fun isPartOfMultifileClass(file: KSFile?, owner: String, fileClass: String): Boolean =
+        if (file == null) {
+            owner.startsWith("${fileClass}__")
+        } else {
+            file.annotations.any { it.shortName.asString() == JvmMultifileClass::class.simpleName } &&
+                fileClass == "${owner}__${defaultClassNameOf(file)}"
+        }
+
+    private fun defaultClassNameOf(file: KSFile): String {
+        val name = file.fileName.substringBeforeLast('.').replace(Regex("[^\\p{L}\\p{Digit}]"), "_")
+        val start = if (Character.isJavaIdentifierStart(name.first())) name.take(1).uppercase(Locale.ENGLISH) else "_${name.first()}"
+        return start + name.drop(1) + "Kt"
+    }
 
     /**
      * KSP finds a class by its Kotlin name, and a `$` in the JVM's may separate a nested class or be
