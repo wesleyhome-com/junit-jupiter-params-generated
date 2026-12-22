@@ -797,6 +797,64 @@ Practical guidance:
 - Prefer smaller random `size` values.
 - Split high-cardinality tests into targeted suites.
 
+## Parallel Execution
+
+Generated tests run under JUnit's own
+[parallel execution](https://docs.junit.org/current/writing-tests/parallel-execution.html). The library needs no
+settings for it:
+
+```properties
+# junit-platform.properties
+junit.jupiter.execution.parallel.enabled=true
+junit.jupiter.execution.parallel.mode.default=concurrent
+```
+
+The invocations of one generated test then run concurrently with each other, not only with other tests. They have the
+same names and values as in a sequential run, but start and finish in any order.
+
+To choose tests one by one, leave out `mode.default` and put `@Execution(ExecutionMode.CONCURRENT)` on a class or a
+test. `parallel.enabled=true` is still needed. In a class with the `PER_CLASS` lifecycle or a `MethodOrderer`, tests
+need that annotation even with `mode.default=concurrent`, or they run one at a time.
+
+### What Has to Be Thread-Safe
+
+- **Custom providers:** one instance serves every test in the JVM that uses its annotation, and several tests can call
+  it at once. Keep it stateless, or make it thread-safe.
+- **`@ValuesFrom` functions:** each runs before its test's first invocation, once for every parameter that names it.
+  Tests that share a function can call it at once.
+- **Filters:** one test calls its filters from a single thread. With `CARTESIAN`, that can be while earlier invocations
+  of the same test are running; with `PAIRWISE`, it's before the first one. Tests that share a filter can call it at
+  once.
+- **Generated values:** each invocation gets its own combination, but the values in it are created once and shared by
+  every invocation that uses them. Don't change a mutable one, such as an array from a `@ValuesFrom` function.
+- **Test bodies:** JUnit's usual rules apply.
+
+### Library Settings
+
+These work as they do in a sequential run:
+
+- The [invocation ceiling](#parameter-combinations) applies to each test separately, and is checked before any of its
+  invocations run.
+- [Report entries](#report-entries) are the same, one summary for each test and, if they're turned on, the values of
+  each invocation. Only their order varies.
+- The [fixed clock](#offset-bounds-need-a-fixed-clock) and its zone give every test the same time.
+
+### Tests That Mostly Wait
+
+By default, JUnit aims to run as many tests at once as there are processors. Tests that spend their time waiting for
+HTTP, a database or a sleep can run more at once than that:
+
+```properties
+junit.jupiter.execution.parallel.config.strategy=fixed
+junit.jupiter.execution.parallel.config.fixed.parallelism=64
+```
+
+Tests that keep a processor busy gain nothing from more threads than processors.
+
+JUnit has no setting to run tests on virtual threads, as of 6.1.3, and this library can't add one, because JUnit's
+engine schedules the invocations. JUnit [decided against it for now](https://github.com/junit-team/junit-framework/issues/3442),
+and may look at it again once it requires Java 21 or later.
+
 ## Why Not `@MethodSource`?
 
 | Concern | `@MethodSource` | Generated Sources |

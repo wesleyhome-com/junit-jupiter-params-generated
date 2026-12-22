@@ -109,6 +109,12 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   both versions now come from the version catalog. The build no longer reads `~/.m2`, so it can't pick
   up an artifact that only one machine has. A test class of the `extension` module whose name doesn't
   end in `Test`, which was silently never run, now fails the build unless it's a `*Fixture`.
+- **The README covers parallel execution** (#155). Generated tests run under JUnit's parallel
+  execution, but nothing said so. A new "Parallel Execution" section covers how to turn it on, what
+  has to be thread-safe, and how to run more tests at once than there are processors. One thing to
+  check if you already use it: a mutable value from a `@ValuesFrom` function is shared by every
+  invocation that uses it. Each build now also runs generated tests in parallel, and fails unless
+  they match a sequential run.
 
 ## [4.1.3] - 2026-12-16
 
