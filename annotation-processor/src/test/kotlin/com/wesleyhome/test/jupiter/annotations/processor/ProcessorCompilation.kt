@@ -1,5 +1,6 @@
 package com.wesleyhome.test.jupiter.annotations.processor
 
+import com.google.devtools.ksp.processing.SymbolProcessorProvider
 import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
@@ -26,11 +27,21 @@ internal fun processorErrors(sources: List<SourceFile>): List<String> {
 }
 
 /** Compiles [source] through the processor and returns the warnings KSP reports, without their location. */
+internal fun processorWarnings(source: String): List<String> =
+    processed(listOf(SourceFile.kotlin("Sample.kt", source))).warnings
+
+/** The [warnings] KSP reported, without their location, and the classes the same build compiled. */
+internal class ProcessedSources(val warnings: List<String>, val classLoader: ClassLoader)
+
+/** Compiles [sources] through the processor, along with any [others]. */
 @OptIn(ExperimentalCompilerApi::class)
-internal fun processorWarnings(source: String): List<String> {
-    val result = compiledWithProcessor(listOf(SourceFile.kotlin("Sample.kt", source)))
+internal fun processed(sources: List<SourceFile>, vararg others: SymbolProcessorProvider): ProcessedSources {
+    val result = compiledWithProcessor(sources, *others)
     check(result.exitCode == KotlinCompilation.ExitCode.OK) { result.messages }
-    return result.messages.lines().filter { it.startsWith("w: [ksp] ") }.map { it.replaceFirst(WARNING_LOCATION, "") }
+    val warnings = result.messages.lines()
+        .filter { it.startsWith("w: [ksp] ") }
+        .map { it.replaceFirst(WARNING_LOCATION, "") }
+    return ProcessedSources(warnings, result.classLoader)
 }
 
 /** Compiles [sources] without the processor, so that a test the processor refuses can still be run. */
@@ -42,9 +53,12 @@ internal fun compiledWithoutProcessor(sources: List<SourceFile>): ClassLoader {
 }
 
 @OptIn(ExperimentalCompilerApi::class)
-private fun compiledWithProcessor(sources: List<SourceFile>): JvmCompilationResult =
+private fun compiledWithProcessor(
+    sources: List<SourceFile>,
+    vararg others: SymbolProcessorProvider
+): JvmCompilationResult =
     compilationOf(sources).apply {
-        configureKsp { symbolProcessorProviders += AnnotationProcessorProvider() }
+        configureKsp { symbolProcessorProviders += listOf(AnnotationProcessorProvider(), *others) }
     }.compile()
 
 @OptIn(ExperimentalCompilerApi::class)

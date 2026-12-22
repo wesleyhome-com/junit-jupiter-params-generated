@@ -382,11 +382,31 @@ fun prices(...)
 - Filtering reduces what *runs*, not what is *generated*, so the invocation ceiling still applies to
   the full product and `generated.invocations` still reports it.
 
-The annotation processor warns about any `*_filter` method that matches no test in its class, so
-renaming a test cannot silently leave its rule unused. It only compares a class's filters with the
-tests that class declares. So for now, a class that declares generated tests of its own also gets
-this warning for a filter written for a test it doesn't declare: one it inherits, or one in a
-`@Nested` class.
+A filter that no test uses is ignored without a word when the tests run, so the annotation processor
+warns about it, and says what to change:
+
+```text
+[old_filter] looks like a filter, but there's no @GeneratedParametersTest named [old] that would use it, so it filters nothing. Rename it after the test it filters, such as [renamed_filter], or add filters = ["old_filter"] to that test.
+[ordered_filter] looks like a filter for [ordered] in OrderTest, but filters for that test aren't looked for where it's declared, so it filters nothing. Move it to the companion object of OrderTest.
+```
+
+So renaming a test, in its class or in a base class, doesn't silently leave its filters unused, and
+neither does writing one as a top-level function or in another object. The processor only warns when
+the function is clearly meant as a filter:
+
+- It returns `Boolean`, and all its parameters are parameters of one test, by name and type.
+- It's named after that test but declared where the test doesn't look. Or it's declared where the test
+  does look, and its name ends in `_filter` or it's one of several named `<something>_filter_<rule>`.
+- Its name appears nowhere else in its file. A function that's called there is a helper.
+
+It also stays quiet when it can't see every test that could use the function. A subclass in another
+file or module could have the test for a filter of an open Kotlin class, an interface, or a Java class
+that's `public` or `protected` and not `final`, so those get no warning. A package-private Java class
+does, if none of its subclasses in the package has such a test. In an incremental build, removing that
+test from a subclass in another file gives the warning only once the filter's own file is compiled
+again. If a compiler plugin, such as Kotlin's Spring plugin, is what opens a class, declare it `open`
+yourself: the processor doesn't see what the plugin does, and would warn about a filter for a
+subclass's test.
 
 ## Invocation Display Names
 

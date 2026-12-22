@@ -82,6 +82,27 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   or for a `List<T>`. When it depends on what a subclass binds, as with `Int` values for the `T` of a
   `Contract<String>`, the build passes and the test reports the mismatch when it runs, as it does
   without the processor.
+- **The annotation processor warns about the filters that no test uses, and only those** (#125). It
+  compared any function with `_filter` in its name with the tests of the class it's in, so it warned
+  about filters that do apply, and said nothing about many that are ignored. It now looks for a test's
+  filters where the test run does. How tests run doesn't change.
+  - **No longer warned about:** a filter listed in `filters = [...]`; one for a test that's inherited,
+    in a `@Nested` class or in a subclass; a test with a name like `discount_filter_applies`; and
+    helpers, such as `is_filter_enabled()`, or an `apply_filter` that's called in the same file.
+  - **Now warned about:** filters the test run ignores without a word, so the test runs every
+    combination. That's one left behind when a test was renamed in a base class or a `@Nested` class,
+    if the filter's class has no generated tests of its own. And it's one named after a test in the
+    same file but declared where the test doesn't look: as a top-level function, in an `object` or
+    another class, or in a class around the test's that isn't linked to it by `inner`. If your build
+    treats KSP's warnings as errors, such a filter now fails it.
+  - **What to do:** the warning now names the test, and what to rename, move or list. The old one
+    suggested `filters = [...]` even where that couldn't work, or was already there. Once the filter
+    applies, the test runs fewer combinations. If the function isn't a filter, give it a name without
+    `_filter`.
+  - **Where it can't tell, it stays quiet,** including in a few places it used to warn. A test in
+    another file or module could be using a filter of an open class, an interface or a public Java
+    class that isn't `final`. A single `<something>_filter_<rule>` that's named after no test could be
+    a helper. The README lists what the processor looks for.
 - **`@WithNull` on a `T & Any` parameter is refused with a message naming the parameter** (#215). A
   definitely non-null type parameter, such as `value: T & Any` in a generic base class or interface,
   was taken to hold null whenever `T` can, so the null invocation failed inside the test method with
