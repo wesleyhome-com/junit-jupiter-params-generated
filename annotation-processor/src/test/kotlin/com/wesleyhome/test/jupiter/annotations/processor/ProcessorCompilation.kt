@@ -5,8 +5,8 @@ import com.tschuchort.compiletesting.SourceFile
 import com.tschuchort.compiletesting.configureKsp
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 
-/** Followed by `<path>:<line>: <message>`. */
-private const val KSP_ERROR = "e: [ksp] "
+/** What KSP, the Kotlin compiler and the Java compiler put before an error's message. */
+private val ERROR_LOCATION = Regex("^(e: \\[ksp] .*?: |e: file:.*?:\\d+:\\d+ |error: .*?: error: )")
 
 /** Compiles [source] through the processor and returns the errors a build reports, without their location. */
 internal fun processorErrors(source: String): List<String> =
@@ -18,8 +18,8 @@ internal fun processorErrors(sources: List<SourceFile>): List<String> {
         configureKsp { symbolProcessorProviders += AnnotationProcessorProvider() }
     }.compile()
     val errors = result.messages.lines()
-        .filter { it.startsWith("e: ") && it != "e: Error occurred in KSP, check log for detail" }
-        .map { if (it.startsWith(KSP_ERROR)) it.removePrefix(KSP_ERROR).substringAfter(": ") else it }
+        .filter { (it.startsWith("e: ") || it.startsWith("error: ")) && it != "e: Error occurred in KSP, check log for detail" }
+        .map { it.replaceFirst(ERROR_LOCATION, "") }
     check(errors.isNotEmpty() || result.exitCode == KotlinCompilation.ExitCode.OK) { result.messages }
     return errors
 }
