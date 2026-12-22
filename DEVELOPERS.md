@@ -395,6 +395,38 @@ The `floor-versions` job of the same workflows runs `./gradlew check -PkotlinRun
 Renovate leaves `consumer-tests` alone: its versions are the oldest this library supports, and
 raising them would stop testing those. Raise them only when a major release raises the minimums.
 
+## JUnit Versions
+
+The library supports JUnit 6 from 6.0.3 on. The tests run on:
+
+- **the version catalog's JUnit,** in every build;
+- **6.0.3, the oldest supported,** in the `floor-versions` job of pull request and `main` builds;
+- **the newest JUnit 6 release,** milestones and release candidates included, in
+  `upcoming-junit.yml`, every Monday. It isn't a pull request check, so a change in JUnit can't
+  block one.
+
+`JUnitVersionTest` fails if they run on any other version than the one asked for.
+
+`upcoming-junit.yml` runs `.github/scripts/upcoming-junit.sh pick`, which takes the newest version
+Maven Central lists for `org.junit:junit-bom` in the version catalog's major version. When that's
+the catalog's own version, the run passes without running the tests, and its summary says so. A
+listing that can't be fetched, or that lacks the catalog's version, fails the run.
+
+- **Start it by hand** with **Test the upcoming JUnit release** in the Actions tab, or on a branch
+  with `gh workflow run upcoming-junit.yml --ref <branch>`.
+- **When it fails,** GitHub notifies whoever last changed the workflow's schedule. The run's summary
+  lists the failed tests and tasks and the command that runs them locally, and its `test-reports`
+  artifact has the full reports. If `main`'s own build passes, open an issue for what has to change
+  here or in JUnit. The run doesn't open one itself: its token can only read the repository.
+- **If it stops running,** enable it again in the Actions tab. GitHub disables scheduled workflows
+  after 60 days without activity in the repository.
+
+`bash .github/scripts/test/upcoming-junit-test.sh` tests the script against a stub of `curl`, with
+no network; pull request and `main` builds run it with the other scripts' tests.
+
+Published code uses only JUnit's public API, never a class marked `@API(status = INTERNAL)`, such as
+those in `org.junit.platform.commons.util`: JUnit can change or remove one in any release.
+
 ## Measuring Generation Performance
 
 There is no benchmark module and no timing assertion in CI - timing assertions on shared runners are
@@ -480,14 +512,18 @@ Main release/publish behavior is driven by GitHub workflows under `.github/workf
 - `build-pr.yml`:
   - builds and tests every pull request to `main`, including the [coverage gate](#coverage-gate),
     the [Kotlin 2.2 projects](#kotlin-versions), the tests of the release scripts for
-    [versions](#running-a-release) and [milestones](#release-milestones), and the test of the
-    [mutation testing summary](#reading-the-summary); its `build` check is required to merge,
+    [versions](#running-a-release) and [milestones](#release-milestones), and the tests of the
+    [mutation testing summary](#reading-the-summary) and
+    [upcoming JUnit version](#junit-versions) scripts; its `build` check is required to merge,
   - reruns the tests on the oldest Kotlin runtime and JUnit supported, as the `floor-versions` check.
 - `build-main.yml`:
   - builds/tests, including the Kotlin 2.2 projects, and reruns the tests on the oldest Kotlin
     runtime and JUnit supported,
   - publishes SNAPSHOT artifacts when `version` ends with `-SNAPSHOT`,
   - generates docs and publishes them as the snapshot docs (see below).
+- `upcoming-junit.yml`:
+  - runs the tests on the newest JUnit release every week, or when started by hand (see
+    [JUnit Versions](#junit-versions)).
 - `release.yml`:
   - manual release workflow (`workflow_dispatch`),
   - works out the release and next versions, from `gradle.properties` unless they're typed, and

@@ -27,6 +27,10 @@ Maven:
 </dependency>
 ```
 
+Import the JUnit BOM as well, `org.junit:junit-bom`, so all your JUnit artifacts stay on one version:
+with `testImplementation(platform("org.junit:junit-bom:<junitVersion>"))` in Gradle, or under
+`<dependencyManagement>` in Maven. Spring Boot's dependency management already does this.
+
 On Kotlin 2.2 or 2.3 with Maven, and without Spring Boot's dependency management, also declare
 `kotlin-reflect` at your Kotlin version, as described under
 [Compatibility Matrix](#compatibility-matrix).
@@ -63,7 +67,7 @@ Maven:
 | Java | 17+ | 17 (class file major version 61) |
 | Kotlin/JVM | 2.2+ | 2.4.21, with the full suite re-run on `kotlin-stdlib` and `kotlin-reflect` 2.2.21, and Kotlin 2.2.21 projects built against it: Gradle with and without Spring Boot 4.0.9's dependency management, and Maven |
 | KSP, for the annotation processor | KSP2, 2.2.21-2.0.4+ | 2.2.21-2.0.4 in that Kotlin 2.2.21 Gradle project, and 2.3.14 in the processor's tests |
-| JUnit Jupiter | 6.0.3+ | 6.1.3, with the full suite re-run against 6.0.3 |
+| JUnit Jupiter | 6.0.3+ | 6.1.3, with the full suite re-run against 6.0.3, and weekly against the newest JUnit 6 release, milestones and release candidates included |
 | Gradle | any version supporting the above | 9.7.1 |
 | Maven | `test` scope for the extension | 3.9.11, and the CI runner's |
 

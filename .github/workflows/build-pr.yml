@@ -23,6 +23,7 @@ jobs:
           bash .github/scripts/test/resolve-release-versions-test.sh
           bash .github/scripts/test/release-milestone-test.sh
           bash .github/scripts/test/pitest-summary-test.sh
+          bash .github/scripts/test/upcoming-junit-test.sh
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:

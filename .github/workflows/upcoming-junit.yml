@@ -1,0 +1,51 @@
+name: Test the upcoming JUnit release
+
+# Separate from build-pr.yml, so that a change in JUnit never blocks a pull request.
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upcoming-junit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project sources
+        uses: actions/checkout@v7
+      - name: Pick the JUnit release
+        id: junit
+        run: bash .github/scripts/upcoming-junit.sh pick
+      - name: Set up JDK 17
+        if: steps.junit.outputs.version != ''
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'corretto'
+      - name: Run the tests on it
+        id: tests
+        if: steps.junit.outputs.version != ''
+        # On the step rather than the job, so that a run JUnit hangs is still reported below.
+        timeout-minutes: 30
+        # Unlike the default shell, this one has pipefail, so tee doesn't hide Gradle's failure.
+        shell: bash
+        env:
+          JUNIT_VERSION: ${{ steps.junit.outputs.version }}
+        run: |
+          ./gradlew check "-PjunitVersion=${JUNIT_VERSION}" --continue --no-daemon 2>&1 \
+            | tee "${RUNNER_TEMP}/gradle.log"
+      - name: Report the failure
+        if: failure() && steps.tests.outcome == 'failure'
+        env:
+          JUNIT_VERSION: ${{ steps.junit.outputs.version }}
+        run: bash .github/scripts/upcoming-junit.sh report "${JUNIT_VERSION}" "${RUNNER_TEMP}/gradle.log"
+      - name: Keep the test reports
+        if: failure() && steps.tests.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            */build/reports/tests
+            */build/test-results
