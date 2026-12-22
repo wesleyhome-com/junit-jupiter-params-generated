@@ -49,10 +49,10 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
     `com.example.Fixtures.Companion#ranges`, now run. The processor accepted them, but the test
     failed.
 
-  References that already worked with both use the same functions and generate the same values.
-- **The error for a `@ValuesFrom` function that returns neither values nor an array names everything
-  that's accepted** (#126). A `Set`, or any other `Iterable`, has always worked, but the message said
-  `must return a List, Sequence or array`. It now says `must return an Iterable, Sequence or array`.
+  References that already worked still use the same functions and generate the same values.
+- **The error for a `@ValuesFrom` function with an unsupported return type names everything that's
+  accepted** (#126). A `Set`, or any other `Iterable`, has always worked, but the message said `must
+  return a List, Sequence or array`. It now says `must return an Iterable, Sequence or array`.
 
 ## [4.1.3] - 2026-12-16
 

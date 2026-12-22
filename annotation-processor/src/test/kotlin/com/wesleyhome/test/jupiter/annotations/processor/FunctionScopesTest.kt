@@ -78,7 +78,7 @@ class FunctionScopesTest {
     fun testATestClassUsesFunctionsOfItsInterfaces() {
         assertRuns(
             """
-            class Implementing : Base(), Direct {
+            class Implementing : Direct, Base() {
                 @GeneratedParametersTest(name = "{arguments}")
                 fun test(
                     @ValuesFrom("ofDirect") a: Int,
@@ -106,6 +106,33 @@ class FunctionScopesTest {
             """,
             "Implementing",
             "1, 2, 3, 4, 5"
+        )
+    }
+
+    @Test
+    fun testANestedObjectIsNotSearchedUnlessItIsTheCompanion() {
+        assertFails(
+            """
+            class Outer {
+                @GeneratedParametersTest fun test(@ValuesFrom("ofNested") value: Int) {}
+                object Nested { fun ofNested(): List<Int> = listOf(1) }
+            }
+            """,
+            "Outer",
+            "@ValuesFrom(\"ofNested\") on [value]: no function named [ofNested] on Outer or its companion object"
+        )
+    }
+
+    @Test
+    fun testAFunctionEveryClassInheritsIsNotTheTestClassOwn() {
+        assertFails(
+            """
+            class Plain {
+                @GeneratedParametersTest fun test(@ValuesFrom("hashCode") value: Int) {}
+            }
+            """,
+            "Plain",
+            "@ValuesFrom(\"hashCode\") on [value]: no function named [hashCode] on Plain or its companion object"
         )
     }
 

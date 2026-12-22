@@ -111,6 +111,22 @@ class ValuesFromValidatorTest {
         )
     }
 
+    @Test
+    fun testATestOutsideAClassHasNoFunctionsOfItsOwn() {
+        val source = """
+            package fixtures
+
+            import com.wesleyhome.test.jupiter.annotations.ValuesFrom
+
+            fun ints(): List<Int> = listOf(1)
+
+            fun test(@ValuesFrom("ints") value: Int) {}
+        """.trimIndent()
+        assertThat(processorErrors(source)).containsExactly(
+            "@ValuesFrom(\"ints\") on [value]: no function named [ints] on the test class or its companion object"
+        )
+    }
+
     /** The extension calls the overload that takes no arguments, whichever is declared first. */
     @Test
     fun testTheOverloadTakingNoArgumentsIsChecked() {

@@ -33,10 +33,8 @@ class ValuesFromReference private constructor(
     /** A name in backticks can start or end with a space, so one written that way comes before the trimmed name. */
     private fun meaningsOf(written: String): Sequence<String> = sequenceOf(written, written.trim()).distinct()
 
-    private fun nestLastDot(name: String): String? {
-        val dot = name.lastIndexOf('.')
-        return if (dot < 0) null else name.replaceRange(dot, dot + 1, "$")
-    }
+    private fun nestLastDot(name: String): String? =
+        if ('.' in name) name.substringBeforeLast('.') + "$" + name.substringAfterLast('.') else null
 
     fun missingClass(): String = "$prefix: no class named [$className]"
 

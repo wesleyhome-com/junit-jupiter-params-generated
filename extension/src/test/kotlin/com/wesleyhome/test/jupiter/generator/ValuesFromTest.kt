@@ -5,7 +5,9 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.hasMessage
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isTrue
 import com.wesleyhome.test.jupiter.InvalidValuesFromException
 import com.wesleyhome.test.jupiter.MAX_PERMUTATIONS_PROPERTY
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
@@ -373,6 +375,34 @@ class ValuesFromTest {
     }
 
     @Test
+    fun testAFunctionEveryClassInheritsIsNotTheTestClassOwn() {
+        assertFails(
+            "inheritedFromAny",
+            "@ValuesFrom(\"hashCode\") on [point]: no function named [hashCode] on Fixture or its companion object"
+        )
+    }
+
+    @Test
+    fun testAPrimitiveArrayOfAnotherTypeIsRefusedByItsDeclaredType() {
+        assertFails(
+            "underlyingType",
+            "@ValuesFrom(\"longs\") on [amount]: [longs] returns Long values, but [amount] is Money"
+        )
+    }
+
+    @Test
+    fun testAsManyValuesAsTheCeilingAllows() {
+        assertThat(invocationCounts(Fixture::class.java, "tooMany", MAX_PERMUTATIONS_PROPERTY to "5")).isEqualTo(5L to 5L)
+    }
+
+    @Test
+    fun testOnlyAnAnnotatedParameterTakesItsValuesFromAFunction() {
+        val provider = ValuesFromDataProvider()
+        assertThat(provider.providesDataFor(TestParameter("n", Int::class, annotations = listOf(ValuesFrom("ints"))))).isTrue()
+        assertThat(provider.providesDataFor(TestParameter("n", Int::class, annotations = listOf(IntSource(intArrayOf(1)))))).isFalse()
+    }
+
+    @Test
     fun testProviderCannotBeCalledWithoutTheTestClass() {
         val parameter = TestParameter("point", Point::class, annotations = listOf(ValuesFrom("points")))
         assertFailure { ValuesFromDataProvider().createParameterOptionsData(parameter) }
@@ -514,6 +544,14 @@ class ValuesFromTest {
 
         @GeneratedParametersTest
         fun fileWithoutFunction(@ValuesFrom("com.wesleyhome.test.jupiter.generator.ValuesFromTestKt#nope") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun inheritedFromAny(@ValuesFrom("hashCode") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun underlyingType(@ValuesFrom("longs") amount: Money) {
         }
 
         fun instancePoints(): List<Point> = listOf(Point(0, 0))
