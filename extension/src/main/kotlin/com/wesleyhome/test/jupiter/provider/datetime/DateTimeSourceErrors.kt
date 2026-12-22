@@ -48,6 +48,9 @@ internal fun <T> Annotation.namingInvalidPattern(
 ): T =
     try {
         read()
-    } catch (e: IllegalArgumentException) {
+    } catch (e: DateTimeParseException) {
+        throw e
+    } catch (e: RuntimeException) {
+        // java.time refuses most invalid patterns with an IllegalArgumentException, but `ppHmm` with a ClassCastException.
         throw IllegalArgumentException("${on(testParameter)}: invalid $argumentName [$pattern]: ${e.message}", e)
     }

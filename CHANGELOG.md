@@ -18,8 +18,10 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `@LocalDateSource on [date]: invalid dateFormat [bad]: Unknown pattern letter: b`, with java.time's
   exception as its cause. `@LocalDateRangeSource`, `@LocalDateTimeRangeSource` and
   `@LocalTimeRangeSource` give the same message, where they said `Invalid date format: [bad]` whatever
-  the argument was called, without the reason or a cause. Only tests that already failed change. The
-  annotation processor reports the same messages as before.
+  the argument was called, without the reason or a cause. The exception is an
+  `IllegalArgumentException` for every invalid pattern; a few, such as `timeFormat = "ppHmm"`, failed
+  a value source with a `ClassCastException`. Only tests that already failed change. The annotation
+  processor reports the same messages as before.
 
 ## [4.1.3] - 2026-12-16
 
