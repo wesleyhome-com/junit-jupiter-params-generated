@@ -199,6 +199,11 @@ class OrphanedFilterWarningTest {
                     fun testInAnotherModule_filter(value: Int): Boolean = value > 1
                 }
             }
+            sealed class SealedBase {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun sealedTest($VALUE) {}
+                companion object { fun testNowhere_filter(value: Int): Boolean = value > 1 }
+            }
             interface Contract {
                 @GeneratedParametersTest(name = "{arguments}")
                 fun contractTest($VALUE) {}
@@ -567,6 +572,49 @@ class OrphanedFilterWarningTest {
                 "so it filters nothing. [test] in Inner doesn't look for filters in Outer.",
             { it.replace("\"{arguments}\"", "\"{arguments}\", filters = [\"test_filter\"]") }
         )
+    }
+
+    /** Outer keeps the name for its own test, so the filter wouldn't apply to Inner's under that name either. */
+    @Test
+    fun testAFilterThatRenamingCannotHelp() {
+        assertNoWarnings(
+            """
+            class Outer {
+                @GeneratedParametersTest
+                fun outerTest(@StringSource(["a"]) text: String) {}
+                @Test fun renamed() {}
+                @Nested inner class Inner {
+                    @GeneratedParametersTest(name = "{arguments}")
+                    fun renamed($VALUE) {}
+                }
+                companion object { fun old_filter(value: Int): Boolean = value > 1 }
+            }
+            """,
+            "Outer\$Inner#renamed" to "ran with 1, 2, 3"
+        )
+    }
+
+    @Test
+    fun testAFilterHiddenByOneOfTheSameName() {
+        val sample = kotlin(
+            """
+            open class Base {
+                @GeneratedParametersTest
+                fun baseTest(@StringSource(["a"]) text: String) {}
+                companion object { fun old_filter(value: Int): Boolean = value > 1 }
+            }
+            class Child : Base() {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun renamed($VALUE) {}
+                companion object { fun old_filter(value: Int): Boolean = value > 2 }
+            }
+            """
+        )
+        val compiled = processed(listOf(sample))
+        assertThat(compiled.warnings).containsExactly(
+            misnamed("old_filter", "old", "renamed_filter") + ", or add filters = [\"old_filter\"] to that test."
+        )
+        assertThat(compiled.run("Child#renamed")).isEqualTo("ran with 1, 2, 3")
     }
 
     @Test
