@@ -20,18 +20,14 @@ import com.wesleyhome.test.jupiter.provider.TestParameter
 import java.time.LocalDate
 import java.util.UUID
 
-/**
- * Filters, unlike the value sources, cannot be shown as local functions inside an `example()` method:
- * they run before the test instance exists and so must be static or live in a companion object,
- * neither of which is declarable inside a function body. These samples are therefore whole classes.
- */
+/** Filters run before the test instance exists, so they are static or live in a companion object. */
 class Filtering {
 
     /**
      * A method named after its test filters that test without being declared anywhere.
      *
-     * Ten of the sixteen combinations have `minPrice` above `maxPrice` and are never generated,
-     * rather than being generated and skipped inside the test.
+     * This will generate 10 tests. Six of the sixteen combinations have `minPrice` above `maxPrice`
+     * and are never generated, rather than being generated and skipped inside the test.
      */
     @GeneratedParametersTest(name = "{arguments}")
     fun priceRange(
@@ -44,6 +40,8 @@ class Filtering {
     /**
      * Several rules for one test, each naming only the parameters it is about. A combination runs
      * only if every rule accepts it, so rules stay small instead of one predicate knowing everything.
+     *
+     * This will generate 17 tests from the twenty-four combinations.
      */
     @GeneratedParametersTest(name = "{arguments}")
     fun discount(
@@ -76,8 +74,9 @@ class Filtering {
 class Pairwise {
 
     /**
-     * Eighteen combinations reduced to nine, still covering every browser with every operating
-     * system, every browser with every locale, and every operating system with every locale.
+     * This will generate 9 tests from the eighteen combinations, still covering every browser with
+     * every operating system, every browser with every locale, and every operating system with every
+     * locale.
      */
     @GeneratedParametersTest(name = "{arguments}", strategy = PAIRWISE)
     fun rendersEverywhere(
@@ -96,6 +95,8 @@ class Pairwise {
      * The pairs to cover come from the combinations the filter accepts. Building a covering array
      * first and filtering it afterwards would drop whichever rows happened to carry a reachable pair
      * and quietly stop honouring the guarantee.
+     *
+     * This will generate 8 tests from the fourteen combinations the filter accepts.
      */
     @GeneratedParametersTest(name = "{arguments}", strategy = PAIRWISE)
     fun rendersOnSupportedPlatforms(
@@ -117,20 +118,16 @@ class Pairwise {
 /** `@WithNull` adds a null case, and reads the same from Kotlin and from Java. */
 class NullValues {
 
-    fun example() {
-
-        /** Runs with "ada", "grace" and null. */
-        @GeneratedParametersTest(name = "{arguments}")
-        fun handlesMissingName(@StringSource(["ada", "grace"]) @WithNull name: String?) {
-            assertThat(name?.length ?: 0).isBetween(0, 10)
-        }
+    /** This will generate 3 tests with the values "ada", "grace" and null */
+    @GeneratedParametersTest(name = "{arguments}")
+    fun handlesMissingName(@StringSource(["ada", "grace"]) @WithNull name: String?) {
+        assertThat(name?.length ?: 0).isBetween(0, 10)
     }
 }
 
 /**
  * A value class takes its values from any source for the type it wraps, built through its
- * constructor so its `init` checks run. Value classes cannot be declared inside a function body, so
- * this sample is a whole class too.
+ * constructor so its `init` checks run.
  */
 class ValueClasses {
 
@@ -155,24 +152,28 @@ class ValueClasses {
             listOf(HouseholdId(UUID.fromString("00000000-0000-0000-0000-000000000001")))
     }
 
-    /** Runs with Money(cents=0), Money(cents=1) and Money(cents=250), each with quantity 1 and 2. */
+    /** This will generate 6 tests: Money(cents=0), Money(cents=1) and Money(cents=250), each with quantity 1 and 2 */
     @GeneratedParametersTest(name = "{arguments}")
     fun formatsAmounts(@LongSource([0, 1, 250]) amount: Money, @IntSource([1, 2]) quantity: Int) {
         assertThat(amount.cents * quantity).isGreaterThanOrEqualTo(0L)
     }
 
-    /** Runs with Money(cents=5) and null. */
+    /** This will generate 2 tests with the values Money(cents=5) and null */
     @GeneratedParametersTest(name = "{arguments}")
     fun handlesMissingAmount(@LongSource([5]) @WithNull amount: Money?) {
         assertThat(amount?.cents ?: 0L).isGreaterThanOrEqualTo(0L)
     }
 
+    /** This will generate 1 test with the HouseholdId the custom provider creates */
     @GeneratedParametersTest(name = "{arguments}")
     fun loadsHousehold(@HouseholdIdSource id: HouseholdId) {
         assertThat(id.value).isNotNull()
     }
 
-    /** Free orders are never generated: the filter declares the value class, not the Long it wraps. */
+    /**
+     * This will generate 2 tests with the values Money(cents=1) and Money(cents=250)
+     * Money(cents=0) is filtered out: the filter declares the value class, not the Long it wraps
+     */
     @GeneratedParametersTest(name = "{arguments}")
     fun chargesCustomer(@LongSource([0, 1, 250]) amount: Money) {
         assertThat(amount.cents).isGreaterThanOrEqualTo(1L)
@@ -187,17 +188,21 @@ class ValueClasses {
 
 /**
  * `@ValuesFrom` takes a parameter's values from a function, for types no annotation can spell out.
- * The function has to be callable before the test instance exists, so this sample is a whole class.
+ * The function has to be callable before the test instance exists, so it is static or lives in an
+ * object or a companion object.
  */
 class ValuesFrom {
 
-    /** Runs with every ordered pair of the three ranges: nine invocations. */
+    /** This will generate 9 tests, one for every ordered pair of the three ranges */
     @GeneratedParametersTest(name = "{arguments}")
     fun overlapsIsSymmetric(@ValuesFrom("ranges") a: DateRange, @ValuesFrom("ranges") b: DateRange) {
         assertThat(a.overlaps(b)).isEqualTo(b.overlaps(a))
     }
 
-    /** A function on an object, named with its class, can be shared between test classes. */
+    /**
+     * This will generate 1 test with the range in SharedRanges
+     * A function on an object, named with its class, can be shared between test classes
+     */
     @GeneratedParametersTest(name = "{arguments}")
     fun overlapsItself(@ValuesFrom("examples.SharedRanges#ranges") range: DateRange) {
         assertThat(range.overlaps(range)).isTrue()
