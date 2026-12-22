@@ -106,9 +106,17 @@ fun testRandomInstantSourceWithInstant(
     )
     value: Instant
 ) {
-    assertThat(value).isLessThan(Instant.now())
+    assertThat(value).isBetween(
+        Instant.parse("2023-01-01T00:00:00.000Z"),
+        Instant.parse("2023-01-02T01:00:00.000Z")
+    )
 }
 
+/**
+ * This will generate 10 tests with random Instant values
+ * between one and two hours after the current time
+ * The current time is truncated to the minute, so a value can be up to a minute early
+ */
 @GeneratedParametersTest
 fun testRandomInstantSourceWithOffset(
     @RandomInstantSource(
@@ -119,10 +127,8 @@ fun testRandomInstantSourceWithOffset(
     )
     value: Instant
 ) {
-    assertThat(value).isBetween(
-        Instant.now().plus(1, ChronoUnit.HOURS),
-        Instant.now().plus(2, ChronoUnit.HOURS)
-    )
+    val now = Instant.now()
+    assertThat(value).isBetween(now.plus(59, ChronoUnit.MINUTES), now.plus(2, ChronoUnit.HOURS))
 }</code></pre><span class="copy-tooltip"><div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div><span class="copy-icon"></span></span></div></div></div>
   </div>
   <div class="tabbedcontent">
