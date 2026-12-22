@@ -17,8 +17,8 @@ import org.apiguardian.api.API.Status.EXPERIMENTAL
  * all of this at compile time, except that it doesn't yet look in the test class's interfaces or
  * enclosing classes; name the class there.
  *
- * A worked version, compiled and checked by the annotation processor, is `examples.ValuesFrom` in the
- * `examples` module; the README shows it in full.
+ * A worked version, run in every build and checked by the annotation processor, is
+ * `examples.ValuesFrom` in the `examples` module; the README shows it in full.
  *
  * @property value the function's name, or a class and a function as `com.example.Fixtures#ranges`
  */

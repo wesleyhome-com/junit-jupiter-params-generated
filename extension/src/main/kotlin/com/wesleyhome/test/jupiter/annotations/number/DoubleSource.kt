@@ -7,7 +7,7 @@ import com.wesleyhome.test.jupiter.provider.number.DoubleValueSourceDataProvider
  * Annotation to indicate that the annotated double parameter should be populated with a random value from the provided
  * [values] array.
  *
- * @sample examples.DoubleSource.example
+ * @sample examples.DoubleSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

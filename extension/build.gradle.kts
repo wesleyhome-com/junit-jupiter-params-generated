@@ -55,13 +55,21 @@ dependencies {
     testImplementation("com.willowtreeapps.assertk:assertk:0.28.1")
 }
 
+// Dokka shows only the body of the function a @sample names, and refuses a class. A test's body leaves
+// out the annotated parameters it's there to show, so Dokka reads each example class as a function of
+// the same name.
+val dokkaSamples = tasks.register<Sync>("dokkaSamples") {
+    from("$rootDir/examples/src/test/kotlin")
+    into(layout.buildDirectory.dir("dokka-samples"))
+    filteringCharset = "UTF-8"
+    val exampleClass = Regex("""^class (\w+) \{""")
+    filter { line -> line.replace(exampleClass, "fun $1() {") }
+}
+
 dokka {
     dokkaSourceSets {
         main {
-            samples.from(
-                "$rootDir/examples/src/main/kotlin/examples/Examples.kt",
-                "$rootDir/examples/src/main/kotlin/examples/CombinationExamples.kt"
-            )
+            samples.from(dokkaSamples)
         }
     }
 }

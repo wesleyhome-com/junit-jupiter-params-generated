@@ -7,7 +7,7 @@ import com.wesleyhome.test.jupiter.provider.number.IntValueSourceDataProvider
  * Annotation to indicate that the annotated int parameter should be populated with a random value from the provided
  * [values] array.
  *
- * @sample examples.IntSource.example
+ * @sample examples.IntSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

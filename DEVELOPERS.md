@@ -15,7 +15,7 @@ This repository provides `junit-jupiter-params-generated`, a JUnit Jupiter exten
 - `extension`: Core runtime extension, annotations, parameter generation, providers.
 - `validation`: Shared validation logic used by runtime and processor.
 - `annotation-processor`: KSP-based compile-time checks.
-- `examples`: Usage examples and sample wiring.
+- `examples`: The examples the generated docs show, as tests (see [Examples](#examples)).
 - `buildSrc`: Shared Gradle convention plugins.
 - `consumer-tests`: Separate Gradle builds that use the published library as a project would (see
   [Kotlin Versions](#kotlin-versions)). They aren't part of the main build.
@@ -63,6 +63,23 @@ Run from repository root.
 - Cover both Kotlin and Java interop paths for API-facing features.
 - For deterministic behavior claims, add explicit repeatability assertions.
 
+### Examples
+
+The classes in `examples/src/test/kotlin` are both the samples in the generated docs and tests. The
+annotation processor checks them, and `./gradlew check`, and so `build`, runs them.
+
+- **Add one** as a `@GeneratedParametersTest` function of a top-level class, with a comment that
+  says how many tests it generates, as in `This will generate 10 tests with ...`.
+- **`checkExamples`,** part of `check`, compares that number with the tests that passed, for every
+  function of those classes. An example that never ran, because its annotation is missing or the
+  `test` task leaves its class out, passed none and fails the build. Put a function that isn't an
+  example in a companion object, a nested class or an `object`.
+- **Show one** in an annotation's KDoc with `@sample examples.<class>`. Dokka shows only a
+  function's body, which for a test would leave out its annotated parameters, so `dokkaSamples`
+  gives Dokka a copy in which each `class Name {` is `fun Name() {`, and the docs show everything in
+  the class. `./gradlew dokkaGenerate` only warns about a `@sample` it can't resolve:
+  `Unable to resolve a @sample link`.
+
 ## Coverage Gate
 
 `./gradlew check`, and so `build` and the required `build` pull request check, runs
@@ -103,7 +120,7 @@ their own, and the gate judges that pull request like any other.
 
 `validation` has no tests of its own. Its report and gate read the JaCoCo data from the
 `extension` and `annotation-processor` tests, so checking it runs those tests. `examples` has no
-gate: its samples are compiled, and checked by the annotation processor, but never run.
+gate: it holds only tests, and [their own check](#examples).
 
 The JaCoCo agent only instruments `com.wesleyhome.*` classes. Instrumenting everything also
 instruments the Kotlin compiler that the annotation processor's tests run, which slowed them by
