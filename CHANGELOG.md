@@ -30,6 +30,32 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `IllegalArgumentException` for every invalid pattern; a few, such as `timeFormat = "ppHmm"`, failed
   a value source with a `ClassCastException`. Only tests that already failed change. The annotation
   processor reports the same messages as before.
+- **The annotation processor and the test run now agree on what a `@ValuesFrom` reference names**
+  (#126). Each accepted references the other refused, so a build could pass and its test fail, or
+  the reverse. A function in a nested object couldn't be used with the processor at all:
+  `com.example.Fixtures.Dates#ranges` failed the test with `no class named
+  [com.example.Fixtures.Dates]`, and `com.example.Fixtures$Dates#ranges` failed the build. Both now
+  follow the same rule:
+  - **Nested classes** can be written with either `.` or `$`.
+  - **Spaces** around the class and the function are ignored, so `com.example.Fixtures #ranges` works.
+  - **A top-level function** is named by the class its file compiles into: `FixturesKt` for
+    `Fixtures.kt`, or the file's `@file:JvmName`. The processor accepted any class name in the
+    function's package, and the test then failed. It now reports such a reference at compile time,
+    as `no class named [com.example.WrongNameKt]`, or as `no function named [ranges] on OtherKt` if
+    that file exists without the function.
+  - **Functions on an interface of the test class, or on a class enclosing a `@Nested` one,** are now
+    found by the processor too, so you no longer have to name their class. Naming it still works.
+  - **Functions in a private object,** or in a companion object named as a class, such as
+    `com.example.Fixtures.Companion#ranges`, now run. The processor accepted them, but the test
+    failed. If the object's superclass has a companion object with a function of the same name, the
+    test has always used that one. It still does, and the processor now checks that one too.
+  - **A class name in the wrong letter case** is reported as `no class named […]`. On Windows and
+    macOS, whose file systems ignore case, the test failed with a `NoClassDefFoundError` instead.
+
+  References that already worked still use the same functions and generate the same values.
+- **The error for a `@ValuesFrom` function with an unsupported return type names everything that's
+  accepted** (#126). A `Set`, or any other `Iterable`, has always worked, but the message said `must
+  return a List, Sequence or array`. It now says `must return an Iterable, Sequence or array`.
 - **`@WithNull` on a `T & Any` parameter is refused with a message naming the parameter** (#215). A
   definitely non-null type parameter, such as `value: T & Any` in a generic base class or interface,
   was taken to hold null whenever `T` can, so the null invocation failed inside the test method with

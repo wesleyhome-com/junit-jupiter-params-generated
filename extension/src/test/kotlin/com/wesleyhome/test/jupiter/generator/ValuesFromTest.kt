@@ -5,7 +5,9 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.hasMessage
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isTrue
 import com.wesleyhome.test.jupiter.InvalidValuesFromException
 import com.wesleyhome.test.jupiter.MAX_PERMUTATIONS_PROPERTY
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
@@ -13,6 +15,8 @@ import com.wesleyhome.test.jupiter.annotations.GenerationStrategy
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
+import com.wesleyhome.test.jupiter.generator.otherpackage.HOLDERS
+import com.wesleyhome.test.jupiter.generator.otherpackage.ValuesHoldersFixture
 import com.wesleyhome.test.jupiter.java.values.JavaValuesFromFixture
 import com.wesleyhome.test.jupiter.provider.TestParameter
 import com.wesleyhome.test.jupiter.provider.ValuesFromDataProvider
@@ -73,6 +77,48 @@ class ValuesFromTest {
     @Test
     fun testFullyQualifiedTopLevelFunction() {
         assertThat(invocationNames(Fixture::class.java, "topLevel")).isEqualTo(listOf("Point(x=20, y=20)"))
+    }
+
+    @Test
+    fun testFunctionInANestedObject() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "nested")).isEqualTo(listOf("2, 2, 3, 3"))
+        assertThat(executionFailure(ValuesHoldersFixture::class.java, "missingNested"))
+            .isInstanceOf(InvalidValuesFromException::class)
+            .hasMessage(
+                "@ValuesFrom(\"$HOLDERS.ValuesHolder.Missing #ints\") on [value]: no class named [$HOLDERS.ValuesHolder.Missing]"
+            )
+    }
+
+    @Test
+    fun testSpacesAroundTheClassAndTheFunctionAreIgnored() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "spaces")).isEqualTo(listOf("2, 1"))
+    }
+
+    @Test
+    fun testFunctionOnAPrivateObject() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "privateObjects")).isEqualTo(listOf("7, 5"))
+    }
+
+    @Test
+    fun testFunctionOnACompanionObjectNamedAsAClass() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "companions")).isEqualTo(listOf("6, 4"))
+    }
+
+    @Test
+    fun testAReferenceThatUsedASupertypesCompanionStillDoes() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "sameNameOnASupertypesCompanion"))
+            .isEqualTo(listOf("10, 10"))
+    }
+
+    @Test
+    fun testOnlyAJavaSingletonIsSearchedAsAnObject() {
+        assertThat(invocationNames(ValuesHoldersFixture::class.java, "javaSingleton")).isEqualTo(listOf("9"))
+        assertThat(executionFailure(ValuesHoldersFixture::class.java, "singleton"))
+            .isInstanceOf(InvalidValuesFromException::class)
+            .hasMessage(
+                "@ValuesFrom(\"$HOLDERS.Singleton#ints\") on [value]: [ints] must be static or declared in an object " +
+                    "or companion object, because values are generated before the test instance exists"
+            )
     }
 
     @Test
@@ -207,7 +253,7 @@ class ValuesFromTest {
     fun testFunctionReturningASingleValue() {
         assertFails(
             "singleValue",
-            "@ValuesFrom(\"onePoint\") on [point]: [onePoint] must return a List, Sequence or array, but returns Point"
+            "@ValuesFrom(\"onePoint\") on [point]: [onePoint] must return an Iterable, Sequence or array, but returns Point"
         )
     }
 
@@ -246,7 +292,7 @@ class ValuesFromTest {
     fun testFunctionReturningNull() {
         assertFails(
             "returnsNull",
-            "@ValuesFrom(\"noList\") on [point]: [noList] must return a List, Sequence or array, but returns null"
+            "@ValuesFrom(\"noList\") on [point]: [noList] must return an Iterable, Sequence or array, but returns null"
         )
     }
 
@@ -332,6 +378,34 @@ class ValuesFromTest {
         assertThat(executionFailure(JavaValuesFromFixture::class.java, "fromRawList"))
             .isInstanceOf(InvalidValuesFromException::class)
             .hasMessage("@ValuesFrom(\"rawList\") on [point]: [rawList] returns Any values, but [point] is Point")
+    }
+
+    @Test
+    fun testAFunctionEveryClassInheritsIsNotTheTestClassOwn() {
+        assertFails(
+            "inheritedFromAny",
+            "@ValuesFrom(\"hashCode\") on [point]: no function named [hashCode] on Fixture or its companion object"
+        )
+    }
+
+    @Test
+    fun testAPrimitiveArrayOfAnotherTypeIsRefusedByItsDeclaredType() {
+        assertFails(
+            "underlyingType",
+            "@ValuesFrom(\"longs\") on [amount]: [longs] returns Long values, but [amount] is Money"
+        )
+    }
+
+    @Test
+    fun testAsManyValuesAsTheCeilingAllows() {
+        assertThat(invocationCounts(Fixture::class.java, "tooMany", MAX_PERMUTATIONS_PROPERTY to "5")).isEqualTo(5L to 5L)
+    }
+
+    @Test
+    fun testOnlyAnAnnotatedParameterTakesItsValuesFromAFunction() {
+        val provider = ValuesFromDataProvider()
+        assertThat(provider.providesDataFor(TestParameter("n", Int::class, annotations = listOf(ValuesFrom("ints"))))).isTrue()
+        assertThat(provider.providesDataFor(TestParameter("n", Int::class, annotations = listOf(IntSource(intArrayOf(1)))))).isFalse()
     }
 
     @Test
@@ -476,6 +550,14 @@ class ValuesFromTest {
 
         @GeneratedParametersTest
         fun fileWithoutFunction(@ValuesFrom("com.wesleyhome.test.jupiter.generator.ValuesFromTestKt#nope") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun inheritedFromAny(@ValuesFrom("hashCode") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun underlyingType(@ValuesFrom("longs") amount: Money) {
         }
 
         fun instancePoints(): List<Point> = listOf(Point(0, 0))

@@ -88,8 +88,8 @@ if command -v mvn > /dev/null; then
   log="build/consumer-smoke-test-maven.log"
   mvn -B -ntp -f consumer-tests/kotlin-2.2-maven/pom.xml \
     "-Dmaven.repo.local=$maven_repository" "-Dlibrary.version=$version" test 2>&1 | tee "$log"
-  if ! grep -q 'Tests run: 6, Failures: 0, Errors: 0, Skipped: 0' "$log"; then
-    echo "The Maven project should have run its 6 tests." >&2
+  if ! grep -q 'Tests run: 7, Failures: 0, Errors: 0, Skipped: 0' "$log"; then
+    echo "The Maven project should have run its 7 tests." >&2
     exit 1
   fi
 elif [[ -n "${CI:-}" ]]; then
