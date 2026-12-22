@@ -39,10 +39,15 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   as `V : T & Any`, is refused the same way. When a filter applies, the test runs as before, and a null
   the filter lets through fails its own invocation with the same message.
 
-  A `T` that can hold null, `T?` and `List<T & Any>?` still take their null. So does a `T & Any` that
-  Kotlin doesn't check for null: one in a `suspend` test, or one whose `T` has a nullable value class
-  as its bound. A project compiled with `-Xno-param-assertions` has no null check on entry, so a
+  `T?`, `List<T & Any>?` and a `T` whose bound is nullable still take their null. So does a `T & Any`
+  that Kotlin doesn't check for null: one in a `suspend` test, or one whose `T` has a nullable value
+  class as its bound. A project compiled with `-Xno-param-assertions` has no null check on entry, so a
   `@WithNull` test on a `T & Any` without a filter could pass there; it's now refused too.
+- **`@WithNull` on an interface's `T` isn't refused when a class binds `T` to a non-null type** (#215).
+  A test an interface declares with `value: T` was refused in a class such as
+  `abstract class Base<V : Any> : Contract<V>`, with `@WithNull cannot be applied to [value]: V cannot
+  hold null`, although the interface's method takes the null. It now runs with its null, as it already
+  did when `Contract` is an abstract class.
 
 ## [4.1.3] - 2026-12-16
 
