@@ -687,11 +687,12 @@ class DateRangeTest {
 }
 ```
 
-The function takes no arguments and returns a `List`, `Sequence` or array of the parameter's type.
-It is found by name the way a filter is: static, or in an object or companion object, on the test
-class, its superclasses or its interfaces, and for a `@Nested` class on the classes enclosing it.
-`@JvmStatic` is optional, and so is `public`. If the name is overloaded, the overload that takes no
-arguments is used. To share a function between test classes, name its class as well:
+The function takes no arguments and returns an array, a `Sequence`, or a `List`, `Set` or other
+`Iterable` of the parameter's type. It is found by name the way a filter is: static, or in an object
+or companion object, on the test class, its superclasses or its interfaces, and for a `@Nested`
+class on the classes enclosing it. `@JvmStatic` is optional, and so is `public`. If the name is
+overloaded, the overload that takes no arguments is used. To share a function between test classes,
+name its class as well:
 
 ```kotlin
 object Fixtures {
@@ -704,8 +705,10 @@ fun overlapsItself(@ValuesFrom("com.example.Fixtures#ranges") range: DateRange) 
 }
 ```
 
-A top-level function is named by the class it compiles into: `com.example.FixturesKt#ranges` for
-one declared in `Fixtures.kt`.
+A top-level function is named by the class its file compiles into: `com.example.FixturesKt#ranges`
+for one declared in `Fixtures.kt`, or the name the file's `@file:JvmName` gives. A nested class can be
+written `com.example.Fixtures.Dates#ranges` or, as the JVM names it, `com.example.Fixtures$Dates#ranges`.
+In a Kotlin string, that `$` has to be escaped as `\$`.
 
 ```java
 @GeneratedParametersTest
@@ -733,9 +736,9 @@ when the test does, and each failure names the parameter and the function:
 @ValuesFrom("ranges") on [a]: [ranges] returns String values, but [a] is DateRange
 ```
 
-The processor doesn't yet look in the test class's interfaces or enclosing classes, and reports a
-function there as missing. Name its class, as in `@ValuesFrom("com.example.OuterTest#ranges")`, and
-both find it.
+The processor looks for the function in the same places the test run does, starting from the class
+that declares the test. It can't tell which subclasses will run an inherited test, so it reports a
+function that only a subclass has as missing.
 
 A compiled version of these, checked by the annotation processor, is `examples.ValuesFrom` in the
 `examples` module.
@@ -851,7 +854,7 @@ void invalid(@IntRangeSource(min = 10, max = 1) int value) {
 ```
 
 It also checks every `@ValuesFrom`: the function exists and can be called before the test instance
-exists, takes no arguments, and returns a `List`, `Sequence` or array of the parameter's type.
+exists, takes no arguments, and returns an `Iterable`, `Sequence` or array of the parameter's type.
 
 ## Data Flow
 

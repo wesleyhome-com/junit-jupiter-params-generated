@@ -7,7 +7,7 @@ import com.wesleyhome.test.jupiter.provider.datetime.LocalDateValueSourceDataPro
  * Annotation to indicate that the annotated LocalDate parameter should be populated with a random value from the provided
  * [values] array.
  *
- * @sample examples.LocalDateSource.example
+ * @sample examples.LocalDateSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

@@ -19,8 +19,8 @@ import org.junit.jupiter.api.extension.ExtendWith
  * the whole product, and takes the pairs to cover from the combinations the filters accept. See
  * [GenerationStrategy].
  *
- * Worked versions of both, compiled and checked by the annotation processor, are `examples.Filtering`
- * and `examples.Pairwise` in the `examples` module; the README shows them in full.
+ * Worked versions of both, run in every build and checked by the annotation processor, are
+ * `examples.Filtering` and `examples.Pairwise` in the `examples` module.
  *
  * A parameter typed as a Kotlin value class takes its values from any source for the type it wraps,
  * so `@LongSource([0, 1]) amount: Money` runs with `Money(0)` and `Money(1)`. Each value goes through

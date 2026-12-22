@@ -38,6 +38,63 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   wrap its body in runBlocking<Unit>.`, with JUnit's exception as its cause. A test that an
   `InvocationInterceptor` of your own calls in JUnit's place runs as before, and one on a JUnit that
   learns to call it will run too. The README describes the limitation.
+- **The annotation processor and the test run now agree on what a `@ValuesFrom` reference names**
+  (#126). Each accepted references the other refused, so a build could pass and its test fail, or
+  the reverse. A function in a nested object couldn't be used with the processor at all:
+  `com.example.Fixtures.Dates#ranges` failed the test with `no class named
+  [com.example.Fixtures.Dates]`, and `com.example.Fixtures$Dates#ranges` failed the build. Both now
+  follow the same rule:
+  - **Nested classes** can be written with either `.` or `$`.
+  - **Spaces** around the class and the function are ignored, so `com.example.Fixtures #ranges` works.
+  - **A top-level function** is named by the class its file compiles into: `FixturesKt` for
+    `Fixtures.kt`, or the file's `@file:JvmName`. The processor accepted any class name in the
+    function's package, and the test then failed. It now reports such a reference at compile time,
+    as `no class named [com.example.WrongNameKt]`, or as `no function named [ranges] on OtherKt` if
+    that file exists without the function.
+  - **Functions on an interface of the test class, or on a class enclosing a `@Nested` one,** are now
+    found by the processor too, so you no longer have to name their class. Naming it still works.
+  - **Functions in a private object,** or in a companion object named as a class, such as
+    `com.example.Fixtures.Companion#ranges`, now run. The processor accepted them, but the test
+    failed. If the object's superclass has a companion object with a function of the same name, the
+    test has always used that one. It still does, and the processor now checks that one too.
+  - **A class name in the wrong letter case** is reported as `no class named […]`. On Windows and
+    macOS, whose file systems ignore case, the test failed with a `NoClassDefFoundError` instead.
+
+  References that already worked still use the same functions and generate the same values.
+- **The error for a `@ValuesFrom` function with an unsupported return type names everything that's
+  accepted** (#126). A `Set`, or any other `Iterable`, has always worked, but the message said `must
+  return a List, Sequence or array`. It now says `must return an Iterable, Sequence or array`.
+- **`@WithNull` on a `T & Any` parameter is refused with a message naming the parameter** (#215). A
+  definitely non-null type parameter, such as `value: T & Any` in a generic base class or interface,
+  was taken to hold null whenever `T` can, so the null invocation failed inside the test method with
+  `NullPointerException: Parameter specified as non-null is null: method …, parameter value`. The test
+  now fails before anything runs, as it already did on a `String`, with
+  `@WithNull cannot be applied to [value]: T & Any cannot hold null`. A parameter of type `V`, declared
+  as `V : T & Any`, is refused the same way. When a filter applies, the test runs as before, and a null
+  the filter lets through fails its own invocation with the same message.
+
+  `T?`, `List<T & Any>?` and a `T` whose bound is nullable still take their null. So does a `T & Any`
+  that Kotlin doesn't check for null: one in a `suspend` test, or one whose `T` has a nullable value
+  class as its bound. A project compiled with `-Xno-param-assertions` has no null check on entry, so a
+  `@WithNull` test on a `T & Any` without a filter could pass there; it's now refused too.
+- **`@WithNull` on an interface's `T` isn't refused when a class binds `T` to a non-null type** (#215).
+  A test an interface declares with `value: T` was refused in a class such as
+  `abstract class Base<V : Any> : Contract<V>`, with `@WithNull cannot be applied to [value]: V cannot
+  hold null`, although the interface's method takes the null. It now runs with its null, as it already
+  did when `Contract` is an abstract class.
+
+### Build and docs
+
+- **The examples in the API docs work when copied** (#142). 17 of the 46 failed when run, and one
+  wasn't a test at all. The examples for `@LongRangeSource`, `@DoubleRangeSource`,
+  `@FloatRangeSource`, `@LongSource`, `@DoubleSource`, `@FloatSource` and `@StringSource` declared
+  an `Int` parameter, which the library refuses. The `@LocalDateTimeSource` example with a format
+  read a 24-hour time with `hh` instead of `HH`, the `@LocalDateTimeRangeSource` examples failed in
+  their assertions, and the `@InstantSource` example had no `@GeneratedParametersTest`.
+  `@LocalDateTimeRangeSource` showed `@LocalTimeRangeSource`'s example, and now shows its own.
+  Several comments gave the wrong number of tests or called a range's values random. If you copied
+  one of these, compare it with the current docs. Every example now runs as a test in each build,
+  which also checks the number of tests its comment gives.
 
 ## [4.1.3] - 2026-12-16
 

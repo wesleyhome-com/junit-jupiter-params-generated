@@ -11,7 +11,7 @@ import com.wesleyhome.test.jupiter.provider.datetime.LocalDateTimeRangeDataProvi
  * `LocalDateTime.MIN` or `LocalDateTime.MAX`, in any format. The default [dateTimeFormat] also accepts negative
  * years, such as `-0500-03-15 12:00`.
  *
- * @sample examples.LocalTimeRangeSource.example
+ * @sample examples.LocalDateTimeRangeSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)
