@@ -547,6 +547,9 @@ where it is relied on, and it will be removed in a future release. Prefer `@With
 error. On a Kotlin type such as `String`, a filter that drops every null case keeps the test running,
 and a null the filter lets through fails its own invocation with the same message.
 
+In a `suspend` test, only a type that compiles to a primitive, such as `Int`, is an error. Kotlin
+doesn't check a suspending function's parameters, so on any other type the test receives the null.
+
 ## Value Classes
 
 A parameter typed as a Kotlin `@JvmInline value class` takes its values from any source for the
