@@ -96,6 +96,7 @@
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
+      <p class="paragraph">Import the JUnit BOM as well, <code class="lang-kotlin">org.junit:junit-bom</code>, so all your JUnit artifacts stay on one version: with <code class="lang-kotlin">testImplementation(platform(&quot;org.junit:junit-bom:&lt;junitVersion&gt;&quot;))</code> in Gradle, or under <code class="lang-kotlin">&lt;dependencyManagement&gt;</code> in Maven. Spring Boot's dependency management already does this.</p>
       <p class="paragraph">On Kotlin 2.2 or 2.3 with Maven, and without Spring Boot's dependency management, also declare <code class="lang-kotlin">kotlin-reflect</code> at your Kotlin version, as described under #compatibility-matrix.</p>
       <h3 class="">Annotation Processor (Optional, recommended)</h3>
       <p class="paragraph">Gradle (KSP):</p>
@@ -129,7 +130,7 @@
             <tr>
               <td>Kotlin/JVM</td>
               <td>2.2+</td>
-              <td>2.4.21, with the full suite re-run on <code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">kotlin-stdlib</code> and <code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">kotlin-reflect</code> 2.2.21, and Kotlin 2.2.21 projects built against it: Gradle with and without Spring Boot 4.0.9's dependency management, and Maven</td>
+              <td>2.4.21, with the full suite re-run on <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">kotlin-stdlib</code> and <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">kotlin-reflect</code> 2.2.21, and Kotlin 2.2.21 projects built against it: Gradle with and without Spring Boot 4.0.9's dependency management, and Maven</td>
             </tr>
             <tr>
               <td>KSP, for the annotation processor</td>
@@ -139,7 +140,7 @@
             <tr>
               <td>JUnit Jupiter</td>
               <td>6.0.3+</td>
-              <td>6.1.3, with the full suite re-run against 6.0.3</td>
+              <td>6.1.3, with the full suite re-run against 6.0.3, and weekly against the newest JUnit 6 release, milestones and release candidates included</td>
             </tr>
             <tr>
               <td>Gradle</td>
@@ -148,7 +149,7 @@
             </tr>
             <tr>
               <td>Maven</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">test</code> scope for the extension</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">test</code> scope for the extension</td>
               <td>3.9.11, and the CI runner's</td>
             </tr>
           </tbody>
@@ -241,24 +242,24 @@
           </thead>
           <tbody>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">@LocalDateRangeSource</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@LocalDateRangeSource</code></td>
               <td>days, weeks, months, years</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">P1W</code>, <code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">P1M</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">P1W</code>, <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">P1M</code></td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">@LocalTimeRangeSource</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@LocalTimeRangeSource</code></td>
               <td>hours, minutes, seconds</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">PT15M</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">PT15M</code></td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">@InstantRangeSource</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@InstantRangeSource</code></td>
               <td>days, hours, minutes, seconds</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">P1D</code>, <code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">PT1H</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">P1D</code>, <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">PT1H</code></td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">@LocalDateTimeRangeSource</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@LocalDateTimeRangeSource</code></td>
               <td>any of them</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">P1M</code>, <code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">PT1H</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">P1M</code>, <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">PT1H</code></td>
             </tr>
           </tbody>
         </table>
@@ -451,23 +452,23 @@
           </thead>
           <tbody>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">{index}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{index}</code></td>
               <td>the 1-based invocation number</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">{arguments}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{arguments}</code></td>
               <td>the generated values, comma separated</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">{argumentsWithNames}</code></td>
-              <td>the generated values as <code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">name=value</code>, comma separated</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{argumentsWithNames}</code></td>
+              <td>the generated values as <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">name=value</code>, comma separated</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">{displayName}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{displayName}</code></td>
               <td>the test method's own display name</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">{0}</code>, <code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">{1}</code>, ...</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{0}</code>, <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{1}</code>, ...</td>
               <td>a single generated value, by position</td>
             </tr>
           </tbody>
@@ -753,7 +754,7 @@
           <thead>
             <tr>
               <th>Concern</th>
-              <th><code class="org.jetbrains.dokka.pages.commenttable@3e19bf87 lang-kotlin">@MethodSource</code></th>
+              <th><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@MethodSource</code></th>
               <th>Generated Sources</th>
             </tr>
           </thead>
