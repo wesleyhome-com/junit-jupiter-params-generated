@@ -10,8 +10,8 @@ internal class LocalDateValueSourceDataProvider : AbstractAnnotatedParameterData
 
     override fun createParameterOptionsData(testParameter: TestParameter): List<LocalDate?> {
         val localDateSource = findAnnotation(testParameter)!!
-        return localDateSource.parseValues(testParameter, localDateSource.values, localDateSource.dateFormat) {
-            it.toLocalDate(localDateSource.dateFormat)
-        }
+        return localDateSource.parseValues(
+            testParameter, localDateSource.values, LocalDateSource::dateFormat, String::toLocalDate
+        )
     }
 }

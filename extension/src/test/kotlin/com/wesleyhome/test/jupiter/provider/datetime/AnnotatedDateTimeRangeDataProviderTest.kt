@@ -55,11 +55,15 @@ internal abstract class AnnotatedDateTimeRangeDataProviderTest
                 val test = dateFormatString ?: defaultDateFormatString
                 test.formatter()
                 test
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                val message = "${sourceAndParameter(testParameter)}: invalid ${provider.formatPropertyName} " +
+                    "[$dateFormatString]: ${e.message}"
                 testCreateParameterOptionsDataWithException(testParameter) {
-                    it.isInstanceOf(IllegalArgumentException::class.java)
-                        .hasMessageContaining("Invalid date format: [${dateFormatString!!}]")
+                    it.isInstanceOf(IllegalArgumentException::class.java).hasMessage(message)
                 }
+                assertThatThrownBy { provider.countParameterOptions(testParameter) }
+                    .isInstanceOf(IllegalArgumentException::class.java)
+                    .hasMessage(message)
                 return
             }
 
@@ -106,8 +110,7 @@ internal abstract class AnnotatedDateTimeRangeDataProviderTest
             }
             assertThat(provider.countParameterOptions(testParameter)).isEqualTo(expected.size.toBigInteger())
         } else {
-            val message = "@${testParameter.annotations.first().annotationClass.simpleName} on [${testParameter.name}]: " +
-                errorList.joinToString(", ")
+            val message = "${sourceAndParameter(testParameter)}: " + errorList.joinToString(", ")
             testCreateParameterOptionsDataWithException(testParameter) {
                 it.isInstanceOf(IllegalArgumentException::class.java)
                     .hasMessage(message)
@@ -117,6 +120,9 @@ internal abstract class AnnotatedDateTimeRangeDataProviderTest
                 .hasMessage(message)
         }
     }
+
+    private fun sourceAndParameter(testParameter: TestParameter) =
+        "@${testParameter.annotations.first().annotationClass.simpleName} on [${testParameter.name}]"
 
     override fun createTrueProvidesForTestParameter(): TestParameter =
         testParameter("2024-01-01 12:00", "2024-02-01 12:00", null, null, dateFormat = "yyyy-MM-dd HH:mm")

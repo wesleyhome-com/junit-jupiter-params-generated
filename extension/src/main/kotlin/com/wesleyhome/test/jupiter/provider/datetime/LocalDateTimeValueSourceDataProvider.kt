@@ -11,9 +11,8 @@ internal class LocalDateTimeValueSourceDataProvider :
 
     override fun createParameterOptionsData(testParameter: TestParameter): List<LocalDateTime?> {
         val localDateTimeSource = findAnnotation(testParameter)!!
-        val format = localDateTimeSource.dateTimeFormat
-        return localDateTimeSource.parseValues(testParameter, localDateTimeSource.values, format) {
-            it.toLocalDateTime(format)
-        }
+        return localDateTimeSource.parseValues(
+            testParameter, localDateTimeSource.values, LocalDateTimeSource::dateTimeFormat, String::toLocalDateTime
+        )
     }
 }

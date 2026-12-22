@@ -1,6 +1,7 @@
 package com.wesleyhome.test.jupiter.provider.datetime
 
 import com.wesleyhome.test.jupiter.annotations.validation.datetime.DateTimeRangeValidator
+import com.wesleyhome.test.jupiter.formatter
 import com.wesleyhome.test.jupiter.propertyValue
 import com.wesleyhome.test.jupiter.provider.AbstractAnnotatedParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.CountableParameterDataProvider
@@ -30,7 +31,10 @@ internal abstract class AbstractAnnotatedDateTimeRangeDataProvider<T : Comparabl
 
     private fun rangeOf(testParameter: TestParameter): Range<T> {
         val annotation = findAnnotation(testParameter)!!
-        val format = formatPropertyName?.let { annotation.propertyValue<String>(it) }
+        val format = formatPropertyName?.let { argumentName ->
+            val pattern = annotation.propertyValue<String>(argumentName)
+            annotation.namingInvalidPattern(testParameter, argumentName, pattern) { pattern.also { it.formatter() } }
+        }
         val parse = { value: String -> convert(value, format.orEmpty()) }
         val minString = annotation.propertyValue<String>("min")
         val maxString = annotation.propertyValue<String>("max")
