@@ -1,12 +1,13 @@
 package com.wesleyhome.test.jupiter.annotations.processor
 
+import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.symbol.KSAnnotated
-import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
@@ -23,6 +24,9 @@ import com.wesleyhome.test.jupiter.annotations.number.LongRangeSource
 import kotlin.reflect.KClass
 
 class AnnotationProcessor(private val environment: SymbolProcessorEnvironment) : SymbolProcessor {
+
+    /** Files to look at again in the next round, which has what other processors generated in this one. */
+    private val filesLackingTypes = mutableSetOf<String>()
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         RANGE_ANNOTATIONS.forEach { annotationClass ->
@@ -69,47 +73,27 @@ class AnnotationProcessor(private val environment: SymbolProcessorEnvironment) :
             }
     }
 
-    /**
-     * A filter named `<test>_filter` applies to its test without being declared anywhere, so
-     * renaming the test would otherwise leave the filter silently unused and the test running the
-     * full unfiltered product while still passing.
-     */
     private fun warnAboutOrphanedFilters(resolver: Resolver) {
-        resolver.getSymbolsWithAnnotation(GeneratedParametersTest::class.qualifiedName ?: return)
-            .filterIsInstance<KSFunctionDeclaration>()
-            .mapNotNull { it.parentDeclaration as? KSClassDeclaration }
-            .distinct()
-            .forEach { testClass ->
-                val testNames = testClass.getDeclaredFunctions()
-                    .filter { function -> function.annotations.any { it.shortName.asString() == GENERATED_TEST } }
-                    .mapNotNull { it.simpleName.asString() }
-                    .toSet()
-                filterCandidates(testClass)
-                    .filterNot { candidate -> testNames.any { candidate.matches(it) } }
-                    .forEach { candidate ->
-                        environment.logger.warn(
-                            "[${candidate.simpleName.asString()}] looks like a filter but matches no " +
-                                "@GeneratedParametersTest method in ${testClass.simpleName.asString()}. " +
-                                "Rename it after the test it filters, or reference it with filters = [...].",
-                            candidate
-                        )
-                    }
+        val files = (resolver.getNewFiles() + resolver.getAllFiles().filter { it.filePath in filesLackingTypes }).toList()
+        val classesInSight by lazy { findClassesInSight(resolver, files) }
+        files.forEach { file ->
+            val orphanedFilters = OrphanedFilters(resolver, file, Sequence { classesInSight.iterator() })
+            if (orphanedFilters.lackTypes()) {
+                filesLackingTypes += file.filePath
+            } else {
+                filesLackingTypes -= file.filePath
+                orphanedFilters.find().forEach { environment.logger.warn(it.message, it.function) }
             }
+        }
     }
 
-    private fun filterCandidates(testClass: KSClassDeclaration): Sequence<KSFunctionDeclaration> {
-        val companions = testClass.declarations
-            .filterIsInstance<KSClassDeclaration>()
-            .filter { it.isCompanionObject }
-            .flatMap { it.getDeclaredFunctions() }
-        return (testClass.getDeclaredFunctions() + companions)
-            .filter { it.simpleName.asString().contains(FILTER_SUFFIX) }
-    }
-
-    private fun KSFunctionDeclaration.matches(testName: String): Boolean {
-        val name = simpleName.asString()
-        val prefix = "$testName$FILTER_SUFFIX"
-        return name == prefix || name.startsWith("${prefix}_")
+    /** An incremental build's files are only those compiled again, but a package has the classes of them all. */
+    @OptIn(KspExperimental::class)
+    private fun findClassesInSight(resolver: Resolver, files: List<KSFile>): List<KSClassDeclaration> {
+        val packages = files.map { it.packageName.asString() }.distinct().asSequence()
+        val declarations = resolver.getAllFiles().flatMap { it.declarations } +
+            packages.flatMap { resolver.getDeclarationsFromPackage(it) }
+        return classesIn(declarations.distinct()).toList()
     }
 
     private fun validate(parameter: KSValueParameter, simpleName: String) {
@@ -152,7 +136,6 @@ class AnnotationProcessor(private val environment: SymbolProcessorEnvironment) :
 
     private companion object {
         const val GENERATED_TEST: String = "GeneratedParametersTest"
-        const val FILTER_SUFFIX: String = "_filter"
 
         val RANGE_ANNOTATIONS: List<KClass<out Annotation>> = listOf(
             IntRangeSource::class,

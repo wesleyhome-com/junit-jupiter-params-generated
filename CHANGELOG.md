@@ -82,6 +82,22 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   or for a `List<T>`. When it depends on what a subclass binds, as with `Int` values for the `T` of a
   `Contract<String>`, the build passes and the test reports the mismatch when it runs, as it does
   without the processor.
+- **The annotation processor no longer warns about filters that apply, or about helpers** (#125). It
+  compared any function with `_filter` in its name with the tests of the class it's in. It now looks
+  for a test's filters where the test run does. It gives no warnings where it gave none before, and
+  how tests run doesn't change.
+  - **No longer warned about:** a filter listed in `filters = [...]`; one for a test that's inherited,
+    in a `@Nested` class or in a subclass; a test with a name like `discount_filter_applies`; helpers,
+    such as `is_filter_enabled()`, or an `apply_filter` that's called in the same file; and any
+    function whose parameters aren't all parameters of one test.
+  - **Still warned about:** a filter left behind when its test was renamed. The warning now says what
+    to rename it to. The old one suggested `filters = [...]` even where that couldn't work, or was
+    already there.
+  - **Abstract and sealed classes, and interfaces:** a filter left behind in one no longer gets the
+    warning, because a subclass could have its test.
+  - **A subclass in another module** can't be seen. A filter for its test, in any other class with
+    generated tests, still gets a warning. Declaring the class `abstract` avoids it. The README lists
+    what the processor looks for.
 - **`@WithNull` on a `T & Any` parameter is refused with a message naming the parameter** (#215). A
   definitely non-null type parameter, such as `value: T & Any` in a generic base class or interface,
   was taken to hold null whenever `T` can, so the null invocation failed inside the test method with

@@ -105,7 +105,7 @@ lower in the two small modules), so coverage can stay where it is or rise:
 |------------------------|-------|----------|-----------------------------------------------|
 | `extension`            | 0.99  | 0.96     | only the rounding                             |
 | `validation`           | 0.97  | 0.97     | a percent lower: about 3 lines and 2 branches |
-| `annotation-processor` | 0.95  | 0.87     | a percent lower: about 4 lines and 3 branches |
+| `annotation-processor` | 0.98  | 0.89     | a percent lower: about 4 lines and 5 branches |
 
 `validation` and `annotation-processor` are small enough that a single uncovered line or branch
 moves their coverage by half a percent or more, so they keep a percent of headroom.

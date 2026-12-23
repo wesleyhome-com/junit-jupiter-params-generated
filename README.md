@@ -422,11 +422,30 @@ fun prices(...)
 - Filtering reduces what *runs*, not what is *generated*, so the invocation ceiling still applies to
   the full product and `generated.invocations` still reports it.
 
-The annotation processor warns about any `*_filter` method that matches no test in its class, so
-renaming a test cannot silently leave its rule unused. It only compares a class's filters with the
-tests that class declares. So for now, a class that declares generated tests of its own also gets
-this warning for a filter written for a test it doesn't declare: one it inherits, or one in a
-`@Nested` class.
+A filter that no test uses is ignored without a word when the tests run, so the annotation processor
+warns about one it finds in a class that declares generated tests, and says what to change:
+
+```text
+[old_filter] looks like a filter, but there's no @GeneratedParametersTest named [old] that would use it, so it filters nothing. Rename it after the test it filters, such as [renamed_filter], or add filters = ["old_filter"] to that test.
+```
+
+So renaming a test doesn't silently leave its filters unused. The processor only warns when the
+function looks like one of the class's own filters:
+
+- It's named `<something>_filter` or `<something>_filter_<rule>`, and returns `Boolean`.
+- All its parameters are parameters of one test, by name and type.
+- No test that the processor can see uses it, by its name or in `filters = [...]`. That includes
+  inherited tests, and the tests of `@Nested` classes and subclasses.
+- Its name appears nowhere else in its file. A function that's called there is a helper.
+
+What the processor can't see is a test in another module, or a call from another file. If a base class
+has a filter for a subclass in another module, declare the base class `abstract`: the processor doesn't
+warn about the filters of abstract and sealed classes and interfaces. In an incremental build it can
+also miss a subclass in another package. And KSP leaves out a constant it can't evaluate, such as
+`" a_filter ".trim()`, from a `filters` list, so if the list has other names too, write that name out.
+
+The processor doesn't warn about a filter in a class without generated tests of its own, such as one
+that only inherits its tests or only has them in `@Nested` classes, nor about a top-level function.
 
 ## Invocation Display Names
 
