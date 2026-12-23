@@ -56,9 +56,9 @@ header nav a:hover { text-decoration: underline; }
 .count { color: var(--soft); margin-bottom: 12px; }
 .count strong { color: var(--ink); font-weight: 640; font-size: 1.1rem; }
 .cases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; font-size: 12px; line-height: 1.4; }
-.cases li { padding: 6px 8px; border-radius: 6px; background: var(--bg); transition: background-color .2s, opacity .2s; }
+.cases li { padding: 6px 8px; border-radius: 6px; background: var(--bg); transition: background-color .2s; }
 .cases li:nth-child(6n+7), .cases li:nth-child(6n+8) { margin-top: 9px; }
-.cases .off { background: none; opacity: .8; color: var(--soft); text-decoration: line-through; }
+.cases .off { background: none; color: var(--soft); text-decoration: line-through; }
 .cases .off b { color: inherit; font-weight: 400; }
 .n { display: inline-block; min-width: 5ch; color: var(--soft); }
 .p1, .p2, .p3 { font-weight: 600; }

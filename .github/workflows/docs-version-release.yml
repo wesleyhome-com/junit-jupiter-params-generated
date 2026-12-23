@@ -65,6 +65,7 @@ jobs:
         with:
           ref: main
           path: tools
+          persist-credentials: false
           sparse-checkout: |
             .github/scripts
             dokka-assets
@@ -75,6 +76,7 @@ jobs:
         with:
           ref: refs/tags/${{ steps.version.outputs.tag }}
           path: source
+          persist-credentials: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6

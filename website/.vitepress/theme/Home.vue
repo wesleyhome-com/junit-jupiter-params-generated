@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { data } from '../../lib/changelog.data.mjs'
 import { longDate } from '../../lib/date.mjs'
-import { PROCESSOR_SETUP } from '../../lib/links.mjs'
+import { LIBRARY_SETUP, PROCESSOR_SETUP } from '../../lib/links.mjs'
 import CodeBox from './CodeBox.vue'
 import Demo from './Demo.vue'
 
@@ -27,7 +27,8 @@ const mavenLibrary = `<dependency>
       every combination of them, so there’s no provider method to write.
     </p>
     <div class="actions">
-      <a class="primary" href="#install">Add it to your build</a>
+      <!-- With a target, the browser follows the link instead of VitePress, and moves the keyboard focus. -->
+      <a class="primary" href="#install" target="_self">Add it to your build</a>
       <span class="needs">Java 17+, Kotlin 2.2+, JUnit 6.0.3+</span>
     </div>
   </div>
@@ -90,7 +91,7 @@ greater than max value [1]</code></pre>
   <section id="install" class="wrap two">
     <div>
       <h2>Add it to your build</h2>
-      <p>You need only the library. The annotation processor is optional, and runs through KSP.</p>
+      <p>The annotation processor is optional, and runs through KSP.</p>
       <div class="actions">
         <div class="seg" role="group" aria-label="Build tool">
           <button type="button" :aria-pressed="tool === 'gradle'" @click="tool = 'gradle'">Gradle</button>
@@ -105,6 +106,10 @@ greater than max value [1]</code></pre>
     </div>
     <div v-else>
       <CodeBox title="Library" :code="mavenLibrary" />
+      <p class="after">
+        On Kotlin 2.2, also declare <code>kotlin-reflect</code> at your Kotlin version, unless Spring Boot
+        manages it. <a :href="LIBRARY_SETUP">See the library setup</a>.
+      </p>
       <p class="after">The annotation processor needs a third-party KSP plugin. <a :href="PROCESSOR_SETUP">See the Maven setup</a>.</p>
     </div>
   </section>

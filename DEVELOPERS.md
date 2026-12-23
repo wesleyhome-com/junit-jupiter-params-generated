@@ -714,6 +714,8 @@ The site at https://junit-params.wesleyhome.com/ is laid out as:
 - `/v/<version>/`: API docs for each release, published when its tag is pushed.
 - `/snapshot/`: API docs for `main`, published on every push to `main`.
 - `/latest/`: a copy of the newest GA release's API docs (a plain `X.Y.Z` version).
+- `/package-list`: a copy of `/latest/`'s, for other projects' Dokka builds that link to these docs by
+  the root.
 - `/404.html`: what GitHub Pages serves for an unknown address. The API docs used to be under `/` too,
   so it opens the same address under `/latest/` if there's a page there.
 - `/versions.json`: what the version selector lists, newest release first and the snapshot last.

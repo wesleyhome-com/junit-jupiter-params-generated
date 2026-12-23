@@ -7,11 +7,11 @@ import { longDate } from '../../lib/date.mjs'
   <div class="wrap page releases">
     <h1>Release notes</h1>
     <nav class="versions" aria-label="Versions">
-      <a v-for="{ version } in data.versions" :key="version" :href="`#v${version}`">{{ version }}</a>
+      <a v-for="{ version } in data.versions" :key="version" :href="`#v${version}`" target="_self">{{ version }}</a>
     </nav>
     <div>
       <article v-for="{ version, date, compare, sections, hasDocs } in data.versions" :key="version">
-        <h2 :id="`v${version}`"><a :href="`#v${version}`">{{ version }}</a></h2>
+        <h2 :id="`v${version}`"><a :href="`#v${version}`" target="_self">{{ version }}</a></h2>
         <p class="meta">
           <span>{{ longDate(date) }}</span>
           <a v-if="hasDocs" :href="`/v/${version}/`" target="_self">API docs</a>

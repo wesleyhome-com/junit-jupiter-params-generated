@@ -87,6 +87,10 @@ fi
 DEFAULT_PATH="v/${LATEST_GA}/"
 
 cp -R "${OUT_DIR}/${DEFAULT_PATH}." "${OUT_DIR}/latest/"
+# Dokka builds of other projects may link to these docs by the root, where the API docs used to be.
+if [[ -f "${OUT_DIR}/latest/package-list" ]]; then
+  cp "${OUT_DIR}/latest/package-list" "${OUT_DIR}/package-list"
+fi
 
 (cd "${WEBSITE_DIR}" && PUBLISHED_VERSIONS="${RELEASES[*]}" npm run build)
 cp -R "${WEBSITE_DIR}/.vitepress/dist/." "${OUT_DIR}/"

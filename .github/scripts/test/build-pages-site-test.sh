@@ -22,6 +22,7 @@ export PATH="${WORK}/bin:${PATH}"
 
 for docs in snapshot v/4.1.0 v/4.1.0-RC1 v/4.0.0; do
   echo "docs ${docs}" > "stored/${docs}/index.html"
+  echo "packages ${docs}" > "stored/${docs}/package-list"
 done
 mkdir -p stored/v/4.0.0/images
 echo "old selector" > stored/v/4.0.0/images/version-selector.js
@@ -31,6 +32,8 @@ echo "4.1.1-SNAPSHOT" > stored/snapshot/version.txt
 echo "old API page" > stored/navigation.html
 echo "old API docs" > stored/latest/index.html
 echo "docs new" > docs/index.html
+echo "packages new" > docs/package-list
+echo "old packages" > stored/package-list
 
 checks=0
 failures=0
@@ -67,6 +70,7 @@ bash "${SCRIPT}" snapshot docs stored site 4.1.2-SNAPSHOT selector.js website > 
 contains index.html "website for 4.1.0 4.1.0-RC1 4.0.0"
 contains latest/index.html "docs v/4.1.0"
 contains snapshot/index.html "docs new"
+contains package-list "packages v/4.1.0"
 contains v/4.0.0/images/version-selector.js "new selector"
 contains versions.json '"latest": "v/4.1.0/"'
 contains versions.json '"label": "4.1.2-SNAPSHOT"'
@@ -80,6 +84,7 @@ bash "${SCRIPT}" release docs stored site 4.1.1 selector.js website > output || 
 contains index.html "website for 4.1.1 4.1.0 4.1.0-RC1 4.0.0"
 contains latest/index.html "docs new"
 contains v/4.1.1/index.html "docs new"
+contains package-list "packages new"
 contains versions.json '"latest": "v/4.1.1/"'
 contains versions.json '"label": "4.1.1-SNAPSHOT"'
 

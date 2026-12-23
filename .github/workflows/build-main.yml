@@ -80,8 +80,11 @@ jobs:
       pages: write
       id-token: write
     steps:
+      # Only the gh-pages checkout pushes, so npm's packages get no other copy of the token.
       - name: Checkout project sources
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Download generated docs
         uses: actions/download-artifact@v8
         with:
@@ -93,6 +96,7 @@ jobs:
         with:
           ref: main
           path: tools
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
