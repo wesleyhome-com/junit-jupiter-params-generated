@@ -38,7 +38,7 @@
             </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
         </button>
         <div class="navigation-controls--break ui-kit_mobile-only"></div>
-        <div class="library-version" id="library-version">4.1.3
+        <div class="library-version" id="library-version">4.1.4
         </div>
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
@@ -103,20 +103,18 @@ fun testIntRangeSource(@IntRangeSource(min = 1, max = 300) value: Int) {
 }
 
 /**
- * This will generate 149 tests with the values 1 to 300 with an increment of 2
+ * This will generate 150 tests with the odd values from 1 to 299
  * The values will be in ascending order
  */
 @GeneratedParametersTest
 fun testIntRangeSourceWithIncrement(@IntRangeSource(min = 1, max = 300, increment = 2) value: Int) {
-    assertThat(value).all {
-        isBetween(1, 300)
-        isOdd()
-    }
+    assertThat(value).isBetween(1, 299)
+    assertThat(value % 2).isEqualTo(1)
 }
 
 /**
- * This will generate 149 tests with the values 1 to 300 with an increment of 2
- * The values will be in ascending order
+ * This will generate 150 tests with the odd values from 299 down to 1
+ * The values will be in descending order
  */
 @GeneratedParametersTest
 fun testIntRangeSourceWithIncrementDescending(
@@ -127,10 +125,8 @@ fun testIntRangeSourceWithIncrementDescending(
         ascending = false
     ) value: Int
 ) {
-    assertThat(value).all {
-        isBetween(1, 300)
-        isOdd()
-    }
+    assertThat(value).isBetween(1, 299)
+    assertThat(value % 2).isEqualTo(1)
 }</code></pre><span class="copy-tooltip"><div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div><span class="copy-icon"></span></span></div></div></div>
   </div>
   <div class="tabbedcontent">
