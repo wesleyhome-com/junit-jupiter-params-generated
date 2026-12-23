@@ -167,6 +167,20 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   requests still test JUnit 6.0.3, the oldest supported, and the version this library is built with.
   The README's compatibility matrix lists what's tested, and the README now recommends importing the
   JUnit BOM, which keeps all your JUnit artifacts on one version.
+- **The README's setup for the annotation processor runs it** (#148), and the README says how to check
+  that it does. If you copied either one, check yours, since a processor that doesn't run gives no
+  warning:
+  - **Maven:** the README added the processor as a `provided` dependency, which never ran it. It now
+    uses the third-party `ksp-maven-plugin`, and says which directories that plugin checks.
+  - **Gradle:** the README used `ksp(...)`, which leaves out test sources from KSP 2.3.10 on. It's now
+    `kspTest(...)`, which works on older versions too.
+
+  The README also said that the processor checks Kotlin sources only; it checks Java sources too, in
+  any module it's set up in. The README no longer says that the default display names match
+  `@ParameterizedTest`'s, which JUnit 6 changed, and now explains why JUnit can't discover some classes
+  that inherit a `suspend` test from a generic interface. The API docs for `@IntSource`,
+  `@StringSource` and the other seven sources that take a list of values called the values random.
+  Every value runs, in order.
 
 ## [4.1.3] - 2026-12-16
 
