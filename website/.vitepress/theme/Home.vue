@@ -107,8 +107,8 @@ greater than max value [1]</code></pre>
     <div v-else>
       <CodeBox title="Library" :code="mavenLibrary" />
       <p class="after">
-        On Kotlin 2.2, also declare <code>kotlin-reflect</code> at your Kotlin version, unless Spring Boot
-        manages it. <a :href="LIBRARY_SETUP">See the library setup</a>.
+        On Kotlin 2.2 or 2.3, also declare <code>kotlin-reflect</code> at your Kotlin version, unless Spring
+        Boot manages it. <a :href="LIBRARY_SETUP">See the library setup</a>.
       </p>
       <p class="after">The annotation processor needs a third-party KSP plugin. <a :href="PROCESSOR_SETUP">See the Maven setup</a>.</p>
     </div>
