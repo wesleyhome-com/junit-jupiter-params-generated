@@ -395,7 +395,7 @@ class OrphanedFilterWarningTest {
             class Sample {
                 @GeneratedParametersTest(name = "{arguments}")
                 fun renamed($VALUE) {}
-                companion object { fun old_filter_low(value: Int): Boolean = value > 1 }
+                companion object { @JvmStatic fun old_filter_low(value: Int): Boolean = value > 1 }
             }
             """,
             "Sample#renamed",
@@ -635,6 +635,66 @@ class OrphanedFilterWarningTest {
             misnamed("old_filter", "old", "renamed_filter") + ", or add filters = [\"old_filter\"] to that test."
         )
         assertThat(compiled.run("Child#renamed")).isEqualTo("ran with 1, 2, 3")
+    }
+
+    @Test
+    fun testAFilterInheritedByAClassWithAnotherCompanion() {
+        assertIgnored(
+            """
+            open class Base {
+                @GeneratedParametersTest
+                fun baseTest(@StringSource(["a"]) text: String) {}
+                companion object { fun old_filter(value: Int): Boolean = value > 1 }
+            }
+            class Child : Base() {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun renamed($VALUE) {}
+                companion object { fun helper(): Int = 1 }
+            }
+            """,
+            "Child#renamed",
+            misnamed("old_filter", "old", "renamed_filter") + ", or add filters = [\"old_filter\"] to that test.",
+            { it.replace("old_filter", "renamed_filter") },
+            { it.replace("\"{arguments}\"", "\"{arguments}\", filters = [\"old_filter\"]") }
+        )
+    }
+
+    /** The lists are in a file of their own, because a name in the filter's own file would count as a use of it. */
+    @Test
+    fun testAFilterOfTheSameNameListedByUnrelatedTests() {
+        val base = kotlin(
+            """
+            open class Base {
+                @GeneratedParametersTest(name = "{arguments}")
+                fun renamed($VALUE) {}
+                companion object { fun old_filter(value: Int): Boolean = value > 1 }
+            }
+            """,
+            "Base.kt"
+        )
+        val unrelated = kotlin(
+            """
+            class Other {
+                @GeneratedParametersTest(name = "{arguments}", filters = ["old_filter"])
+                fun other($VALUE) {}
+                companion object { fun old_filter(value: Int): Boolean = value > 2 }
+            }
+            class Child : Base() {
+                class Separate {
+                    @GeneratedParametersTest(name = "{arguments}", filters = ["old_filter"])
+                    fun separate($VALUE) {}
+                    companion object { fun old_filter(value: Int): Boolean = value > 2 }
+                }
+            }
+            """
+        )
+        val compiled = processed(listOf(base, unrelated))
+        assertThat(compiled.warnings).containsExactly(
+            misnamed("old_filter", "old", "renamed_filter") + ", or add filters = [\"old_filter\"] to that test."
+        )
+        assertThat(compiled.run("Base#renamed")).isEqualTo("ran with 1, 2, 3")
+        assertThat(compiled.run("Other#other")).isEqualTo("ran with 3")
+        assertThat(compiled.run("Child\$Separate#separate")).isEqualTo("ran with 3")
     }
 
     @Test
