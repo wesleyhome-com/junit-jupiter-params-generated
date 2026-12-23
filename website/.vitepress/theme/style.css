@@ -50,7 +50,7 @@ header nav a:hover { text-decoration: underline; }
 .bar label { display: inline-flex; gap: 9px; align-items: center; font-size: 16px; cursor: pointer; }
 .bar input { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
 .bar .lang { margin-left: auto; }
-.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr); }
 .src { padding: 22px 20px; border-right: 1px solid var(--line); min-width: 0; }
 .runs { padding: 20px; min-width: 0; }
 .count { color: var(--soft); margin-bottom: 12px; }
@@ -111,7 +111,7 @@ article h3 { margin-top: 36px; }
 footer { margin-top: 90px; border-top: 1px solid var(--line); padding: 26px 0 44px; color: var(--soft); font-size: 16px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 26px; }
 
-@media (max-width: 1280px) {
+@media (max-width: 1310px) {
   .split { grid-template-columns: minmax(0, 1fr); }
   .src { border-right: 0; border-bottom: 1px solid var(--line); }
 }
