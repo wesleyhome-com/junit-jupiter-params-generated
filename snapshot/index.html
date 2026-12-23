@@ -101,16 +101,20 @@
       <h3 class="">Annotation Processor (Optional, recommended)</h3>
       <p class="paragraph">Gradle (KSP):</p>
       <div class="sample-container">
-        <pre><code class="block lang-kotlin" theme="idea">plugins {<br>    id(&quot;com.google.devtools.ksp&quot;) version &quot;&lt;kspVersion&gt;&quot;<br>}<br><br>dependencies {<br>    ksp(&quot;com.wesleyhome.test:annotation-processor:&lt;latestVersion&gt;&quot;)<br>}</code></pre>
+        <pre><code class="block lang-kotlin" theme="idea">plugins {<br>    id(&quot;com.google.devtools.ksp&quot;) version &quot;&lt;kspVersion&gt;&quot;<br>}<br><br>dependencies {<br>    kspTest(&quot;com.wesleyhome.test:annotation-processor:&lt;latestVersion&gt;&quot;)<br>}</code></pre>
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
-      <p class="paragraph">Maven:</p>
+      <p class="paragraph">Use <code class="lang-kotlin">kspTest</code>, not <code class="lang-kotlin">ksp</code>. From KSP 2.3.10 on, <code class="lang-kotlin">ksp</code> leaves out test sources, so your tests aren't checked, and nothing says so. KSP also needs the Kotlin plugin, <code class="lang-kotlin">kotlin(&quot;jvm&quot;)</code>, even if all your tests are Java.</p>
+      <p class="paragraph">Maven, with the third-party <a href="https://github.com/kpavlov/ksp-maven-plugin">ksp-maven-plugin</a>, because KSP has no Maven plugin of its own:</p>
       <div class="sample-container">
-        <pre><code class="block lang-xml" theme="idea">&lt;dependency&gt;<br>    &lt;groupId&gt;com.wesleyhome.test&lt;/groupId&gt;<br>    &lt;artifactId&gt;annotation-processor&lt;/artifactId&gt;<br>    &lt;version&gt;${latestVersion}&lt;/version&gt;<br>    &lt;scope&gt;provided&lt;/scope&gt;<br>&lt;/dependency&gt;</code></pre>
+        <pre><code class="block lang-xml" theme="idea">&lt;plugin&gt;<br>    &lt;groupId&gt;me.kpavlov.ksp.maven&lt;/groupId&gt;<br>    &lt;artifactId&gt;ksp-maven-plugin&lt;/artifactId&gt;<br>    &lt;version&gt;${kspMavenPluginVersion}&lt;/version&gt;<br>    &lt;executions&gt;<br>        &lt;execution&gt;<br>            &lt;goals&gt;<br>                &lt;goal&gt;process-test&lt;/goal&gt;<br>            &lt;/goals&gt;<br>            &lt;configuration&gt;<br>                &lt;sourceDirectory&gt;src/test/kotlin&lt;/sourceDirectory&gt;<br>                &lt;sourceDirs&gt;<br>                    &lt;sourceDir&gt;src/test/java&lt;/sourceDir&gt;<br>                &lt;/sourceDirs&gt;<br>            &lt;/configuration&gt;<br>        &lt;/execution&gt;<br>    &lt;/executions&gt;<br>    &lt;dependencies&gt;<br>        &lt;dependency&gt;<br>            &lt;groupId&gt;com.wesleyhome.test&lt;/groupId&gt;<br>            &lt;artifactId&gt;annotation-processor&lt;/artifactId&gt;<br>            &lt;version&gt;${latestVersion}&lt;/version&gt;<br>        &lt;/dependency&gt;<br>    &lt;/dependencies&gt;<br>&lt;/plugin&gt;</code></pre>
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
+      <p class="paragraph">The processor has to be a dependency of the plugin: as a dependency of the project, it never runs.</p>
+      <p class="paragraph">The directory in <code class="lang-kotlin">&lt;sourceDirectory&gt;</code> has to exist. If it doesn't, the plugin skips <code class="lang-kotlin">&lt;sourceDirs&gt;</code> too, and logs only <code class="lang-kotlin">Source directory does not exist, skipping KSP processing</code>. If other directories have tests, list them in <code class="lang-kotlin">&lt;sourceDirs&gt;</code>, where a missing one does no harm. If all your tests are Java, leave out <code class="lang-kotlin">&lt;configuration&gt;</code>: the plugin then checks the project's <code class="lang-kotlin">&lt;testSourceDirectory&gt;</code>, <code class="lang-kotlin">src/test/java</code> by default.</p>
+      <p class="paragraph">With either build tool, to see that the processor runs, give a range a <code class="lang-kotlin">min</code> above its <code class="lang-kotlin">max</code>. The build should fail before any test runs, with an error marked <code class="lang-kotlin">[ksp]</code> in Gradle or <code class="lang-kotlin">[ksp:test]</code> in Maven. Without that mark, the processor didn't run: the test itself fails with the same message.</p>
       <h2 class="">Compatibility Matrix</h2>
       <div class="table--container">
         <table>
@@ -130,12 +134,12 @@
             <tr>
               <td>Kotlin/JVM</td>
               <td>2.2+</td>
-              <td>2.4.21, with the full suite re-run on <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">kotlin-stdlib</code> and <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">kotlin-reflect</code> 2.2.21, and Kotlin 2.2.21 projects built against it: Gradle with and without Spring Boot 4.0.9's dependency management, and Maven</td>
+              <td>2.4.21, with the full suite re-run on <code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">kotlin-stdlib</code> and <code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">kotlin-reflect</code> 2.2.21, and Kotlin 2.2.21 projects built against it: Gradle with and without Spring Boot 4.0.9's dependency management, and Maven</td>
             </tr>
             <tr>
               <td>KSP, for the annotation processor</td>
               <td>KSP2, 2.2.21-2.0.4+</td>
-              <td>2.2.21-2.0.4 in that Kotlin 2.2.21 Gradle project, and 2.3.14 in the processor's tests</td>
+              <td>2.2.21-2.0.4 in that Kotlin 2.2.21 Gradle project, and 2.3.15 in the processor's tests</td>
             </tr>
             <tr>
               <td>JUnit Jupiter</td>
@@ -145,12 +149,17 @@
             <tr>
               <td>Gradle</td>
               <td>any version supporting the above</td>
-              <td>9.7.1</td>
+              <td>9.9.3</td>
             </tr>
             <tr>
               <td>Maven</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">test</code> scope for the extension</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">test</code> scope for the extension</td>
               <td>3.9.11, and the CI runner's</td>
+            </tr>
+            <tr>
+              <td>ksp-maven-plugin, for the annotation processor in Maven</td>
+              <td>0.5.0</td>
+              <td>0.5.0, run by hand on Maven 3.9.11 and 3.10.3, with Kotlin 2.2.21, 2.3.21, 2.4.21 and 2.5.0</td>
             </tr>
           </tbody>
         </table>
@@ -167,10 +176,10 @@
           <p class="paragraph">In a Maven project on Kotlin 2.2 or 2.3 without it, declare <code class="lang-kotlin">kotlin-stdlib</code> and <code class="lang-kotlin">kotlin-reflect</code>   at your own Kotlin version, <code class="lang-kotlin">kotlin-reflect</code> with <code class="lang-kotlin">test</code> scope. Maven puts a test dependency's   runtime dependencies on the test compile classpath, where a Kotlin 2.2 compiler fails on   <code class="lang-kotlin">kotlin-reflect</code> 2.4.21's metadata. Your declarations are nearer, so they win.</p>
         </li>
       </ul>
-      <p class="paragraph">The optional annotation processor runs under KSP, so compile-time validation applies to Kotlin sources only. Java sources get the full runtime behaviour, but misconfigured annotations surface when the test runs rather than when it compiles.</p>
+      <p class="paragraph">The optional annotation processor runs under KSP, which reads a module's Kotlin and Java sources, so it validates tests in both. Without the processor, misconfigured annotations surface when the test runs rather than when it compiles.</p>
       <h2 class="">Getting Started</h2>
       <div class="sample-container">
-        <pre><code class="block lang-kotlin" theme="idea">import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest<br>import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource<br>import kotlin.test.assertTrue<br><br>@GeneratedParametersTest<br>fun testWithGeneratedParameters(@IntRangeSource(min = 1, max = 10) value: Int) {<br>    assertTrue(value in 1..10)<br>}</code></pre>
+        <pre><code class="block lang-kotlin" theme="idea">import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest<br>import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource<br>import org.junit.jupiter.api.Assertions.assertTrue<br><br>class GettingStartedTest {<br><br>    @GeneratedParametersTest<br>    fun testWithGeneratedParameters(@IntRangeSource(min = 1, max = 10) value: Int) {<br>        assertTrue(value in 1..10)<br>    }<br>}</code></pre>
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
@@ -242,24 +251,24 @@
           </thead>
           <tbody>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@LocalDateRangeSource</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">@LocalDateRangeSource</code></td>
               <td>days, weeks, months, years</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">P1W</code>, <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">P1M</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">P1W</code>, <code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">P1M</code></td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@LocalTimeRangeSource</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">@LocalTimeRangeSource</code></td>
               <td>hours, minutes, seconds</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">PT15M</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">PT15M</code></td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@InstantRangeSource</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">@InstantRangeSource</code></td>
               <td>days, hours, minutes, seconds</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">P1D</code>, <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">PT1H</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">P1D</code>, <code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">PT1H</code></td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@LocalDateTimeRangeSource</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">@LocalDateTimeRangeSource</code></td>
               <td>any of them</td>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">P1M</code>, <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">PT1H</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">P1M</code>, <code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">PT1H</code></td>
             </tr>
           </tbody>
         </table>
@@ -430,15 +439,16 @@
       </ul>
       <p class="paragraph">The annotation processor warns about any <code class="lang-kotlin">*_filter</code> method that matches no test in its class, so renaming a test cannot silently leave its rule unused. It only compares a class's filters with the tests that class declares. So for now, a class that declares generated tests of its own also gets this warning for a filter written for a test it doesn't declare: one it inherits, or one in a <code class="lang-kotlin">@Nested</code> class.</p>
       <h2 class="">Invocation Display Names</h2>
-      <p class="paragraph">Each invocation is named the way <code class="lang-kotlin">@ParameterizedTest</code> names its own, so IDEs and test reports read generated invocations the same way:</p>
+      <p class="paragraph">Each invocation is named by its number and its generated values:</p>
       <div class="sample-container">
         <pre><code class="block lang-text" theme="idea">[1] value=1<br>[2] value=2</code></pre>
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
+      <p class="paragraph">JUnit 6 writes a <code class="lang-kotlin">@ParameterizedTest</code>'s names differently, as in <code class="lang-kotlin">[1] value = 1</code>. It also quotes text and shortens long values, which these names don't, so an empty string shows as <code class="lang-kotlin">value=</code>.</p>
       <p class="paragraph">Override the pattern with <code class="lang-kotlin">name</code>:</p>
       <div class="sample-container">
-        <pre><code class="block lang-kotlin" theme="idea">@GeneratedParametersTest(name = &quot;{index}: {0} squared is {1}&quot;)<br>fun squares(<br>    @IntRangeSource(min = 1, max = 3) value: Int,<br>    @IntRangeSource(min = 1, max = 9) square: Int<br>) {<br>}</code></pre>
+        <pre><code class="block lang-kotlin" theme="idea">@GeneratedParametersTest(name = &quot;{index}: {0} times {1}&quot;)<br>fun multiplies(<br>    @IntRangeSource(min = 1, max = 3) left: Int,<br>    @IntRangeSource(min = 1, max = 9) right: Int<br>) {<br>}</code></pre>
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
@@ -452,23 +462,23 @@
           </thead>
           <tbody>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{index}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">{index}</code></td>
               <td>the 1-based invocation number</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{arguments}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">{arguments}</code></td>
               <td>the generated values, comma separated</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{argumentsWithNames}</code></td>
-              <td>the generated values as <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">name=value</code>, comma separated</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">{argumentsWithNames}</code></td>
+              <td>the generated values as <code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">name=value</code>, comma separated</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{displayName}</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">{displayName}</code></td>
               <td>the test method's own display name</td>
             </tr>
             <tr>
-              <td><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{0}</code>, <code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">{1}</code>, ...</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">{0}</code>, <code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">{1}</code>, ...</td>
               <td>a single generated value, by position</td>
             </tr>
           </tbody>
@@ -599,6 +609,18 @@
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
+      <p class="paragraph">As of 6.1.3, JUnit also can't discover a class that inherits a <code class="lang-kotlin">suspend</code> test directly from a generic interface, if one of the test's parameters is typed by the interface's type parameter. The whole test run then fails, with <code class="lang-kotlin">Failed to get Kotlin function for method</code>. A <code class="lang-kotlin">@ParameterizedTest</code> fails the same way:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-kotlin" theme="idea">interface StoreContract&lt;T&gt; {<br>    @GeneratedParametersTest<br>    suspend fun saves(@StringSource([&quot;a&quot;, &quot;b&quot;]) value: T) { /* ... */ }<br>}<br><br>class TextStoreTest : StoreContract&lt;String&gt; // JUnit can't discover this class</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <p class="paragraph">Put a generic abstract class in between, and the test runs:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-kotlin" theme="idea">abstract class StoreTest&lt;T&gt; : StoreContract&lt;T&gt;<br><br>class TextStoreTest : StoreTest&lt;String&gt;()</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
       <h2 class="">Values From a Function</h2>
       <p class="paragraph">No annotation can spell out a data class or a nested object. <code class="lang-kotlin">@ValuesFrom</code> takes a parameter's values from a function instead, and combines them with the other parameters like any other source:</p>
       <div class="sample-container">
@@ -606,7 +628,7 @@
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
-      <p class="paragraph">The function takes no arguments and returns an array, a <code class="lang-kotlin">Sequence</code>, or a <code class="lang-kotlin">List</code>, <code class="lang-kotlin">Set</code> or other <code class="lang-kotlin">Iterable</code> of the parameter's type. It is found by name the way a filter is: static, or in an object or companion object, on the test class, its superclasses or its interfaces, and for a <code class="lang-kotlin">@Nested</code> class on the classes enclosing it. <code class="lang-kotlin">@JvmStatic</code> is optional, and so is <code class="lang-kotlin">public</code>. If the name is overloaded, the overload that takes no arguments is used. To share a function between test classes, name its class as well:</p>
+      <p class="paragraph">The function takes no arguments and returns an array, a <code class="lang-kotlin">Sequence</code>, or a <code class="lang-kotlin">List</code>, <code class="lang-kotlin">Set</code> or other <code class="lang-kotlin">Iterable</code> of the parameter's type. It is found by name the way a filter is: static, or in an object or companion object, on the test class, its superclasses or its interfaces, and for a <code class="lang-kotlin">@Nested</code> class on the classes enclosing it. <code class="lang-kotlin">@JvmStatic</code> is optional, and so is <code class="lang-kotlin">public</code>. If the name is overloaded, the overload that takes no arguments is used. If your tests run in parallel, see #what-has-to-be-thread-safe. To share a function between test classes, name its class as well:</p>
       <div class="sample-container">
         <pre><code class="block lang-kotlin" theme="idea">object Fixtures {<br>    fun ranges(): List&lt;DateRange&gt; = listOf(/* ... */)<br>}<br><br>@GeneratedParametersTest<br>fun overlapsItself(@ValuesFrom(&quot;com.example.Fixtures#ranges&quot;) range: DateRange) {<br>    assertTrue(range.overlaps(range))<br>}</code></pre>
 <span class="copy-tooltip">
@@ -655,7 +677,7 @@
       </ul>
       <p class="paragraph">Change the seed to explore different values, deliberately rather than by accident:</p>
       <div class="sample-container">
-        <pre><code class="block lang-kotlin" theme="idea">@GeneratedParametersTest<br>fun expiry(@RandomInstantSource(min = &quot;2024-01-01T00:00:00Z&quot;, max = &quot;2025-01-01T00:00:00Z&quot;, size = 10, seed = 99L) at: Instant)</code></pre>
+        <pre><code class="block lang-kotlin" theme="idea">@GeneratedParametersTest<br>fun expiry(@RandomInstantSource(min = &quot;2024-01-01T00:00:00Z&quot;, max = &quot;2025-01-01T00:00:00Z&quot;, size = 10, seed = 99L) at: Instant) {<br>}</code></pre>
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
@@ -754,7 +776,7 @@
           <thead>
             <tr>
               <th>Concern</th>
-              <th><code class="org.jetbrains.dokka.pages.commenttable@2768fd72 lang-kotlin">@MethodSource</code></th>
+              <th><code class="org.jetbrains.dokka.pages.commenttable@d2f741 lang-kotlin">@MethodSource</code></th>
               <th>Generated Sources</th>
             </tr>
           </thead>
@@ -819,7 +841,7 @@
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
       <p class="paragraph">Intermediate classes of your own between the provider and the library base are supported, so shared behaviour across several providers can live in a base class you control.</p>
-      <p class="paragraph">A provider is an <code class="lang-kotlin">object</code>, which may be a companion object, or a concrete class with a constructor that takes no arguments or whose parameters all have defaults. The object or the constructor may be private. One instance serves every test that uses its annotation.</p>
+      <p class="paragraph">A provider is an <code class="lang-kotlin">object</code>, which may be a companion object, or a concrete class with a constructor that takes no arguments or whose parameters all have defaults. The object or the constructor may be private. One instance serves every test that uses its annotation, so if your tests run in parallel, see #what-has-to-be-thread-safe.</p>
       <p class="paragraph">A provider built on the library's base classes matches a parameter by its class alone, without type arguments: one for <code class="lang-kotlin">List&lt;String&gt;</code> also claims a <code class="lang-kotlin">List&lt;Int&gt;</code> parameter, whose test then fails when it reads an element. Nor does it claim a subtype: a provider for <code class="lang-kotlin">Number</code> doesn't take an <code class="lang-kotlin">Int</code> parameter.</p>
       <p class="paragraph">For a provider that claims a parameter by type alone, without an annotation, extend <code class="lang-kotlin">AbstractParameterDataProvider&lt;T&gt;</code> instead and override only <code class="lang-kotlin">createParameterOptionsData</code>.</p>
       <p class="paragraph">To decide for yourself which parameters to claim, implement <code class="lang-kotlin">ParameterDataProvider&lt;T&gt;</code> directly and supply both members:</p>
