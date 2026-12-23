@@ -45,20 +45,56 @@ plugins {
 }
 
 dependencies {
-    ksp("com.wesleyhome.test:annotation-processor:<latestVersion>")
+    kspTest("com.wesleyhome.test:annotation-processor:<latestVersion>")
 }
 ```
 
-Maven:
+Use `kspTest`, not `ksp`. From KSP 2.3.10 on, `ksp` leaves out test sources, so your tests aren't
+checked, and nothing says so. KSP also needs the Kotlin plugin, `kotlin("jvm")`, even if all your
+tests are Java.
+
+Maven, with the third-party [ksp-maven-plugin](https://github.com/kpavlov/ksp-maven-plugin), because
+KSP has no Maven plugin of its own:
 
 ```xml
-<dependency>
-    <groupId>com.wesleyhome.test</groupId>
-    <artifactId>annotation-processor</artifactId>
-    <version>${latestVersion}</version>
-    <scope>provided</scope>
-</dependency>
+<plugin>
+    <groupId>me.kpavlov.ksp.maven</groupId>
+    <artifactId>ksp-maven-plugin</artifactId>
+    <version>${kspMavenPluginVersion}</version>
+    <executions>
+        <execution>
+            <goals>
+                <goal>process-test</goal>
+            </goals>
+            <configuration>
+                <sourceDirectory>src/test/kotlin</sourceDirectory>
+                <sourceDirs>
+                    <sourceDir>src/test/java</sourceDir>
+                </sourceDirs>
+            </configuration>
+        </execution>
+    </executions>
+    <dependencies>
+        <dependency>
+            <groupId>com.wesleyhome.test</groupId>
+            <artifactId>annotation-processor</artifactId>
+            <version>${latestVersion}</version>
+        </dependency>
+    </dependencies>
+</plugin>
 ```
+
+The processor has to be a dependency of the plugin: as a dependency of the project, it never runs.
+
+The directory in `<sourceDirectory>` has to exist. If it doesn't, the plugin skips `<sourceDirs>`
+too, and logs only `Source directory does not exist, skipping KSP processing`. If other directories
+have tests, list them in `<sourceDirs>`, where a missing one does no harm. If all your tests are Java,
+leave out `<configuration>`: the plugin then checks the project's `<testSourceDirectory>`,
+`src/test/java` by default.
+
+With either build tool, to see that the processor runs, give a range a `min` above its `max`. The
+build should fail before any test runs, with an error marked `[ksp]` in Gradle or `[ksp:test]` in
+Maven. Without that mark, the processor didn't run: the test itself fails with the same message.
 
 ## Compatibility Matrix
 
@@ -66,10 +102,11 @@ Maven:
 | --- | --- | --- |
 | Java | 17+ | 17 (class file major version 61) |
 | Kotlin/JVM | 2.2+ | 2.4.21, with the full suite re-run on `kotlin-stdlib` and `kotlin-reflect` 2.2.21, and Kotlin 2.2.21 projects built against it: Gradle with and without Spring Boot 4.0.9's dependency management, and Maven |
-| KSP, for the annotation processor | KSP2, 2.2.21-2.0.4+ | 2.2.21-2.0.4 in that Kotlin 2.2.21 Gradle project, and 2.3.14 in the processor's tests |
+| KSP, for the annotation processor | KSP2, 2.2.21-2.0.4+ | 2.2.21-2.0.4 in that Kotlin 2.2.21 Gradle project, and 2.3.15 in the processor's tests |
 | JUnit Jupiter | 6.0.3+ | 6.1.3, with the full suite re-run against 6.0.3, and weekly against the newest JUnit 6 release, milestones and release candidates included |
-| Gradle | any version supporting the above | 9.7.1 |
+| Gradle | any version supporting the above | 9.9.3 |
 | Maven | `test` scope for the extension | 3.9.11, and the CI runner's |
+| ksp-maven-plugin, for the annotation processor in Maven | 0.5.0 | 0.5.0, run by hand on Maven 3.9.11 and 3.10.3, with Kotlin 2.2.21, 2.3.21, 2.4.21 and 2.5.0 |
 
 The library is compiled by Kotlin 2.4 for Kotlin 2.2, Spring Boot 4.0's: its classes carry Kotlin
 2.2 metadata, which compilers from 2.2 on read. The extension asks for the `kotlin-stdlib` and
@@ -85,20 +122,23 @@ The library is compiled by Kotlin 2.4 for Kotlin 2.2, Spring Boot 4.0's: its cla
   runtime dependencies on the test compile classpath, where a Kotlin 2.2 compiler fails on
   `kotlin-reflect` 2.4.21's metadata. Your declarations are nearer, so they win.
 
-The optional annotation processor runs under KSP, so compile-time validation applies to Kotlin
-sources only. Java sources get the full runtime behaviour, but misconfigured annotations surface
-when the test runs rather than when it compiles.
+The optional annotation processor runs under KSP, which reads a module's Kotlin and Java sources, so
+it validates tests in both. Without the processor, misconfigured annotations surface when the test
+runs rather than when it compiles.
 
 ## Getting Started
 
 ```kotlin
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.number.IntRangeSource
-import kotlin.test.assertTrue
+import org.junit.jupiter.api.Assertions.assertTrue
 
-@GeneratedParametersTest
-fun testWithGeneratedParameters(@IntRangeSource(min = 1, max = 10) value: Int) {
-    assertTrue(value in 1..10)
+class GettingStartedTest {
+
+    @GeneratedParametersTest
+    fun testWithGeneratedParameters(@IntRangeSource(min = 1, max = 10) value: Int) {
+        assertTrue(value in 1..10)
+    }
 }
 ```
 
@@ -409,21 +449,23 @@ that only inherits its tests or only has them in `@Nested` classes, nor about a 
 
 ## Invocation Display Names
 
-Each invocation is named the way `@ParameterizedTest` names its own, so IDEs and test reports read
-generated invocations the same way:
+Each invocation is named by its number and its generated values:
 
 ```text
 [1] value=1
 [2] value=2
 ```
 
+JUnit 6 writes a `@ParameterizedTest`'s names differently, as in `[1] value = 1`. It also quotes text and
+shortens long values, which these names don't, so an empty string shows as `value=`.
+
 Override the pattern with `name`:
 
 ```kotlin
-@GeneratedParametersTest(name = "{index}: {0} squared is {1}")
-fun squares(
-    @IntRangeSource(min = 1, max = 3) value: Int,
-    @IntRangeSource(min = 1, max = 9) square: Int
+@GeneratedParametersTest(name = "{index}: {0} times {1}")
+fun multiplies(
+    @IntRangeSource(min = 1, max = 3) left: Int,
+    @IntRangeSource(min = 1, max = 9) right: Int
 ) {
 }
 ```
@@ -684,6 +726,28 @@ fun fetchesPages(@IntSource([1, 10]) size: Int) = runBlocking<Unit> {
 }
 ```
 
+As of 6.1.3, JUnit also can't discover a class that inherits a `suspend` test directly from a generic
+interface, if one of the test's parameters is typed by the interface's type parameter. The whole test
+run then fails, with `Failed to get Kotlin function for method`. A `@ParameterizedTest` fails the same
+way:
+
+```kotlin
+interface StoreContract<T> {
+    @GeneratedParametersTest
+    suspend fun saves(@StringSource(["a", "b"]) value: T) { /* ... */ }
+}
+
+class TextStoreTest : StoreContract<String> // JUnit can't discover this class
+```
+
+Put a generic abstract class in between, and the test runs:
+
+```kotlin
+abstract class StoreTest<T> : StoreContract<T>
+
+class TextStoreTest : StoreTest<String>()
+```
+
 ## Values From a Function
 
 No annotation can spell out a data class or a nested object. `@ValuesFrom` takes a parameter's
@@ -717,7 +781,8 @@ The function takes no arguments and returns an array, a `Sequence`, or a `List`,
 `Iterable` of the parameter's type. It is found by name the way a filter is: static, or in an object
 or companion object, on the test class, its superclasses or its interfaces, and for a `@Nested`
 class on the classes enclosing it. `@JvmStatic` is optional, and so is `public`. If the name is
-overloaded, the overload that takes no arguments is used. To share a function between test classes,
+overloaded, the overload that takes no arguments is used. If your tests run in parallel, see
+[What Has to Be Thread-Safe](#what-has-to-be-thread-safe). To share a function between test classes,
 name its class as well:
 
 ```kotlin
@@ -781,7 +846,8 @@ Change the seed to explore different values, deliberately rather than by acciden
 
 ```kotlin
 @GeneratedParametersTest
-fun expiry(@RandomInstantSource(min = "2024-01-01T00:00:00Z", max = "2025-01-01T00:00:00Z", size = 10, seed = 99L) at: Instant)
+fun expiry(@RandomInstantSource(min = "2024-01-01T00:00:00Z", max = "2025-01-01T00:00:00Z", size = 10, seed = 99L) at: Instant) {
+}
 ```
 
 ### Offset bounds need a fixed clock
@@ -974,7 +1040,8 @@ behaviour across several providers can live in a base class you control.
 
 A provider is an `object`, which may be a companion object, or a concrete class with a constructor
 that takes no arguments or whose parameters all have defaults. The object or the constructor may be
-private. One instance serves every test that uses its annotation.
+private. One instance serves every test that uses its annotation, so if your tests run in parallel, see
+[What Has to Be Thread-Safe](#what-has-to-be-thread-safe).
 
 A provider built on the library's base classes matches a parameter by its class alone, without type
 arguments: one for `List<String>` also claims a `List<Int>` parameter, whose test then fails when it

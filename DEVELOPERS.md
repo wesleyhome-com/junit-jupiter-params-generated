@@ -371,8 +371,8 @@ tests that project against them twice, with this repository's Gradle wrapper:
 The test checks it ran on the versions expected. The project resolves `com.wesleyhome.test` from
 that repository only, so it can't pick up a published release. When Maven is installed, the script
 then runs the same test in `consumer-tests/kotlin-2.2-maven`, a Kotlin 2.2.21 Maven project that
-declares its own `kotlin-reflect`, without the annotation processor, which KSP doesn't support in
-Maven. CI's runners have Maven, and in CI the script fails without it. The script also fails:
+declares its own `kotlin-reflect`, without the annotation processor, because KSP has no Maven plugin
+of its own. CI's runners have Maven, and in CI the script fails without it. The script also fails:
 
 - unless the published POMs and module metadata ask for the catalog Kotlin's `kotlin-stdlib` and
   `kotlin-reflect` and nothing else;
