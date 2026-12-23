@@ -5,11 +5,33 @@ Notable changes to junit-jupiter-params-generated. Each pull request adds its en
 GitHub release notes. Pull requests are also listed by label in each GitHub release.
 
 Sections, when they have entries: **Upgrade notes** (anything that can break or change an existing
-build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and docs**.
+build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and docs**. A version can
+start with **Highlights**, one to four short bullets that each begin with a bold title. The docs
+site's landing page shows them, or the bold titles of the version's first four entries without them.
 
 ## [Unreleased]
 
+### Build and docs
+
+- **The docs site has a landing page and release notes** (#257). https://junit-params.wesleyhome.com/
+  opened the API docs. It now says what the library does, with a demo and the setup for Gradle and
+  Maven, and `/releases/` lists this changelog's versions. The API docs stay at `/latest/`,
+  `/v/<version>/` and `/snapshot/`. The latest ones were also directly under `/`; links to those pages
+  lead to `/latest/`.
+
 ## [4.1.4] - 2026-12-23
+
+### Highlights
+
+- **Gradle: use `kspTest(...)`, not `ksp(...)`, for the annotation processor.** From KSP 2.3.10 on,
+  `ksp` silently leaves out tests, so yours may not be checked. After the change, your build may report
+  mistakes that were already there.
+- **The annotation processor and the test run agree on `@ValuesFrom`.** Each accepted references that
+  the other refused.
+- **Fewer wrong warnings about filters.** The annotation processor reported some filters that apply,
+  and some helper functions, as unused.
+- **Clearer errors for date and time patterns.** They name the annotation, the parameter and the
+  argument.
 
 ### Changed
 

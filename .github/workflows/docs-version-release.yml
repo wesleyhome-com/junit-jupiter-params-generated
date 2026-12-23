@@ -59,13 +59,16 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout site scripts
+      # Not the tag: publishing an old version again would take the landing page back with it.
+      - name: Checkout the website and site scripts as they are on main
         uses: actions/checkout@v7
         with:
+          ref: main
           path: tools
           sparse-checkout: |
             .github/scripts
             dokka-assets
+            website
 
       - name: Checkout ${{ steps.version.outputs.tag }}
         uses: actions/checkout@v7
@@ -83,6 +86,17 @@ jobs:
         working-directory: source
         run: ./gradlew dokkaGenerate --no-daemon
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: tools/website/.node-version
+          cache: npm
+          cache-dependency-path: tools/website/package-lock.json
+
+      - name: Install the website's dependencies
+        working-directory: tools/website
+        run: npm ci
+
       - name: Checkout stored site
         uses: actions/checkout@v7
         with:
@@ -93,7 +107,7 @@ jobs:
         run: >-
           bash tools/.github/scripts/build-pages-site.sh
           release source/docs gh-pages site "${{ steps.version.outputs.version }}"
-          tools/dokka-assets/version-selector.js
+          tools/dokka-assets/version-selector.js tools/website
 
       - name: Store site on gh-pages
         run: >-

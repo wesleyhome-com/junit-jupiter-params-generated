@@ -24,6 +24,7 @@ jobs:
           bash .github/scripts/test/release-milestone-test.sh
           bash .github/scripts/test/pitest-summary-test.sh
           bash .github/scripts/test/upcoming-junit-test.sh
+          bash .github/scripts/test/build-pages-site-test.sh
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
@@ -86,6 +87,21 @@ jobs:
         with:
           name: snapshot-docs
           path: docs
+      # Not this run's commit: a run that finishes late would publish an older changelog.
+      - name: Checkout the website as it is on main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: tools
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: tools/website/.node-version
+          cache: npm
+          cache-dependency-path: tools/website/package-lock.json
+      - name: Install the website's dependencies
+        working-directory: tools/website
+        run: npm ci
       - name: Checkout stored site
         uses: actions/checkout@v7
         with:
@@ -93,10 +109,11 @@ jobs:
           path: gh-pages
       - name: Build site
         run: >-
-          bash .github/scripts/build-pages-site.sh snapshot docs gh-pages site
-          "$(grep '^version=' gradle.properties | cut -d= -f2)" dokka-assets/version-selector.js
+          bash tools/.github/scripts/build-pages-site.sh snapshot docs gh-pages site
+          "$(grep '^version=' gradle.properties | cut -d= -f2)" tools/dokka-assets/version-selector.js
+          tools/website
       - name: Store site on gh-pages
-        run: bash .github/scripts/store-pages-site.sh site gh-pages "Snapshot docs from ${GITHUB_SHA}"
+        run: bash tools/.github/scripts/store-pages-site.sh site gh-pages "Snapshot docs from ${GITHUB_SHA}"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
