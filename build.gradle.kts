@@ -2,7 +2,7 @@ import com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask
 import java.util.concurrent.Callable
 
 plugins {
-    id("net.researchgate.release") version "3.2.0"
+    id("net.researchgate.release") version "4.0.0"
     id("org.jetbrains.dokka")
     id("io.github.ben-manes.versions") version "0.67.0"
 }
