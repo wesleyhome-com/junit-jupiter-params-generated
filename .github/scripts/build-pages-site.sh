@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds the Pages site from the stored site plus one new set of docs.
+# Builds the Pages site from the stored site plus one new set of docs, and the website.
 #
 # The stored site (the gh-pages branch) keeps every release under v/<version>/ and the main branch
-# under snapshot/. The root and latest/ are derived on every build: they are copies of the newest
-# GA release (a plain X.Y.Z version), or of the snapshot until a GA release exists.
+# under snapshot/. The rest is derived on every build: latest/ is a copy of the newest GA release (a
+# plain X.Y.Z version), and the root is the website, whose dependencies have to be installed. It
+# names only releases whose docs are part of the site.
 #
 # A snapshot publish records its version in snapshot/version.txt, which labels the snapshot in the
 # selector on every later publish, including release publishes that do not know it.
@@ -11,7 +12,7 @@
 # When a selector script is given, it replaces the copy in every stored version, so pages built from
 # older tags get the current version selector too.
 #
-# Usage: build-pages-site.sh <snapshot|release> <docs dir> <stored site dir> <output dir> [version] [selector js]
+# Usage: build-pages-site.sh <snapshot|release> <docs dir> <stored site dir> <output dir> <version> <selector js> <website dir>
 set -euo pipefail
 
 MODE="${1:?mode (snapshot or release) is required}"
@@ -20,6 +21,7 @@ STORED_DIR="${3:-gh-pages}"
 OUT_DIR="${4:-site}"
 VERSION="${5:-}"
 SELECTOR_JS="${6:-}"
+WEBSITE_DIR="${7:?website dir is required}"
 
 if [[ ! -d "${DOCS_DIR}" ]]; then
   echo "Documentation directory '${DOCS_DIR}' was not found."
@@ -78,17 +80,20 @@ for v in "${RELEASES[@]}"; do
   fi
 done
 
-if [[ -n "${LATEST_GA}" ]]; then
-  DEFAULT_PATH="v/${LATEST_GA}/"
-elif [[ -d "${OUT_DIR}/snapshot" ]]; then
-  DEFAULT_PATH="snapshot/"
-else
-  echo "Nothing to publish: no releases and no snapshot."
+if [[ -z "${LATEST_GA}" ]]; then
+  echo "Nothing to publish: the site has no X.Y.Z release."
   exit 1
 fi
+DEFAULT_PATH="v/${LATEST_GA}/"
 
 cp -R "${OUT_DIR}/${DEFAULT_PATH}." "${OUT_DIR}/latest/"
-cp -R "${OUT_DIR}/${DEFAULT_PATH}." "${OUT_DIR}/"
+# Dokka builds of other projects may link to these docs by the root, where the API docs used to be.
+if [[ -f "${OUT_DIR}/latest/package-list" ]]; then
+  cp "${OUT_DIR}/latest/package-list" "${OUT_DIR}/package-list"
+fi
+
+(cd "${WEBSITE_DIR}" && PUBLISHED_VERSIONS="${RELEASES[*]}" npm run build)
+cp -R "${WEBSITE_DIR}/.vitepress/dist/." "${OUT_DIR}/"
 
 touch "${OUT_DIR}/.nojekyll"
 

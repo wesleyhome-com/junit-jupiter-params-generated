@@ -513,8 +513,10 @@ Main release/publish behavior is driven by GitHub workflows under `.github/workf
   - builds and tests every pull request to `main`, including the [coverage gate](#coverage-gate),
     the [Kotlin 2.2 projects](#kotlin-versions), the tests of the release scripts for
     [versions](#running-a-release) and [milestones](#release-milestones), and the tests of the
-    [mutation testing summary](#reading-the-summary) and
-    [upcoming JUnit version](#junit-versions) scripts; its `build` check is required to merge,
+    [mutation testing summary](#reading-the-summary),
+    [upcoming JUnit version](#junit-versions) and
+    [site](#documentation-publishing-and-versioning) scripts, and the [website](#the-website), so an
+    entry in `CHANGELOG.md` that the site can't show fails here; its `build` check is required to merge,
   - reruns the tests on the oldest Kotlin runtime and JUnit supported, as the `floor-versions` check.
 - `build-main.yml`:
   - builds/tests, including the Kotlin 2.2 projects, and reruns the tests on the oldest Kotlin
@@ -686,6 +688,17 @@ It fails a pull request that:
 
 Adding or removing a label re-runs the check.
 
+Before a release, you can add a **Highlights** section as the first one under `[Unreleased]`: one to
+four bullets, each a bold title and, if it needs one, a sentence. It leads the GitHub release notes,
+and the landing page of the docs site shows it under "New in <version>". Without it, the landing page
+shows the bold titles of the version's first four entries, so it's never needed to release:
+
+```markdown
+### Highlights
+
+- **Gradle: use `kspTest(...)`, not `ksp(...)`.** From KSP 2.3.10 on, `ksp` leaves out tests.
+```
+
 At release time the `releaseChangelog` task (in `build.gradle.kts`, run before the release build)
 renames `[Unreleased]` to `[<version>] - <date>`, starts a new empty `[Unreleased]` and updates the
 compare links. The release plugin's pre-tag commit includes the change, so the tag carries it. An
@@ -696,15 +709,20 @@ entries in a pull request and run it again.
 
 The site at https://junit-params.wesleyhome.com/ is laid out as:
 
-- `/v/<version>/`: docs for each release, published when its tag is pushed.
-- `/snapshot/`: docs for `main`, published on every push to `main`.
-- `/` and `/latest/`: copies of the newest GA release (a plain `X.Y.Z` version), or of the
-  snapshot until a GA release exists.
+- `/` and `/releases/`: the landing page and the release notes, built from `website/` and
+  `CHANGELOG.md` (see [The Website](#the-website)).
+- `/v/<version>/`: API docs for each release, published when its tag is pushed.
+- `/snapshot/`: API docs for `main`, published on every push to `main`.
+- `/latest/`: a copy of the newest GA release's API docs (a plain `X.Y.Z` version).
+- `/package-list`: a copy of `/latest/`'s, for other projects' Dokka builds that link to these docs by
+  the root.
+- `/404.html`: what GitHub Pages serves for an unknown address. The API docs used to be under `/` too,
+  so it opens the same address under `/latest/` if there's a page there.
 - `/versions.json`: what the version selector lists, newest release first and the snapshot last.
 
 GitHub Pages deploys a workflow artifact, which replaces the whole site, so the site is also stored
 on the `gh-pages` branch. Each publish starts from that branch, adds or replaces its own folder,
-recomputes `/`, `/latest/` and `versions.json`, writes the result back to `gh-pages`, and deploys it.
+recomputes everything else, writes the result back to `gh-pages`, and deploys it.
 Both workflows share the `pages-site` concurrency group so they never write the branch at once.
 GitHub keeps only one pending run per group, so if a snapshot publish replaces a queued release
 publish, re-run the release one as described below.
@@ -717,12 +735,45 @@ Supporting files:
 - `.github/scripts/store-pages-site.sh`
 - `dokka-assets/version-selector.js`
 
+`bash .github/scripts/test/build-pages-site-test.sh` tests `build-pages-site.sh` with a stub in place of
+the website; pull request and `main` builds run it.
+
+### The Website
+
+`website/` is a [VitePress](https://vitepress.dev) project with a theme of its own. It isn't part of the
+Gradle build, and only building the site needs Node.js, in the version `website/.node-version` gives:
+
+```shell
+cd website
+npm ci
+npm run dev      # http://localhost:5173, reloading as you edit
+npm test         # the changelog parser and the demo
+npm run build    # what CI runs
+```
+
+Links to the API docs, such as `/latest/`, open only on the published site.
+
+- **Nothing is written by hand for a release.** `lib/changelog.mjs` reads `CHANGELOG.md` for the
+  version, "New in <version>" and `/releases/`. It leaves out `[Unreleased]` but checks it, and fails
+  the build for a section or version heading it doesn't know.
+- **Both workflows build it from `main`,** never from the commit or tag whose API docs they publish.
+  Publishing an old version again, or a `main` build that finishes late, can't bring back an older
+  landing page. A correction to an old entry is published with the next push to `main`.
+- **It names only a release whose API docs are on the site.** During a release, `main`'s build can
+  publish before the tag's. The landing page then stays on the previous version until the tag's docs
+  are published, whichever of the two runs last.
+- **The demo runs the library's own rules in JavaScript.** `lib/demo.mjs` repeats the generation order
+  and the pairwise selection. If either changes in the library, change it there too;
+  `test/demo.test.mjs` lists the invocations that 4.1.4 ran.
+- **`package.json` overrides Vite** with a newer version than VitePress 1 asks for, because Vite 5 has
+  known vulnerabilities in its development server.
+
 ## Backfilling Older Docs Versions
 
 To publish or republish a release's docs (example: `4.0.0`), run `Publish Versioned Docs`
 (`workflow_dispatch`) from `main` with `version=4.0.0`. It checks out that version's tag (`v4.0.0`,
 or `junit-jupiter-params-generated-<version>` for releases before 4.0.0), generates its docs, and
-publishes them under `/v/4.0.0/` without touching the other versions.
+publishes them under `/v/4.0.0/` without touching the other versions or the landing page.
 
 ## Notes and Known Gotchas
 
