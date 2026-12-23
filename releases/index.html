@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Release notes | junit-jupiter-params-generated</title>
+    <meta name="description" content="What changed in each release of junit-jupiter-params-generated.">
+    <meta name="generator" content="VitePress v1.6.4">
+    <link rel="preload stylesheet" href="/assets/style.BIOmueMf.css" as="style">
+    <link rel="preload stylesheet" href="/vp-icons.css" as="style">
+    
+    <script type="module" src="/assets/app.CQddrIwH.js"></script>
+    <link rel="modulepreload" href="/assets/chunks/theme.DTMQNGOG.js">
+    <link rel="modulepreload" href="/assets/chunks/framework.D3BCQkoR.js">
+    <link rel="modulepreload" href="/assets/releases_index.md.B0E2Nhud.lean.js">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <script id="check-dark-mode">(()=>{const e=localStorage.getItem("vitepress-theme-appearance")||"auto",a=window.matchMedia("(prefers-color-scheme: dark)").matches;(!e||e==="auto"?a:e==="dark")&&document.documentElement.classList.add("dark")})();</script>
+    <script id="check-mac-os">document.documentElement.classList.toggle("mac",/Mac|iPhone|iPod|iPad/i.test(navigator.platform));</script>
+  </head>
+  <body>
+    <div id="app"><!--[--><header><div class="wrap"><a class="brand" href="/">junit-jupiter-params-generated</a><nav aria-label="Main"><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated#readme">Guide</a><a href="/latest/" target="_self">API docs</a><a href="/releases/">Releases</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated">GitHub</a></nav><button class="theme" type="button" aria-label="Dark theme">Dark</button></div></header><main><div class="wrap page releases"><h1>Release notes</h1><nav class="versions" aria-label="Versions"><!--[--><a href="#v4.1.4" target="_self">4.1.4</a><a href="#v4.1.3" target="_self">4.1.3</a><a href="#v4.1.2" target="_self">4.1.2</a><a href="#v4.1.1" target="_self">4.1.1</a><a href="#v4.1.0" target="_self">4.1.0</a><a href="#v4.0.0" target="_self">4.0.0</a><!--]--></nav><div><!--[--><article><h2 id="v4.1.4"><a href="#v4.1.4" target="_self">4.1.4</a></h2><p class="meta"><span>December 23, 2026</span><a href="/v/4.1.4/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.3...v4.1.4">Code changes</a></p><!--[--><section><h3>Highlights</h3><div class="prose"><ul>
+<li><strong>Gradle: use <code>kspTest(...)</code>, not <code>ksp(...)</code>, for the annotation processor.</strong> From KSP 2.3.10 on,
+<code>ksp</code> silently leaves out tests, so yours may not be checked. After the change, your build may report
+mistakes that were already there.</li>
+<li><strong>The annotation processor and the test run agree on <code>@ValuesFrom</code>.</strong> Each accepted references that
+the other refused.</li>
+<li><strong>Fewer wrong warnings about filters.</strong> The annotation processor reported some filters that apply,
+and some helper functions, as unused.</li>
+<li><strong>Clearer errors for date and time patterns.</strong> They name the annotation, the parameter and the
+argument.</li>
+</ul>
+</div></section><section><h3>Changed</h3><div class="prose"><ul>
+<li><strong>The library no longer uses a JUnit internal class</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/154" target="_self">#154</a>). It called JUnit's <code>Preconditions</code>,
+which JUnit may change or remove in any release. A JUnit without it would have failed every
+<code>@GeneratedParametersTest</code>. The errors it reported keep their exception type,
+<code>PreconditionViolationException</code>, and their messages.</li>
+</ul>
+</div></section><section><h3>Fixed</h3><div class="prose"><ul>
+<li>
+<p><strong>A private companion object works as a data provider</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/214" target="_self">#214</a>). A provider that is a <code>private</code> or
+<code>protected</code> companion object of a class, or any companion object of a private class or interface,
+failed with <code>java.lang.NoSuchFieldException: INSTANCE</code>, which named neither the provider nor its
+annotation. It's now used as it is, named or not, as a private <code>object</code> is. Companion objects that
+already worked are used as before. A private provider in a named module that doesn't open its
+package still can't be used, but the failure now names it and its annotation, as in <code>Provider [com.example.Holder.Numbers] for @NumberedSource can't be accessed: …</code>, instead of being only
+Java's <code>InaccessibleObjectException</code>.</p>
+</li>
+<li>
+<p><strong>An invalid date or time pattern is reported with the source, the parameter and the argument</strong>
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/205" target="_self">#205</a>). A pattern java.time can't read, such as <code>dateFormat = &quot;bad&quot;</code>, failed a <code>@LocalDateSource</code>,
+<code>@LocalDateTimeSource</code> or <code>@LocalTimeSource</code> test with java.time's message alone, <code>Unknown pattern letter: b</code>, which named neither the annotation, the parameter nor the argument. It now fails with
+<code>@LocalDateSource on [date]: invalid dateFormat [bad]: Unknown pattern letter: b</code>, with java.time's
+exception as its cause. <code>@LocalDateRangeSource</code>, <code>@LocalDateTimeRangeSource</code> and
+<code>@LocalTimeRangeSource</code> give the same message, where they said <code>Invalid date format: [bad]</code> whatever
+the argument was called, without the reason or a cause. The exception is an
+<code>IllegalArgumentException</code> for every invalid pattern; a few, such as <code>timeFormat = &quot;ppHmm&quot;</code>, failed
+a value source with a <code>ClassCastException</code>. Only tests that already failed change. The annotation
+processor reports the same messages as before.</p>
+</li>
+<li>
+<p><strong>A suspending test with context parameters fails with the reason and what to do about it</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/213" target="_self">#213</a>).
+JUnit can't call a <code>suspend</code> test function that has context parameters, whatever its test
+annotation, so each invocation of such a <code>@GeneratedParametersTest</code> failed with only <code>Unsupported parameter kind: CONTEXT</code>. It still fails, but now with <code>@GeneratedParametersTest can't run [...]: JUnit can't call a suspend function that has context parameters. Remove suspend from the test and wrap its body in runBlocking&lt;Unit&gt;.</code>, with JUnit's exception as its cause. A test that an
+<code>InvocationInterceptor</code> of your own calls in JUnit's place runs as before, and one on a JUnit that
+learns to call it will run too. The README describes the limitation.</p>
+</li>
+<li>
+<p><strong>The annotation processor and the test run now agree on what a <code>@ValuesFrom</code> reference names</strong>
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/126" target="_self">#126</a>). Each accepted references the other refused, so a build could pass and its test fail, or
+the reverse. A function in a nested object couldn't be used with the processor at all:
+<code>com.example.Fixtures.Dates#ranges</code> failed the test with <code>no class named [com.example.Fixtures.Dates]</code>, and <code>com.example.Fixtures$Dates#ranges</code> failed the build. Both now
+follow the same rule:</p>
+<ul>
+<li><strong>Nested classes</strong> can be written with either <code>.</code> or <code>$</code>.</li>
+<li><strong>Spaces</strong> around the class and the function are ignored, so <code>com.example.Fixtures #ranges</code> works.</li>
+<li><strong>A top-level function</strong> is named by the class its file compiles into: <code>FixturesKt</code> for
+<code>Fixtures.kt</code>, or the file's <code>@file:JvmName</code>. The processor accepted any class name in the
+function's package, and the test then failed. It now reports such a reference at compile time,
+as <code>no class named [com.example.WrongNameKt]</code>, or as <code>no function named [ranges] on OtherKt</code> if
+that file exists without the function.</li>
+<li><strong>Functions on an interface of the test class, or on a class enclosing a <code>@Nested</code> one,</strong> are now
+found by the processor too, so you no longer have to name their class. Naming it still works.</li>
+<li><strong>Functions in a private object,</strong> or in a companion object named as a class, such as
+<code>com.example.Fixtures.Companion#ranges</code>, now run. The processor accepted them, but the test
+failed. If the object's superclass has a companion object with a function of the same name, the
+test has always used that one. It still does, and the processor now checks that one too.</li>
+<li><strong>A class name in the wrong letter case</strong> is reported as <code>no class named […]</code>. On Windows and
+macOS, whose file systems ignore case, the test failed with a <code>NoClassDefFoundError</code> instead.</li>
+</ul>
+<p>References that already worked still use the same functions and generate the same values.</p>
+</li>
+<li>
+<p><strong>The error for a <code>@ValuesFrom</code> function with an unsupported return type names everything that's
+accepted</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/126" target="_self">#126</a>). A <code>Set</code>, or any other <code>Iterable</code>, has always worked, but the message said <code>must return a List, Sequence or array</code>. It now says <code>must return an Iterable, Sequence or array</code>.</p>
+</li>
+<li>
+<p><strong>The annotation processor accepts <code>@ValuesFrom</code> on a parameter typed by a type parameter</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/212" target="_self">#212</a>).
+Such a test runs, for a <code>T</code> since 4.1.3, but with the processor it didn't compile. In a generic base
+class or interface, <code>@ValuesFrom(&quot;ints&quot;) value: T</code> was reported as <code>[ints] returns Int values, but [value] is T</code>, and a <code>List&lt;T&gt;</code> as <code>[lists] returns List values, but [value] is List</code>. Both now compile,
+as do <code>T?</code>, <code>T &amp; Any</code>, a generic function's own <code>T</code>, a <code>T</code> with bounds, and other types that <code>T</code> is
+part of, such as <code>Map&lt;T, String&gt;</code>.</p>
+<p>The processor still reports values that no type argument would fit, such as strings for <code>T : Number</code>
+or for a <code>List&lt;T&gt;</code>. When it depends on what a subclass binds, as with <code>Int</code> values for the <code>T</code> of a
+<code>Contract&lt;String&gt;</code>, the build passes and the test reports the mismatch when it runs, as it does
+without the processor.</p>
+</li>
+<li>
+<p><strong>The annotation processor no longer warns about filters that apply, or about helpers</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/125" target="_self">#125</a>). It
+compared any function with <code>_filter</code> in its name with the tests of the class it's in. It now looks
+for a test's filters where the test run does. It gives no warnings where it gave none before, and
+how tests run doesn't change.</p>
+<ul>
+<li><strong>No longer warned about:</strong> a filter listed in <code>filters = [...]</code>; one for a test that's inherited,
+in a <code>@Nested</code> class or in a subclass; a test with a name like <code>discount_filter_applies</code>; helpers,
+such as <code>is_filter_enabled()</code>, or an <code>apply_filter</code> that's called in the same file; and any
+function whose parameters aren't all parameters of one test.</li>
+<li><strong>Still warned about:</strong> a filter left behind when its test was renamed. The warning now says what
+to rename it to. The old one suggested <code>filters = [...]</code> even where that couldn't work, or was
+already there.</li>
+<li><strong>Abstract and sealed classes, and interfaces:</strong> a filter left behind in one no longer gets the
+warning, because a subclass could have its test.</li>
+<li><strong>A subclass in another module</strong> can't be seen. A filter for its test, in any other class with
+generated tests, still gets a warning. Declaring the class <code>abstract</code> avoids it. The README lists
+what the processor looks for.</li>
+</ul>
+</li>
+<li>
+<p><strong><code>@WithNull</code> on a <code>T &amp; Any</code> parameter is refused with a message naming the parameter</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/215" target="_self">#215</a>). A
+definitely non-null type parameter, such as <code>value: T &amp; Any</code> in a generic base class or interface,
+was taken to hold null whenever <code>T</code> can, so the null invocation failed inside the test method with
+<code>NullPointerException: Parameter specified as non-null is null: method …, parameter value</code>. The test
+now fails before anything runs, as it already did on a <code>String</code>, with
+<code>@WithNull cannot be applied to [value]: T &amp; Any cannot hold null</code>. A parameter of type <code>V</code>, declared
+as <code>V : T &amp; Any</code>, is refused the same way. When a filter applies, the test runs as before, and a null
+the filter lets through fails its own invocation with the same message.</p>
+<p><code>T?</code>, <code>List&lt;T &amp; Any&gt;?</code> and a <code>T</code> whose bound is nullable still take their null. So does a type
+parameter that Kotlin doesn't check for null: any in a <code>suspend</code> test, or a <code>T &amp; Any</code> whose <code>T</code> has a
+nullable value class as its bound. A project compiled with <code>-Xno-param-assertions</code> has no null check
+on entry, so a <code>@WithNull</code> test on a <code>T &amp; Any</code> without a filter could pass there; it's now refused
+too.</p>
+</li>
+<li>
+<p><strong><code>@WithNull</code> on an interface's <code>T</code> isn't refused when a class binds <code>T</code> to a non-null type</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/215" target="_self">#215</a>).
+A test an interface declares with <code>value: T</code> was refused in a class such as
+<code>abstract class Base&lt;V : Any&gt; : Contract&lt;V&gt;</code>, with <code>@WithNull cannot be applied to [value]: V cannot hold null</code>, although the interface's method takes the null. It now runs with its null, as it already
+did when <code>Contract</code> is an abstract class.</p>
+</li>
+<li>
+<p><strong><code>@WithNull</code> on a type that isn't nullable runs its null in a <code>suspend</code> test again</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/224" target="_self">#224</a>). 4.1.3
+broke this: a <code>suspend</code> test with <code>@WithNull</code> on a <code>String</code>, an enum or a <code>List&lt;String&gt;</code> passed on
+4.1.2, and 4.1.3 refused the whole test with <code>@WithNull cannot be applied to [value]: kotlin.String cannot hold null</code>. Kotlin doesn't check a suspending function's parameters for null, so the null
+reaches the test, and it now does so again. A type parameter such as <code>T : Any</code>, which 4.1.2 couldn't
+run at all, takes its null there too. A type that compiles to a primitive, such as <code>Int</code> or a value
+class over <code>Long</code>, can't be given a null and is refused as before. Tests that aren't <code>suspend</code> don't
+change.</p>
+</li>
+<li>
+<p><strong>The annotation processor no longer crashes on a <code>@ValuesFrom</code> argument that isn't a constant</strong>
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/127" target="_self">#127</a>). In Kotlin, a nested class written the Java way, as in
+<code>@ValuesFrom(&quot;com.example.Outer$Nested#ints&quot;)</code>, is a string template. It stopped the build with
+<code>NullPointerException: null cannot be cast to non-null type kotlin.String</code>. The build now fails
+with the compiler's own error, <code>Annotation argument must be a compile-time constant</code>; write
+<code>Outer.Nested</code> or <code>Outer\$Nested</code> instead. A missing argument, one that isn't a <code>String</code>, and one
+that isn't a constant in Java source crashed the processor too, and now get the compiler's error.</p>
+<ul>
+<li><strong>Range sources</strong> didn't crash on an argument that isn't a constant, but reported
+<code>Unable to read [max]</code> or, for a date or time format, that <code>min</code> didn't match the default one.
+With some KSP versions, and in Java source, the compiler's error never appeared. Now it's the
+one reported.</li>
+<li><strong>Constants KSP can't evaluate,</strong> such as <code>&quot; ints &quot;.trim()</code>, which Kotlin 2.5 accepts, failed the
+build in the same ways, and now compile. The processor can't check a source that uses one, so a
+mistake in it is reported when the test runs.</li>
+</ul>
+</li>
+</ul>
+</div></section><section><h3>Build and docs</h3><div class="prose"><ul>
+<li>
+<p><strong>The examples in the API docs work when copied</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/142" target="_self">#142</a>). 17 of the 46 failed when run, and one
+wasn't a test at all. The examples for <code>@LongRangeSource</code>, <code>@DoubleRangeSource</code>,
+<code>@FloatRangeSource</code>, <code>@LongSource</code>, <code>@DoubleSource</code>, <code>@FloatSource</code> and <code>@StringSource</code> declared
+an <code>Int</code> parameter, which the library refuses. The <code>@LocalDateTimeSource</code> example with a format
+read a 24-hour time with <code>hh</code> instead of <code>HH</code>, the <code>@LocalDateTimeRangeSource</code> examples failed in
+their assertions, and the <code>@InstantSource</code> example had no <code>@GeneratedParametersTest</code>.
+<code>@LocalDateTimeRangeSource</code> showed <code>@LocalTimeRangeSource</code>'s example, and now shows its own.
+Several comments gave the wrong number of tests or called a range's values random. If you copied
+one of these, compare it with the current docs. Every example now runs as a test in each build,
+which also checks the number of tests its comment gives.</p>
+</li>
+<li>
+<p><strong>The build uses one KSP version and no local Maven repository</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/147" target="_self">#147</a>). Nothing published changes.
+The examples ran the annotation processor on KSP 2.3.4, whatever version it was compiled against;
+both versions now come from the version catalog. The build no longer reads <code>~/.m2</code>, so it can't pick
+up an artifact that only one machine has. A test class of the <code>extension</code> module whose name doesn't
+end in <code>Test</code>, which was silently never run, now fails the build unless it's a <code>*Fixture</code>.</p>
+</li>
+<li>
+<p><strong>Mutation testing no longer counts mutants as detected because PIT ran out of code cache</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/227" target="_self">#227</a>).
+In <code>annotation-processor</code>, whose tests run the Kotlin compiler, PIT stopped with a memory error
+before a test could fail, and counted that as a kill: on <code>ValuesFromValidator</code>, for all 122 mutants
+that a test covers. <code>./gradlew pitest</code> now gives the JVMs that run the tests a 512 MB code cache,
+and <code>pitest-summary.sh</code> lists each memory error, as it does a survivor. <code>pitest</code> also runs at most
+four of those JVMs at once, since each can take 3 GB, instead of one for most of the processors;
+<code>-PpitThreads=8</code> raises that. By default it now runs the test classes outside <code>com.wesleyhome</code>
+too; <code>custom.CustomProviderTest</code> was left out. DEVELOPERS.md says what to do about a memory error,
+and what a review has to check besides PIT.</p>
+</li>
+<li>
+<p><strong>The README covers parallel execution</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/155" target="_self">#155</a>). Generated tests run under JUnit's parallel
+execution, but nothing said so. A new &quot;Parallel Execution&quot; section covers how to turn it on, what
+has to be thread-safe, and how to run more tests at once than there are processors. One thing to
+check if you already use it: a mutable value from a <code>@ValuesFrom</code> function is shared by every
+invocation that uses it. Each build now also runs generated tests in parallel, and fails unless
+they match a sequential run.</p>
+</li>
+<li>
+<p><strong>Tests for behavior that nothing checked</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/144" target="_self">#144</a>). Nothing published changes. Mutation testing and
+coverage reports found code that could break without a test failing. Tests now cover filters over
+every primitive type, a <code>@RandomInstantSource</code> whose <code>min</code> is after its <code>max</code>, a clock set with
+<code>GeneratedParametersClock.set</code>, the configured clock zone, a custom provider whose type argument
+can't be read, and, in the annotation processor, every range annotation and the warning about a null
+case inferred from a nullable type. The build's coverage minimums went up to match.</p>
+</li>
+<li>
+<p><strong>The tests run every week on the newest JUnit 6 release</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/154" target="_self">#154</a>), milestones and release candidates
+included, so a change in JUnit that breaks this library shows up before the release is final. Pull
+requests still test JUnit 6.0.3, the oldest supported, and the version this library is built with.
+The README's compatibility matrix lists what's tested, and the README now recommends importing the
+JUnit BOM, which keeps all your JUnit artifacts on one version.</p>
+</li>
+<li>
+<p><strong>The README's setup for the annotation processor runs it</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/148" target="_self">#148</a>), and the README says how to check
+that it does. If you copied either one, check yours, since a processor that doesn't run gives no
+warning:</p>
+<ul>
+<li><strong>Maven:</strong> the README added the processor as a <code>provided</code> dependency, which never ran it. It now
+uses the third-party <code>ksp-maven-plugin</code>, and says which directories that plugin checks.</li>
+<li><strong>Gradle:</strong> the README used <code>ksp(...)</code>, which leaves out test sources from KSP 2.3.10 on. It's now
+<code>kspTest(...)</code>, which works on older versions too.</li>
+</ul>
+<p>The README also said that the processor checks Kotlin sources only; it checks Java sources too, in
+any module it's set up in. The README no longer says that the default display names match
+<code>@ParameterizedTest</code>'s, which JUnit 6 changed, and now explains why JUnit can't discover some classes
+that inherit a <code>suspend</code> test from a generic interface. The API docs for <code>@IntSource</code>,
+<code>@StringSource</code> and the other seven sources that take a list of values called the values random.
+Every value runs, in order.</p>
+</li>
+</ul>
+</div></section><!--]--></article><article><h2 id="v4.1.3"><a href="#v4.1.3" target="_self">4.1.3</a></h2><p class="meta"><span>December 16, 2026</span><a href="/v/4.1.3/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.2...v4.1.3">Code changes</a></p><!--[--><section><h3>Fixed</h3><div class="prose"><ul>
+<li>
+<p><strong>Display names show a primitive array's contents, and a value whose <code>toString()</code> throws no longer
+aborts the run</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/113" target="_self">#113</a>). A primitive array value, such as an <code>IntArray</code> from <code>@ValuesFrom</code>, was
+named by its identity hash, as in <code>[1] value=[I@642614b7</code>, which changed on every run, so test
+history tools saw a new test each time. It's now named by its contents, <code>[1] value=[1, 2, 3]</code>, as
+<code>@ParameterizedTest</code> names it. Arrays of objects were already named by their contents, and still
+are. A value whose <code>toString()</code> threw failed the whole test method with that exception, such as
+<code>IllegalStateException: toString exploded</code>: the invocations before it passed, and it and every
+one after it never ran. Such a value is now named by its class and identity hash, such as
+<code>com.example.Widget@1b6d3586</code>, as <code>@ParameterizedTest</code> names it, and every invocation runs. Only
+an <code>OutOfMemoryError</code> still stops the run, as it does in <code>@ParameterizedTest</code>.</p>
+</li>
+<li>
+<p><strong><code>com.wesleyhome.test.jupiter.report.values=true</code> no longer fails invocations, and reports arrays
+by their contents</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/112" target="_self">#112</a>). JUnit refuses a blank report entry, so an invocation whose value was
+blank, such as <code>&quot;&quot;</code>, <code>&quot; &quot;</code> or <code>&quot;\t&quot;</code> from <code>@StringSource</code>, or whose <code>toString()</code> returned null,
+failed with <code>PreconditionViolationException: value must not be null or blank</code> before the test
+body ran, and one whose <code>toString()</code> threw failed with that exception. Turning on the flag made
+passing tests fail. A blank value is now reported quoted, with anything but spaces escaped, such
+as <code>generated.value=&quot;&quot;</code> or <code>generated.value=&quot;\t&quot;</code>, a <code>toString()</code> that returns null as <code>null</code>,
+and one that throws as the class and identity hash, as the display name now shows it. Arrays were
+reported by identity hash, as in <code>generated.value=[I@25fcdcc6</code> or
+<code>[Ljava.lang.String;@2a9e7b4d</code>, which changed on every run; they're now reported by contents,
+<code>[1, 2, 3]</code> and <code>[a, b]</code>, as the display name shows them. Other values are reported as before.</p>
+</li>
+<li>
+<p><strong>A display name that comes out blank no longer drops the rest of the test's invocations</strong>
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/111" target="_self">#111</a>). JUnit refuses a blank display name, so an invocation whose name formatted blank failed
+the whole test method with <code>PreconditionViolationException: displayName must not be null or blank</code>. The invocations before it passed, and every one after it never ran, with nothing in the
+report to say so. With <code>name = &quot;{0}&quot;</code> and <code>@StringSource([&quot;x&quot;, &quot;&quot;, &quot;y&quot;])</code>, <code>x</code> ran, the method
+failed at <code>&quot;&quot;</code>, and <code>y</code> was never run. A value of <code>&quot; &quot;</code> or <code>&quot;\t&quot;</code> did the same, since trailing
+whitespace is trimmed from the name. Such an invocation is now named after its index, such as
+<code>[2]</code>, and runs, as do the ones after it. <code>{arguments}</code> on a test with no generated parameters,
+which failed the same way, now names its one invocation <code>[1]</code>. A <code>name</code> that is blank as written,
+such as <code>name = &quot;&quot;</code> or <code>name = &quot;   &quot;</code>, fails the test before any invocation with
+<code>Configuration error: @GeneratedParametersTest on method [...] must be declared with a non-empty name.</code>, as <code>@ParameterizedTest</code> does, and the annotation processor reports it at compile time.</p>
+</li>
+<li>
+<p><strong><code>@RandomInstantSource</code> refuses a month or year offset with a message naming it</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/191" target="_self">#191</a>). With
+<code>useOffset = true</code>, an offset with months or years, such as <code>max = &quot;P1M&quot;</code> or <code>min = &quot;-P1Y&quot;</code>, failed
+when the values were created with java.time's <code>Unsupported unit: Months</code>, which named neither the
+annotation, the parameter nor the offset. It's now refused before any value is created, with
+<code>@RandomInstantSource on [value]: [max] offset [P1M] can't be added to an Instant: use days, hours, minutes or seconds, such as P1D or PT1H</code>, alongside the source's other errors. Offsets in days,
+weeks, hours, minutes or seconds generate the same values as before.</p>
+</li>
+<li>
+<p><strong>Date and time values that don't parse are reported with the source, the parameter and the
+value</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/151" target="_self">#151</a>). A value in <code>@LocalDateSource</code>, <code>@LocalDateTimeSource</code>, <code>@LocalTimeSource</code> or
+<code>@InstantSource</code> that didn't parse failed the test with java.time's <code>DateTimeParseException</code> alone,
+such as <code>Text ' 2024-01-01' could not be parsed at index 0</code>, which named neither the annotation,
+the parameter nor the pattern. It now fails with an <code>IllegalArgumentException</code> that names them,
+with the <code>DateTimeParseException</code> as its cause, such as <code>@LocalDateSource on [date]: cannot parse &quot;2024/01/01&quot; with &quot;yyyy-MM-dd&quot;: Text '2024/01/01' could not be parsed at index 4</code>. An
+<code>@InstantSource</code> value is said to need an ISO-8601 instant instead of a pattern.</p>
+<p>A refused <code>@LocalDateRangeSource</code>, <code>@LocalDateTimeRangeSource</code>, <code>@LocalTimeRangeSource</code> or
+<code>@InstantRangeSource</code> now starts its message with the source and the parameter too, such as
+<code>@LocalDateRangeSource on [date]: Unable to parse min string [2024/01/01] using format [yyyy-MM-dd]</code>. The rest of each message is unchanged, and the annotation processor reports the
+same messages as before.</p>
+</li>
+<li>
+<p><strong>A date range whose step's months pass the last date goes on to the values the step ends on</strong>
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/193" target="_self">#193</a>). A <code>@LocalDateRangeSource</code> or <code>@LocalDateTimeRangeSource</code> whose increment moves months and
+days in opposite directions stopped as soon as a step's months alone passed <code>MAX</code>, or <code>MIN</code>, even
+though the whole step ended within the range. <code>@LocalDateRangeSource(min = &quot;+999999999-12-01&quot;, max = &quot;MAX&quot;, increment = &quot;P1M-20D&quot;)</code> ran once, with <code>min</code>, and passed; it now runs three times, with
+<code>+999999999-12-01</code>, <code>+999999999-12-12</code> and <code>+999999999-12-23</code>. A step now moves each value by the
+days the whole period adds, as the validator already measured it, and the ceiling counts the same
+values. This changes the invocation count of such a test, which ran fewer values only because of
+the bug. Wherever adding the period doesn't pass <code>MIN</code> or <code>MAX</code> part way, the values are the same
+date as before, so no range away from the first and last dates changes its values or count. An
+increment refused for stepping back past <code>MIN</code> by a single day now says <code>back 1 day</code> rather than
+<code>back 1 days</code>.</p>
+</li>
+<li>
+<p><strong>A random source with a huge <code>size</code> is refused at the invocation ceiling instead of exhausting the
+heap</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/186" target="_self">#186</a>). <code>@RandomInstantSource</code> created all of its <code>size</code> values before the ceiling was
+checked, so a size such as <code>Int.MAX_VALUE</code> could fail the test with
+<code>java.lang.OutOfMemoryError: Java heap space</code>, or crash the test JVM, as an oversized range did
+before <a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/129" target="_self">#129</a>. It's now counted from its <code>size</code> without creating any value, so it's refused with the
+ceiling's message naming the parameter, such as <code>@GeneratedParametersTest would generate 2147483647 invocations, above the maximum of 1000000: instant=2147483647</code>. Its errors, such as <code>[size] must be greater than 0</code>, are still reported before the ceiling. A size within the ceiling generates the same
+values as before, in the same order for the same seed.</p>
+</li>
+<li>
+<p><strong><code>@WithNull</code> on a Kotlin type that isn't nullable is refused with a message naming the
+parameter</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/117" target="_self">#117</a>). On a non-null <code>String</code>, or a non-null value class over one, the null invocation
+failed inside the test method with <code>NullPointerException: Parameter specified as non-null is null: method …, parameter value</code>, while <code>@WithNull</code> on an <code>Int</code> was already refused by name. The test now
+fails before anything runs, with <code>@WithNull cannot be applied to [value]: kotlin.String cannot hold null</code>. When a filter applies, the test runs as before, since a filter may drop the null case; a null
+the filter lets through fails its own invocation with the same message instead of the
+<code>NullPointerException</code>. A type parameter <code>T</code> with a non-null bound, such as <code>T : Any</code>, is refused
+the same way. A <code>T</code> with no bound or a nullable one takes its null whatever the test class binds it
+to, as Kotlin doesn't check it, and still does; so do a value class over a nullable type or such a
+<code>T</code>, and Java parameters. A project compiled with <code>-Xno-param-assertions</code> has no null check on
+entry, so a <code>@WithNull</code> test on a <code>String</code> without a filter could pass there; it's now refused too.</p>
+</li>
+<li>
+<p><strong>A test parameter typed by a type parameter works, so generic contract tests can generate
+values</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/135" target="_self">#135</a>). Any <code>@GeneratedParametersTest</code> method with a parameter of type <code>T</code>, generated or
+not, failed before generating anything with <code>ClassCastException: class kotlin.reflect.jvm.internal.KTypeParameterImpl cannot be cast to class kotlin.reflect.KClass</code>. This
+included an inherited test in <code>abstract class Contract&lt;T&gt;</code>, a generic function, and a Java generic
+base class. <code>T</code> now takes the type the test class binds it to, through any number of classes in
+between, or its upper bound when nothing binds it, such as <code>Any</code> on a generic function. Without a
+source annotation, a <code>T</code> parameter is left to other parameter resolvers, even when it's bound to
+<code>Boolean</code> or an enum, and a <code>@RepeatedTest</code> method isn't refused for one (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/140" target="_self">#140</a>).</p>
+</li>
+<li>
+<p><strong>A test function with an extension receiver or context parameters gets its generated values in
+the right places, and a <code>@JvmOverloads</code> test fails with a reason</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/136" target="_self">#136</a>). The generated values
+were matched to the JVM parameters by Kotlin value-parameter position, but a receiver or a context
+parameter comes first on the JVM. In <code>fun Int.t(@IntSource([1, 2]) v: Int)</code>, the value went to the
+receiver, and each invocation failed with <code>No ParameterResolver registered for parameter [int v]</code>,
+or with <code>Discovered multiple competing ParameterResolvers for parameter [int $this$t]</code> when another
+resolver supplied the receiver. <code>@WithNull</code> on an <code>Int?</code> after a receiver of type <code>Int</code> failed with
+<code>@WithNull cannot be applied to [v]: int cannot hold null</code>. Both now work, and the receiver or
+context parameter is left to other parameter resolvers, as it always was when nothing was
+generated. The overloads <code>@JvmOverloads</code> adds also carry <code>@GeneratedParametersTest</code>, and each one
+failed with a bare <code>NullPointerException</code>; it now fails with <code>@GeneratedParametersTest can't run [...]: Kotlin reflection doesn't describe it, as happens for the overloads @JvmOverloads adds. Remove @JvmOverloads from the test.</code> The full overload runs as before.</p>
+</li>
+<li>
+<p><strong><code>@RepeatedTest</code> on a <code>@GeneratedParametersTest</code> method that generates parameters is refused up
+front</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/140" target="_self">#140</a>). Both annotations added invocations to the same method, and the repetitions had no
+values for the generated parameters, so each failed with <code>No ParameterResolver registered for parameter [int v]</code> while the generated invocations ran. The test now fails before anything runs,
+as it does with <code>@ParameterizedTest</code>, with <code>Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its repetitions can't resolve the generated parameters [v]</code>. A
+method that generates no parameters runs its repetitions and its one generated invocation as
+before.</p>
+</li>
+<li>
+<p><strong>A custom provider is built from an <code>object</code> or any no-argument constructor, and one that can't be
+used is named</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/137" target="_self">#137</a>). The provider was built through whichever constructor Kotlin reflection
+listed first, called with no arguments. A provider that is an <code>object</code> failed with
+<code>java.util.NoSuchElementException: List is empty.</code>, one whose only constructor has default
+arguments, or whose no-argument constructor is a secondary one, with <code>IllegalArgumentException: Callable expects 1 arguments, but 0 were provided.</code>, and one with a private constructor with
+<code>IllegalCallableAccessException</code>. These are now built: an <code>object</code> as it is, a private one
+included, otherwise through a constructor that takes no arguments, or one whose parameters all
+have defaults. A provider that can't be built fails with a message that names it and its
+annotation, instead of a bare reflection exception:</p>
+<ul>
+<li>an abstract class or an interface, which failed with <code>InstantiationException</code> and no message:
+<code>Provider [com.example.EvenProvider] for @EvenSource must be a concrete class or an object</code>;</li>
+<li>a class with no such constructor, such as an inner class: <code>... needs a no-argument constructor or must be an object</code>;</li>
+<li>a class with two constructors whose parameters all have defaults and none that takes no
+arguments: <code>... has more than one constructor whose parameters all have defaults, and none that takes no arguments</code>;</li>
+<li>a class or an <code>object</code> whose initializer throws, which failed with an
+<code>InvocationTargetException</code> or <code>ExceptionInInitializerError</code> with no message: <code>... failed to initialize: IllegalStateException: …</code>, with the exception as its cause. For an <code>object</code>, a
+later test that uses it gets the same start, ending in the <code>NoClassDefFoundError</code> the JVM gives
+then.</li>
+</ul>
+<p>A provider built today is built through the same constructor as before.</p>
+<p>When no source annotation on a parameter has a provider that takes it, the message now says why,
+after the same start as before, such as <code>Unable to find a suitable data provider for parameter [v] with type 'kotlin.Int': @EvenSource provides kotlin.Number</code>. A provider for the parameter's own
+type that refuses it, or one that doesn't say what it provides, is named instead: <code>@EvenSource's provider [com.example.EvenProvider] doesn't take it</code>. Which providers take which parameters is
+unchanged.</p>
+</li>
+</ul>
+</div></section><section><h3>Build and docs</h3><div class="prose"><ul>
+<li>KSP 2.3.15, Dokka 2.3.1 and Gradle 9.9.3. The annotation processor's POM asks for
+<code>symbol-processing-api</code> 2.3.15.</li>
+</ul>
+</div></section><!--]--></article><article><h2 id="v4.1.2"><a href="#v4.1.2" target="_self">4.1.2</a></h2><p class="meta"><span>December 8, 2026</span><a href="/v/4.1.2/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.1...v4.1.2">Code changes</a></p><!--[--><section><h3>Fixed</h3><div class="prose"><ul>
+<li>
+<p><strong>A <code>com.wesleyhome.test.jupiter.max.permutations</code> below 1 is reported as a bad setting</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/133" target="_self">#133</a>).
+A negative value, such as <code>-5</code>, failed every generated test with <code>… above the maximum of -5</code>. A
+test with a <code>@ValuesFrom</code> parameter could instead fail with an error that didn't name the setting,
+such as <code>Requested element count -4 is less than zero.</code> <code>0</code> failed every test as generating too
+many invocations. Both now fail with a message naming the setting and its value, such as
+<code>com.wesleyhome.test.jupiter.max.permutations must be at least 1, but was [-5]</code>.</p>
+</li>
+<li>
+<p><strong>A range too large to hold is refused by the invocation ceiling instead of exhausting the
+heap</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/129" target="_self">#129</a>). The ceiling was checked only after every parameter's values had been created, so a
+range such as <code>@IntRangeSource(min = 0, max = Int.MAX_VALUE)</code>,
+<code>@LocalDateRangeSource(min = &quot;MIN&quot;, max = &quot;MAX&quot;)</code> or
+<code>@DoubleRangeSource(min = 0.0, max = 1.0, increment = 1e-9)</code> ran the test JVM out of memory.
+Gradle reported <code>Java heap space</code>, the test was recorded as skipped with no message, and the test
+classes after it in that JVM never ran. The range sources now count their values before creating
+any, so such a test fails with the ceiling's usual message, naming each parameter and its count,
+such as <code>value=2147483648</code>. Ranges within the ceiling generate the same values as before.</p>
+<p>A numeric range of 2^63 steps or more used to wrap its step count around, so it ran only a few
+values or none: <code>@LongRangeSource(min = Long.MIN_VALUE, max = Long.MAX_VALUE)</code> on a <code>Long?</code> ran
+only <code>null</code>, and <code>@DoubleRangeSource(min = 0.0, max = Double.MAX_VALUE, increment = 1.0)</code> ran
+only <code>0.0</code>, and both passed. Such a range is now refused with the ceiling's message, naming its
+real count.</p>
+</li>
+<li>
+<p><strong>A NaN or infinite numeric range argument is reported by name</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/132" target="_self">#132</a>). Most NaN or infinite
+<code>min</code>, <code>max</code> and <code>increment</code> values in <code>@DoubleRangeSource</code> or <code>@FloatRangeSource</code>, such as
+<code>max = Double.POSITIVE_INFINITY</code> or <code>increment = Double.NaN</code>, passed the annotation processor, then
+failed at run time with an error that named neither the annotation nor the argument:
+<code>Character I is neither a decimal digit number, decimal point, nor &quot;e&quot; notation exponential mark.</code>
+for an infinity, and the same with <code>Character N</code> for NaN. The rest were refused as an
+out-of-order range or a non-positive increment: a <code>min</code> of <code>Double.POSITIVE_INFINITY</code> above a
+finite <code>max</code>, or a <code>max</code> of <code>Double.NEGATIVE_INFINITY</code> below a finite <code>min</code>, as
+<code>Min value […] cannot be greater than max value […]</code>; a NaN <code>min</code>, misleadingly, as
+<code>Min value [NaN] cannot be greater than max value [1.0]</code>; and an <code>increment</code> of
+<code>Double.NEGATIVE_INFINITY</code> as <code>Increment must be greater than zero</code>. Each now fails, at compile
+time with the annotation processor and at run time, with a message naming the argument and its
+value, such as <code>Max value [Infinity] must be a finite number</code>.</p>
+</li>
+<li>
+<p><strong>A <code>@LongRangeSource</code> whose <code>min</code> is above its <code>max</code> is refused, however close the two are</strong>
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/132" target="_self">#132</a>). The bounds were compared as <code>Double</code>s, which can't tell apart longs that close beyond
+±2^53, so a range whose <code>min</code> was above its <code>max</code> by less than a <code>Double</code> can tell apart, such as
+<code>@LongRangeSource(min = Long.MAX_VALUE, max = Long.MAX_VALUE - 1)</code>, slipped through and generated
+no values. Alone, it failed with JUnit's <code>did not provide any invocation contexts</code>. On a <code>Long?</code>
+parameter, or beside another source annotation such as <code>@LongSource</code> on the same parameter, the
+test ran with only the <code>null</code> or only the other source's values. It's now refused with the usual
+<code>Min value [9223372036854775807] cannot be greater than max value [9223372036854775806]</code>, at run
+time and, with the annotation processor, at compile time. Comparing the bounds exactly also accepts
+<code>@DoubleRangeSource(min = 0.0, max = -0.0)</code> and its <code>@FloatRangeSource</code> twin, which were refused
+with <code>Min value [0.0] cannot be greater than max value [-0.0]</code> although the two are equal; each
+now runs once, with <code>0.0</code>.</p>
+</li>
+<li>
+<p><strong>Date and time ranges refuse an increment that doesn't move forward, or that their type can't
+take</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/130" target="_self">#130</a>). In <code>@LocalDateRangeSource</code>, <code>@LocalDateTimeRangeSource</code>, <code>@LocalTimeRangeSource</code>
+and <code>@InstantRangeSource</code>, only that the increment parsed was checked:</p>
+<ul>
+<li>A zero increment, such as <code>P0D</code> or <code>PT0S</code>, repeated the first value until the test JVM ran out
+of memory. It now fails with <code>Increment must be greater than zero</code>, as numeric ranges do.</li>
+<li>A negative increment, such as <code>-P1D</code> or <code>PT-1H</code>, ran only the range's start value, ascending or
+descending, and the test passed. It's now refused with the same message. Give a positive
+increment, with <code>ascending = false</code> for the values in descending order.</li>
+<li>A period whose months and days pull apart can stop moving forward. From <code>2024-01-01</code>, <code>P1M-30D</code>
+reached <code>2024-01-30</code> a day at a time, then stayed there until the JVM ran out of memory. It now
+fails with <code>Increment [P1M-30D] must move each value forward, but takes [2024-01-30] to [2024-01-30]</code>. From <code>2024-01-31</code>, where it moves the date back, it ran only <code>2024-01-31</code>, as a
+negative increment did, and is now refused the same way.</li>
+<li>An increment the type can't take failed at run time with java.time's own message, which named
+neither the increment nor the type, such as <code>Unsupported unit: Seconds</code> for <code>PT24H</code> on a
+<code>LocalDate</code>. It's now refused with one that names both: <code>Increment [PT24H] can't be added to a LocalDate: use days, weeks, months or years, such as P1D</code>. A <code>LocalDate</code> takes days, weeks,
+months and years, a <code>LocalTime</code> hours, minutes and seconds, an <code>Instant</code> days, hours, minutes and
+seconds, and a <code>LocalDateTime</code> any of them.</li>
+</ul>
+<p>The annotation processor reports each of these at compile time too, except a period that moves
+<code>min</code> forward and stalls later, which only creating the values finds.</p>
+</li>
+</ul>
+</div></section><section><h3>Build and docs</h3><div class="prose"><ul>
+<li>The release workflow's <code>release_version</code> and <code>next_version</code> inputs are optional (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/177" target="_self">#177</a>). Left
+blank, it releases the version in <code>gradle.properties</code> without <code>-SNAPSHOT</code> and moves <code>main</code> to the
+next patch version. Before anything is built it checks both versions, refusing a release version
+that's a SNAPSHOT in any case or older than the one <code>main</code> is working towards, and lists them in
+the run's summary. Pull request and <code>main</code> builds test the script that does this.</li>
+<li>The release workflow won't release a version whose milestone, open or closed, still has open
+issues or pull requests, and names each one (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/176" target="_self">#176</a>). It also stops when no milestone has the
+version as its title, which catches a mistyped version. Pre-releases have no milestone and skip
+the check. Once the GitHub release is created, the workflow closes the milestone. The check and
+the closing run in jobs of their own, so the release job's token still has no access to issues.
+Pull request and <code>main</code> builds test the script that does both.</li>
+<li>Renovate puts Kotlin updates in a pull request of their own instead of the group of routine
+updates (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/181" target="_self">#181</a>). A Kotlin update can change which Kotlin versions the published classes can
+target, so it's planned per release. The move to Kotlin 2.5 is planned for 4.2.0 (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/182" target="_self">#182</a>).</li>
+<li>Reviewers can run <a href="https://pitest.org" target="_self">PIT</a> mutation testing on the classes a pull request
+changes (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/163" target="_self">#163</a>): <code>./gradlew pitest -PpitTargets=&lt;classes&gt;</code>, then
+<code>bash .github/scripts/pitest-summary.sh</code> for a summary to paste into the review. It covers
+<code>extension</code>, <code>validation</code> and <code>annotation-processor</code>. It isn't part of <code>build</code> or <code>check</code>, no CI
+job runs it, and the published artifacts and POMs don't change. DEVELOPERS.md describes how to
+run it for a pull request and how to tell a real survivor from an equivalent mutant.</li>
+<li>The README describes date and time range increments: which units each type takes, that an
+increment has to move each value forward, and <code>ascending = false</code> for descending values (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/194" target="_self">#194</a>). It
+also says that range sources are counted against the invocation ceiling before any values are
+created. The KDoc of <code>@DoubleRangeSource</code> and <code>@FloatRangeSource</code> says their arguments have to be
+finite.</li>
+</ul>
+</div></section><!--]--></article><article><h2 id="v4.1.1"><a href="#v4.1.1" target="_self">4.1.1</a></h2><p class="meta"><span>November 24, 2026</span><a href="/v/4.1.1/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.0...v4.1.1">Code changes</a></p><!--[--><section><h3>Upgrade notes</h3><div class="prose"><ul>
+<li><strong>A lambda or local function inside a suffixed <code>&lt;test&gt;_filter_&lt;name&gt;</code> filter is no longer
+applied as a filter of its own.</strong> The compiler names them after the filter
+(<code>prices_filter_small$lambda$0</code>, <code>prices_filter_small$isSmall</code>). If their own parameters happened
+to match generated parameters, they were silently applied as extra filters, so the test ran fewer
+combinations than its filter accepts. It now runs all of them, which can mean more invocations
+than before. If the test relied on that extra filtering, write the rule as a filter of its own.
+Filters named plain <code>&lt;test&gt;_filter</code> were never affected.</li>
+<li><strong>Conventional filters that were silently ignored now apply</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/121" target="_self">#121</a>), so those tests run fewer
+combinations, and fail if the filter is wrong or can't be called. A <code>&lt;test&gt;_filter</code> is now found:
+<ul>
+<li>in a named companion object (<code>companion object Rules</code>) without <code>@JvmStatic</code>;</li>
+<li>when it's <code>internal</code> and named plain <code>&lt;test&gt;_filter</code> (suffixed ones already applied);</li>
+<li>in a subclass, for a test inherited from a base class;</li>
+<li>in an interface that the test class or one of its superclasses implements, for any test of that
+name in the class, not only the interface's own default tests;</li>
+<li>in an enclosing class, for a test in a <code>@Nested</code> class, unless the enclosing class or a class
+between them has a test of that name of its own. The filter then stays that test's, as before.
+An instance <code>&lt;test&gt;_filter</code> in an enclosing class can't be called, so it now fails the test,
+as one in the test class always has.</li>
+</ul>
+</li>
+<li><strong>A function the lookup used to skip can now take precedence</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/121" target="_self">#121</a>). A filter or <code>@ValuesFrom</code>
+function in a named companion object, or an <code>internal</code> one, was invisible, so a function of the
+same name in a superclass was used instead. The nearer class's own function is used now. If the
+superclass's was the one you meant, rename one of them. Within one class, the function chosen
+before is still chosen: an <code>internal</code> overload doesn't displace it.</li>
+<li><strong>A subclass's <code>internal</code> conventional filter now replaces a base class's filter of the same
+name</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/121" target="_self">#121</a>). With a public <code>prices_filter_small</code> in the base class and an <code>internal</code> one in the
+subclass, both used to apply, because the subclass's was only known by its compiled name. Now they
+share one name and only the subclass's applies, so the base class's rule silently stops filtering.
+Give them different names to keep both.</li>
+<li><strong><code>internal</code> filters are reported by their declared name</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/121" target="_self">#121</a>). The <code>generated.filters</code> report
+entry and the &quot;rejected by&quot; failure message used to show the compiled name, such as
+<code>prices_filter_small$my_module</code>, and now show <code>prices_filter_small</code>. Update anything that matches
+on the old name. Naming an <code>internal</code> function by its compiled name in <code>filters = [...]</code> or
+<code>@ValuesFrom</code> still works, and a filter reached by both names is listed once.</li>
+<li><strong>A filter with several overloads that could each filter the test now fails it</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/122" target="_self">#122</a>). With
+<code>startRule(start: Int)</code> and <code>startRule(start: Int, end: Int)</code> in one companion object, or a single
+<code>@JvmOverloads</code> filter, a test generating both <code>start</code> and <code>end</code> used whichever overload reflection
+listed first. The JVM doesn't specify that order, and it changes between builds and even between
+runs of the same build, so the same test could run a different set of combinations each time it
+ran. The test now fails with
+<code>Filter [startRule] is overloaded, and 2 overloads can filter this test: startRule(int), startRule(int, int)</code>. Give the overloads different names, or drop <code>@JvmOverloads</code>. Where the
+choice never depended on that order, the same overload is still used: a public one before an
+<code>internal</code> one, then a static or <code>@JvmStatic</code> one before one declared only in a companion object.</li>
+<li><strong>A filter that names a different parameter than its position gave it now gets the one it
+names</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/120" target="_self">#120</a>). For a Java test compiled without <code>-parameters</code>, a filter with no <code>-parameters</code>
+names either was bound by position: each of its parameters took the test parameter in the same
+place, whatever either was called. That covers a Java filter compiled the same way, and a Kotlin
+filter compiled without <code>javaParameters</code>. Position still decides, unless one of the filter's
+names belongs to a generated parameter in another place. <code>endNotOne_filter(int end)</code> on
+<code>test(int start, int end)</code> filtered on <code>start</code>, and passed; it now filters on <code>end</code>. The test runs
+the combinations it was written for, which can mean different invocations, and failures the old
+binding hid. Once one name decides, they all must be the test's. So <code>(int end, int other)</code> now
+fails with <code>declares [other], which is not a generated parameter of the test</code>, and
+<code>(int a, int start)</code>, which ran by position, fails with <code>declares [a]</code>: rename the parameter. A
+filter whose names agree with their positions binds as before. So does one with names the test
+doesn't have, such as <code>(int a, int b)</code> or <code>(int a, int end)</code>, which also logs a warning naming
+them. For Kotlin tests and tests compiled with <code>-parameters</code>, only filters that used to fail are
+affected. With overloads, this can now fail a test in two ways. An overload that now binds by
+name can leave two that filter it: for <code>mixed(int start, String label)</code>, <code>rule(String label)</code>
+used to take <code>start</code> and couldn't, so <code>rule(int start)</code> was used. Now both can, and the test
+fails with <code>Filter [rule] is overloaded, and 2 overloads can filter this test</code>; give them
+different names. And an overload that bound by position, but whose names now don't all match,
+fails the test as it would alone, rather than giving way to another overload.</li>
+<li><strong>A Kotlin filter parameter that isn't nullable can't take a generated null</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/123" target="_self">#123</a>). Kotlin
+checks the parameters of every function but a <code>private</code> one for null, so such a filter failed
+already, with a <code>NullPointerException</code> partway through the run. Compiled with
+<code>-Xno-param-assertions</code>, it has no such check and took the null in a parameter declared not to
+hold one. It now fails before anything runs. Declare its parameter nullable (<code>label: String?</code>).
+This doesn't affect a <code>private</code> filter, which has no check, or a filter whose parameter another
+of the test's filters takes and can hold the null: those run as before.</li>
+<li><strong>A filter over a value class whose box fits its compiled type now gets the value inside</strong>
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/115" target="_self">#115</a>). <code>AnyBox(val value: Any)</code>, <code>Box&lt;T&gt;(val value: T)</code> and the standard library's
+<code>Result&lt;T&gt;</code>, a value class over <code>Any?</code>, compile to <code>Object</code>, and
+<code>Label(val text: CharSequence) : CharSequence by text</code> to <code>CharSequence</code>. So the filter used to
+be given the box where its code expected the value: <code>box.value</code> was the box itself, and
+<code>result.isSuccess</code> was true for a failure too. A rule like that, or one that only compared the
+value, such as <code>box.value != &quot;y&quot;</code>, quietly let through or turned away the wrong combinations,
+and the test passed running them. With <code>box: AnyBox?</code>, <code>box == null || box.value == &quot;x&quot;</code> ran the
+null alone. The filter now gets the value its Kotlin declaration says, so such a test runs the
+combinations its filter was written for. That can mean different invocations, or a failure the
+old value hid. Display names and generated values don't change.</li>
+<li><strong>On JUnit 6.0, a test method taking a value class whose box fits its compiled type now gets
+the value inside</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/168" target="_self">#168</a>), as it already did on JUnit 6.1. These are the value classes in the
+note above, <code>AnyBox</code>, <code>Box&lt;T&gt;</code>, <code>Result&lt;T&gt;</code> and <code>Label</code>, and a value class over one of them.
+JUnit 6.0 calls the test with <code>Method.invoke</code>, so the test was given the box where its code
+expected the value: <code>box.value</code> was the box itself, <code>box.value</code> of a <code>Box&lt;Int&gt;</code> threw a
+<code>ClassCastException</code>, and <code>result.isSuccess</code> was true for a failure. A test body that passed with
+the box can now fail, such as one that calls <code>result.getOrThrow()</code> and ignores the result, or
+compares <code>box.value</code> with a box, as <code>assertEquals(AnyBox(&quot;x&quot;), box.value)</code> does. The same goes
+for such a box from another extension's parameter resolver. On any JUnit version, an
+<code>InvocationInterceptor</code> of your own that reads the test's arguments now sees a generated value
+of these classes unboxed, as the test gets it. Display names, report entries, filters and
+invocation counts don't change.</li>
+</ul>
+</div></section><section><h3>Added</h3><div class="prose"><ul>
+<li><strong>Kotlin 2.2 projects, such as Spring Boot 4.0's, can use the library</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/170" target="_self">#170</a>). It's still
+compiled by Kotlin 2.4, but its classes are built for Kotlin 2.2, so a 2.2 compiler reads them.
+With 4.1.0 it failed: <code>The actual metadata version is 2.4.0, but the compiler version 2.2.0 can read versions up to 2.3.0</code>. Kotlin 2.3 projects, such as Spring Boot 4.1's, already compiled
+against 4.1.0, since a 2.3 compiler reads 2.4 metadata. They're now inside the supported range.
+The POMs still ask for <code>kotlin-stdlib</code> and <code>kotlin-reflect</code> 2.4.21 at run time, as before. A
+Maven project on Kotlin 2.2 without Spring Boot's dependency management declares its own
+<code>kotlin-reflect</code>, as the README describes. The annotation processor needs KSP2, from
+2.2.21-2.0.4. In the class files, only what the compiler records for Kotlin changes: the Kotlin
+metadata, which is 2.2's and so no longer repeats the classes' annotations as 2.4's does, and one
+coroutine's debug metadata.</li>
+</ul>
+</div></section><section><h3>Fixed</h3><div class="prose"><ul>
+<li><strong>Conventional filters no longer pick up methods that aren't filters</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/124" target="_self">#124</a>). A test of its own
+named <code>&lt;test&gt;_filter_&lt;something&gt;</code> (<code>@Test</code>, <code>@ParameterizedTest</code>, <code>@GeneratedParametersTest</code> or any
+other JUnit test annotation), or a method the compiler generates for a <code>&lt;test&gt;_filter_&lt;name&gt;</code>
+filter - for a lambda or local function inside it, or for a default argument - used to be taken as
+a filter of <code>&lt;test&gt;</code>.
+That failed the test with errors such as <code>Filter [price_filter_applies] must be static…</code> or
+<code>Filter [prices_filter_small$lambda$0] declares [$start]…</code>.</li>
+<li><strong>More places for filters and <code>@ValuesFrom</code> functions</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/121" target="_self">#121</a>): a named companion object, an
+<code>internal</code> function, an interface the test class implements directly or through a superclass,
+and for a <code>@Nested</code> class the classes enclosing it. Naming one in <code>filters = [...]</code> or
+<code>@ValuesFrom</code> used to fail with <code>No filter named […]</code> or <code>no function named […]</code>. Conventional
+filters are now looked for on the class running the test rather than the one declaring it, so
+they also apply to inherited tests and to an interface's default tests.</li>
+<li><strong>Overloaded filters and <code>@ValuesFrom</code> functions are chosen the same way every time</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/122" target="_self">#122</a>).
+Which overload was used depended on the order reflection listed methods in, so a test could pass
+in one run and fail in the next with <code>Filter [...] declares [label], which is not a generated parameter of the test</code> or <code>[pts] must take no arguments, but takes 1</code>. A filter now uses the
+overload whose parameters all match generated parameters, even beside a <code>@JvmStatic</code> or public
+overload that doesn't match, which used to be chosen every time and fail the test. <code>@ValuesFrom</code>
+uses the overload that takes no arguments, and the annotation processor checks that overload too,
+so declaring <code>pts(n: Int)</code> before <code>pts()</code> no longer fails the build. An override that narrows the
+return type, such as <code>override fun pts(): List&lt;Int&gt;</code> for an interface's <code>fun pts(): T</code>, is used
+rather than the bridge the compiler adds for it, which sometimes failed with <code>[pts] must return a List, Sequence or array, but returns Any</code>. If no overload of a filter can filter the test, the
+failure lists what's wrong with each one.</li>
+<li><strong>Filters work without <code>javaParameters</code> or <code>-parameters</code></strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/120" target="_self">#120</a>). Kotlin filters failed with
+<code>Filter [...] declares [arg0], which is not a generated parameter of the test</code> unless compiled
+with <code>javaParameters</code>, which isn't Kotlin's default. They now bind by the names in Kotlin's
+metadata, <code>@JvmSynthetic</code> ones included. Java filters read their names from the debug
+information, so they also bind for a test whose first parameter is resolved by another
+extension, such as <code>TestInfo</code>. Messages about a filter's parameters, and <code>@ValuesFrom</code> messages
+for Java tests, name parameters as declared rather than <code>arg0</code>. A filter that still binds to a
+Java test by position, whether it's in Java or in Kotlin compiled without <code>javaParameters</code>, logs
+a warning, once for each test that uses it, when the class files record no names or the
+filter's names aren't the test's. Display names and report entries are unchanged: for Java they
+still need <code>-parameters</code> to show declared names.</li>
+<li><strong>A filter that throws is named, with the combination it threw on</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/123" target="_self">#123</a>). The test used to
+fail with a bare <code>InvocationTargetException: null</code>. It now fails with an <code>InvalidFilterException</code>
+such as <code>Filter [ordered_filter] on [start=2, end=1] threw IllegalStateException: boom</code>, with the
+filter's exception as its cause, as a throwing <code>@ValuesFrom</code> function already did. An
+<code>OutOfMemoryError</code> is now thrown as it is, so JUnit stops the run, as for any <code>OutOfMemoryError</code>.</li>
+<li><strong>A Kotlin filter parameter that isn't nullable is rejected for a parameter that generates
+null</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/123" target="_self">#123</a>), from <code>@WithNull</code> or a nullable type, with the message a primitive one gets:
+<code>Filter [label_filter] declares [label] as String, which cannot hold the null this parameter generates</code>. It's rejected before anything runs where Kotlin's own null check would fail the test
+once the null reached the filter, with a <code>NullPointerException</code> from inside it: in a filter that
+isn't <code>private</code>, unless another filter of the test takes the same parameter and can hold the
+null. A value class is judged by its Kotlin type, so <code>name: Name</code> is rejected and <code>name: Name?</code>
+accepted. One over a nullable type, such as <code>Nickname(val value: String?)</code>, still takes the null
+as <code>Nickname(null)</code>. A <code>private</code> filter and a Java filter take the null as before. Any filter
+that then throws on the null is reported as a throwing filter.</li>
+<li><strong>A filter over a value class wrapping <code>Any</code> or a type parameter, or implementing the interface
+it wraps, gets the value its Kotlin declaration says</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/115" target="_self">#115</a>). That's the value the test method
+gets too, on every JUnit version (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/168" target="_self">#168</a>). Given the box, a filter declaring <code>box: Box&lt;Int&gt;</code>
+failed the test with <code>InvocationTargetException: null</code>, caused by a <code>ClassCastException</code>, and
+one declaring <code>box: AnyBox</code> rejected everything:
+<code>All 2 generated combinations were rejected by [anyBox_filter]</code>. Values are now unboxed as far
+as the filter's Kotlin parameter types say. A filter with a context parameter is still given the
+box, as a Java filter is: its Kotlin parameters don't line up with its compiled ones. A filter
+declaring <code>amount: Money</code> still takes a generated <code>Long</code>, both being a <code>long</code> in the signature.</li>
+<li><strong>A source for the innermost type generates a value class over another value class</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/115" target="_self">#115</a>).
+<code>@LongSource</code> on <code>wallet: Wallet</code>, for <code>Wallet(val money: Money)</code>, failed with <code>Unable to find a suitable data provider for parameter [wallet]</code>, though <code>@ValuesFrom</code> worked. A value that an
+inner value class's <code>init</code> rejects fails only its own invocation, naming that class.</li>
+<li><strong>A filter with a context parameter and a value-class parameter fails with a message</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/115" target="_self">#115</a>),
+rather than <code>IndexOutOfBoundsException: Index 1 out of bounds for length 1</code>. Its Kotlin
+parameters don't line up with its compiled ones, so it's judged by its compiled signature alone:
+<code>Filter [rule] declares [amount] as long, but the generated parameter is Money</code>.</li>
+<li><strong>A test method taking some combinations of value classes no longer fails on JUnit 6.1</strong>
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/168" target="_self">#168</a>). JUnit 6.1 has kotlin-reflect call the test when an argument is a value class's box, and
+kotlin-reflect takes every value-class argument to be boxed. So a test taking <code>Money</code>, passed
+unboxed as a <code>long</code>, beside a box such as an <code>AnyBox</code>, a <code>Money?</code> or a <code>Box&lt;Money&gt;</code>, failed with
+<code>object is not an instance of declaring class</code>. One taking <code>Wallet?</code>, for
+<code>Wallet(val money: Money)</code>, failed with <code>argument type mismatch</code> for every value but null. When
+an argument is a box, the test is now called with <code>Method.invoke</code>, as JUnit 6.0 calls it, given
+each value as its compiled signature takes it. Otherwise JUnit calls it, as before, and so it
+does a <code>suspend</code> test. On JUnit 6.1, a test that threw with a box among its arguments was
+reported as an <code>InvocationTargetException</code>, with its exception as the cause. So
+<code>assumeTrue(false)</code> failed the test rather than aborting it, and a
+<code>TestExecutionExceptionHandler</code> was given the <code>InvocationTargetException</code> rather than the test's
+exception. The test is now reported as what it threw: aborted for a failed assumption, and
+handed to the handler as it is.</li>
+<li><strong>A value class over a nullable type reaches the test method holding null</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/168" target="_self">#168</a>), when it comes
+boxed from <code>@ValuesFrom</code> or a custom provider. <code>Nickname(null)</code>, for
+<code>Nickname(val value: String?)</code>, failed on every JUnit version with <code>ParameterResolver [...] resolved a value of type [...Nickname] for parameter [java.lang.String nickname] in method [...], but a value assignment compatible with [java.lang.String] is required</code>. So did
+<code>OuterMoney(null)</code>, for <code>OuterMoney(val inner: Money?)</code>. The null <code>@WithNull</code> adds already
+reached a <code>Nickname</code> test as <code>Nickname(null)</code>. On JUnit 6.1, a value class over a nullable value
+class failed holding a value too, such as <code>OuterMoney(Money(1))</code>, with <code>object is not an instance of declaring class</code>. These now run.</li>
+</ul>
+</div></section><section><h3>Build and docs</h3><div class="prose"><ul>
+<li>Builds enforce minimum line and branch test coverage for <code>extension</code>, <code>validation</code> and
+<code>annotation-processor</code> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/145" target="_self">#145</a>). <code>./gradlew check</code> now runs <code>jacocoTestCoverageVerification</code>, which
+failed before checking anything. Each module's minimums sit just below the coverage when the
+gate was added, so a pull request that lowers coverage past them fails its <code>build</code> check.</li>
+<li>The release workflow creates the GitHub release. Its notes are this changelog's section for the
+version, followed by the release's pull requests grouped by label.</li>
+<li><code>CHANGELOG.md</code> records each release's changes, starting from 4.0.0.</li>
+<li>Pull requests must pass a <code>changelog</code> check: an entry under <code>[Unreleased]</code>, a release-note label,
+and an Upgrade note for anything labeled <code>breaking</code>.</li>
+<li><code>CLAUDE.md</code> gives Claude Code sessions the project's contribution rules.</li>
+<li>Releases build on JDK 17, as pull requests and <code>main</code> do, and run every project's build and tests
+before publishing. Before building, and again before publishing, they check that <code>main</code> hasn't
+moved, that the release tag doesn't exist yet, and that the deploy key can still reach the
+repository for pushing. The release plugin's tasks are listed by <code>./gradlew tasks</code>.</li>
+<li>JaCoCo 0.8.16 measures the coverage gate.</li>
+<li><code>./gradlew test -PjunitVersion=6.0.3</code> runs every project's tests on another JUnit version, such
+as 6.0.3, the oldest this library supports (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/168" target="_self">#168</a>). Only the tests' runtime classpath changes.</li>
+<li><code>./gradlew test -PkotlinRuntime=2.2.21</code> runs every project's tests on another <code>kotlin-stdlib</code> and
+<code>kotlin-reflect</code>, such as 2.2.21, the oldest this library supports (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/170" target="_self">#170</a>). Tests of context
+parameters, which kotlin-reflect reads from 2.4 on, are skipped on an older one.</li>
+<li>Pull request and <code>main</code> builds also build and test Kotlin 2.2.21 projects against the library
+(<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/170" target="_self">#170</a>): in Gradle, with and without Spring Boot 4.0.9's dependency management and with the
+annotation processor under KSP 2.2.21-2.0.4, and in Maven. They also check that every published
+class carries Kotlin 2.2 metadata. <code>bash .github/scripts/consumer-smoke-test.sh</code> runs them
+locally.</li>
+<li>A <code>floor-versions</code> check runs every test on <code>kotlin-stdlib</code> and <code>kotlin-reflect</code> 2.2.21 and JUnit
+6.0.3, beside the <code>build</code> check (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/170" target="_self">#170</a>).</li>
+</ul>
+</div></section><!--]--></article><article><h2 id="v4.1.0"><a href="#v4.1.0" target="_self">4.1.0</a></h2><p class="meta"><span>November 14, 2026</span><a href="/v/4.1.0/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.0.0...v4.1.0">Code changes</a></p><!--[--><section><h3>Upgrade notes</h3><div class="prose"><ul>
+<li><strong>The JUnit engine is no longer a transitive dependency.</strong> The published POM brings
+<code>junit-jupiter-api</code> at compile scope and <code>junit-jupiter-params</code> at runtime only. If your build
+relied on this library for the engine, add it yourself; this is JUnit's standard setup:
+<code>testRuntimeOnly(&quot;org.junit.jupiter:junit-jupiter-engine&quot;)</code>.</li>
+<li><strong>One test method can generate at most 1,000,000 invocations by default.</strong> Above that, the test
+fails before running, with a message naming each parameter and how many values it contributes.
+Raise the limit with the <code>com.wesleyhome.test.jupiter.max.permutations</code> configuration parameter.</li>
+<li><strong>Invocation display names follow <code>@ParameterizedTest</code>.</strong> They used to read <code>[1][0.1]</code> and now
+read <code>[1] value=0.1</code>. That matters if anything matches on display names, for example report
+parsing or CI filters. Use the new <code>name</code> attribute to choose the format.</li>
+<li><strong>The <code>validation</code> artifact:</strong> <code>DateTimeRangeValidator.validate</code> takes a parse function of type
+<code>(String) -&gt; T</code>, and a <code>null</code> format means &quot;no format&quot;. This only matters if you call that
+artifact directly.</li>
+</ul>
+</div></section><section><h3>Added</h3><div class="prose"><ul>
+<li><strong>Pairwise generation</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/67" target="_self">#67</a>): <code>@GeneratedParametersTest(strategy = GenerationStrategy.PAIRWISE)</code>
+covers every pair of values instead of every combination.</li>
+<li><strong>Kotlin value classes as parameters</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/64" target="_self">#64</a>), from the built-in sources or custom providers. If a
+value class's <code>init</code> rejects a generated value, only that invocation fails.</li>
+<li><strong><code>@ValuesFrom</code></strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/65" target="_self">#65</a>): take a parameter's values from a function that returns a <code>List</code>,
+<code>Sequence</code> or array.</li>
+<li><strong><code>MIN</code> and <code>MAX</code> keywords</strong> for <code>LocalDate</code>, <code>LocalDateTime</code>, <code>LocalTime</code> and <code>Instant</code> value and
+range sources (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/66" target="_self">#66</a>). The default date formats also accept extended and negative years.</li>
+<li><strong>Filters:</strong> a <code>&lt;test&gt;_filter</code> function, or functions listed in <code>filters = [...]</code>, skip invalid
+combinations before they run.</li>
+<li><strong><code>@WithNull</code>:</strong> adds a <code>null</code> case explicitly, from Kotlin or Java.</li>
+<li><strong>Display name patterns</strong> with the <code>name</code> attribute: <code>{index}</code>, <code>{arguments}</code>,
+<code>{argumentsWithNames}</code>, <code>{displayName}</code>, <code>{0}</code>, <code>{1}</code>, ….</li>
+<li><strong>Report entries:</strong> a per-test summary of what was generated, and each invocation's values with
+<code>com.wesleyhome.test.jupiter.report.values=true</code>.</li>
+<li><strong>A fixed clock</strong> for offset-based random date and time sources:
+<code>com.wesleyhome.test.jupiter.clock.fixed.at</code>.</li>
+<li><strong>Public provider base classes:</strong> <code>AbstractParameterDataProvider</code> and
+<code>AbstractAnnotatedParameterDataProvider</code>.</li>
+<li><strong>Compile-time checks of date and time ranges</strong> in the annotation processor.</li>
+</ul>
+</div></section><section><h3>Fixed</h3><div class="prose"><ul>
+<li><code>@InstantRangeSource</code> failed on every use (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/72" target="_self">#72</a>).</li>
+<li><code>@LocalTimeSource</code> and <code>@LocalTimeRangeSource</code> failed on every use (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/74" target="_self">#74</a>), and a <code>LocalTime</code> range
+that stepped past midnight never ended (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/73" target="_self">#73</a>).</li>
+<li>Numeric ranges are computed by index: <code>0.0..1.0</code> by <code>0.1</code> gives exactly <code>0.1</code> … <code>1.0</code>, and
+<code>@LongRangeSource</code> is no longer truncated above 2^53.</li>
+<li>A range whose <code>min</code> equals its <code>max</code> is accepted.</li>
+<li>Parameters from other resolvers (<code>TestInfo</code>, <code>@TempDir</code>, Mockito, Spring) work alongside generated
+ones, and constructor and lifecycle parameters are left to their own resolvers.</li>
+<li>A test with no generated parameters runs once instead of failing the container.</li>
+<li>The provider registry is safe under parallel execution.</li>
+<li>Date ranges ending at <code>LocalDate.MAX</code>, <code>LocalDateTime.MAX</code> or <code>Instant.MAX</code> stop there instead of
+overflowing.</li>
+</ul>
+</div></section><section><h3>Build and docs</h3><div class="prose"><ul>
+<li>Kotlin 2.4.21, JUnit 6.1.3, KSP 2.3.14, Dokka 2.3.0 and Gradle 9.9.1.</li>
+<li>The docs site keeps every release, defaults to the latest one, and has a version selector.</li>
+<li>Pull requests are built and tested before merging; releases are pushed by a deploy key.</li>
+</ul>
+</div></section><!--]--></article><article><h2 id="v4.0.0"><a href="#v4.0.0" target="_self">4.0.0</a></h2><p class="meta"><span>May 30, 2026</span><a href="/v/4.0.0/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/junit-jupiter-params-generated-3.0.0...v4.0.0">Code changes</a></p><!--[--><section><h3>Upgrade notes</h3><div class="prose"><ul>
+<li><strong>Requires JUnit 6</strong> (6.1.0); 3.x was built against JUnit 5.11.</li>
+<li><strong><code>@RandomInstantSource</code> is seeded by default</strong>, so it generates the same values on every run.</li>
+</ul>
+</div></section><section><h3>Build and docs</h3><div class="prose"><ul>
+<li>Kotlin 2.3.21.</li>
+<li>Published through the Maven Central Portal.</li>
+<li>Versioned documentation at <a href="https://junit-params.wesleyhome.com/" target="_self">https://junit-params.wesleyhome.com/</a>.</li>
+</ul>
+</div></section><!--]--></article><!--]--><article><h2>Earlier versions</h2><div class="prose"><p>See the <a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/releases/tag/junit-jupiter-params-generated-3.0.0" target="_self">3.0.0 release</a>
+and the repository's tags.</p>
+</div></article></div></div></main><footer><div class="wrap"><a href="/latest/" target="_self">API docs for 4.1.4</a><a href="/snapshot/" target="_self">Next version&#39;s API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues">Report a problem</a></div></footer><!--]--></div>
+    <script>window.__VP_HASH_MAP__=JSON.parse("{\"index.md\":\"Bvsj5kUa\",\"releases_index.md\":\"B0E2Nhud\"}");window.__VP_SITE_DATA__=JSON.parse("{\"lang\":\"en\",\"dir\":\"ltr\",\"title\":\"junit-jupiter-params-generated\",\"titleTemplate\":\":title | junit-jupiter-params-generated\",\"description\":\"Annotate a test's parameters and JUnit runs every combination of their values. For Kotlin and Java.\",\"base\":\"/\",\"head\":[],\"router\":{\"prefetchLinks\":true},\"appearance\":true,\"themeConfig\":{},\"locales\":{},\"scrollOffset\":134,\"cleanUrls\":false}");</script>
+    
+  </body>
+</html>
