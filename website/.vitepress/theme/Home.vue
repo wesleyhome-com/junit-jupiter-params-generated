@@ -21,7 +21,7 @@ const mavenLibrary = `<dependency>
 
 <template>
   <div class="wrap hero">
-    <h1>Write one test.<br>Run every combination.</h1>
+    <h1>Write one test.<br>Run the gamut.</h1>
     <p>
       Say which values each parameter can take, right on the parameter. JUnit Jupiter runs the test with
       every combination of them, so there’s no provider method to write.
@@ -31,6 +31,7 @@ const mavenLibrary = `<dependency>
       <a class="primary" href="#install" target="_self">Add it to your build</a>
       <span class="needs">Java 17+, Kotlin 2.2+, JUnit 6.0.3+</span>
     </div>
+    <p class="artifact">TestGamut’s artifact is <code>com.wesleyhome.test:junit-jupiter-params-generated</code>.</p>
   </div>
 
   <div class="wrap"><Demo /></div>

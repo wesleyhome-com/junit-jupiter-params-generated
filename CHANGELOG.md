@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes to junit-jupiter-params-generated. Each pull request adds its entry under
+Notable changes to TestGamut. Each pull request adds its entry under
 `[Unreleased]`; the release workflow renames that section to the released version and uses it as the
 GitHub release notes. Pull requests are also listed by label in each GitHub release.
 
@@ -10,6 +10,13 @@ start with **Highlights**, one to four short bullets that each begin with a bold
 site's landing page shows them, or the bold titles of the version's first four entries without them.
 
 ## [Unreleased]
+
+### Changed
+
+- **The library is now called TestGamut** (#265). Only the name is new, so no build needs a change: the
+  artifact is still `com.wesleyhome.test:junit-jupiter-params-generated`, and the packages,
+  annotations and configuration parameters stay as they are. The docs site, the README, the API docs'
+  title and the published POMs' names and descriptions use the new name.
 
 ### Build and docs
 

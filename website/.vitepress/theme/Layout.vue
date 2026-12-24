@@ -18,7 +18,7 @@ const otherTheme = computed(() => (mounted.value && isDark.value ? 'Light' : 'Da
 <template>
   <header>
     <div class="wrap">
-      <a class="brand" href="/">junit-jupiter-params-generated</a>
+      <a class="brand" href="/">TestGamut</a>
       <nav aria-label="Main">
         <a :href="README">Guide</a>
         <a href="/latest/" target="_self">API docs</a>
