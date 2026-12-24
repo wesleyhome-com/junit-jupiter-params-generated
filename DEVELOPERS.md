@@ -766,7 +766,9 @@ Links to the API docs, such as `/latest/`, open only on the published site.
   and the pairwise selection. If either changes in the library, change it there too;
   `test/demo.test.mjs` lists the invocations that 4.1.4 ran.
 - **`package.json` overrides Vite** with a newer version than VitePress 1 asks for, because Vite 5 has
-  known vulnerabilities in its development server.
+  known vulnerabilities in its development server. Renovate proposes only its minor and patch updates,
+  because VitePress 1.6.4 doesn't build with Vite 8. Remove that rule from `renovate.json` once the
+  website uses a VitePress version that supports a newer Vite.
 
 ## Backfilling Older Docs Versions
 
