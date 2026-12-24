@@ -21,7 +21,7 @@ const mavenLibrary = `<dependency>
 
 <template>
   <div class="wrap hero">
-    <h1>Write one test.<br>Run every combination.</h1>
+    <h1>Write one test.<br>Run the gamut.</h1>
     <p>
       Say which values each parameter can take, right on the parameter. JUnit Jupiter runs the test with
       every combination of them, so there’s no provider method to write.
