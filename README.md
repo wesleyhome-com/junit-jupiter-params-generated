@@ -1,8 +1,10 @@
-# JUnit Jupiter Parameterized Test Extension
+# TestGamut
 
-This project extends JUnit Jupiter parameterized tests with generated parameter values for numbers, date/time types, strings, booleans, and enums.
+TestGamut extends JUnit Jupiter parameterized tests with generated parameter values for numbers, date/time types, strings, booleans, and enums.
 
 It is designed to reduce `@MethodSource` boilerplate while preserving type safety and adding compile-time validation for supported annotations.
+
+TestGamut's artifact is `com.wesleyhome.test:junit-jupiter-params-generated`.
 
 ## Installation
 
@@ -108,12 +110,12 @@ Maven. Without that mark, the processor didn't run: the test itself fails with t
 | Maven | `test` scope for the extension | 3.9.11, and the CI runner's |
 | ksp-maven-plugin, for the annotation processor in Maven | 0.5.0 | 0.5.0, run by hand on Maven 3.9.11 and 3.10.3, with Kotlin 2.2.21, 2.3.21, 2.4.21 and 2.5.0 |
 
-The library is compiled by Kotlin 2.4 for Kotlin 2.2, Spring Boot 4.0's: its classes carry Kotlin
+TestGamut is compiled by Kotlin 2.4 for Kotlin 2.2, Spring Boot 4.0's: its classes carry Kotlin
 2.2 metadata, which compilers from 2.2 on read. The extension asks for the `kotlin-stdlib` and
 `kotlin-reflect` of the Kotlin it's compiled with, 2.4.21, at run time:
 
 - In a Spring Boot 4.0 or 4.1 project, Boot's dependency management sets them to its own Kotlin
-  version, 2.2.21 or 2.3.21, and the library runs on it.
+  version, 2.2.21 or 2.3.21, and TestGamut runs on it.
 - In a Gradle project on Kotlin 2.2 or 2.3 without it, they stay off the compile classpath: your
   code compiles against your own `kotlin-stdlib`, and your tests run on 2.4.21's. A newer standard
   library runs code compiled for an older one.
@@ -215,7 +217,7 @@ partway through the range, which is found when the values are created.
 
 ## Parameter Combinations
 
-When multiple parameters are generated, the extension uses a **Cartesian product**.
+When multiple parameters are generated, TestGamut uses a **Cartesian product**.
 
 Invocation count:
 
@@ -891,7 +893,7 @@ Practical guidance:
 ## Parallel Execution
 
 Generated tests run under JUnit's own
-[parallel execution](https://docs.junit.org/current/writing-tests/parallel-execution.html). The library needs no
+[parallel execution](https://docs.junit.org/current/writing-tests/parallel-execution.html). TestGamut needs no
 settings for it:
 
 ```properties
@@ -942,7 +944,7 @@ junit.jupiter.execution.parallel.config.fixed.parallelism=64
 
 Tests that keep a processor busy gain nothing from more threads than processors.
 
-JUnit has no setting to run tests on virtual threads, as of 6.1.3, and this library can't add one, because JUnit's
+JUnit has no setting to run tests on virtual threads, as of 6.1.3, and TestGamut can't add one, because JUnit's
 engine schedules the invocations. JUnit [decided against it for now](https://github.com/junit-team/junit-framework/issues/3442),
 and may look at it again once it requires Java 21 or later.
 
@@ -956,7 +958,7 @@ and may look at it again once it requires Java 21 or later.
 | Compile-time validation | Limited by default | Supported via optional annotation processor |
 
 When a type needs a function, `@ValuesFrom` supplies one parameter's values rather than whole rows
-of arguments. The library still combines them, so a function listing three ranges gives every pair
+of arguments. TestGamut still combines them, so a function listing three ranges gives every pair
 of ranges without writing the pairs out.
 
 ### `@CsvSource` vs Generated Parameters

@@ -31,6 +31,7 @@ const mavenLibrary = `<dependency>
       <a class="primary" href="#install" target="_self">Add it to your build</a>
       <span class="needs">Java 17+, Kotlin 2.2+, JUnit 6.0.3+</span>
     </div>
+    <p class="artifact">TestGamut’s artifact is <code>com.wesleyhome.test:junit-jupiter-params-generated</code>.</p>
   </div>
 
   <div class="wrap"><Demo /></div>

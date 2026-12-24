@@ -96,8 +96,8 @@ mavenPublishing {
     publishToMavenCentral(automaticRelease = true)
     signAllPublications()
     pom {
-        name.set("Generated JUnit Jupiter Parameters")
-        description.set("Library to help generate test parameter permutations for parameterized tests in JUnit.")
+        name.set("TestGamut")
+        description.set("TestGamut generates parameter values for JUnit Jupiter tests and runs each test with every combination of them.")
         url.set("https://junit-params.wesleyhome.com/")
         scm {
             connection.set("scm:git:https://github.com/justin-wesley/junit-jupiter-params-generated.git")

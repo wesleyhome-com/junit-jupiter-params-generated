@@ -1,5 +1,5 @@
 ---
 layout: home
-title: Generated parameters for JUnit Jupiter
+title: 'TestGamut: generated parameters for JUnit Jupiter'
 titleTemplate: false
 ---

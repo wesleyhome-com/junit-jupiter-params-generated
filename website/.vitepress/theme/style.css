@@ -41,6 +41,7 @@ header nav a:hover { text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; margin-top: 28px; }
 .primary { background: var(--ink); color: var(--bg); text-decoration: none; font-weight: 600; padding: 11px 20px; border-radius: 9px; }
 .needs { color: var(--soft); font-size: 16px; }
+.hero .artifact { font-size: 16px; max-width: none; }
 
 .demo { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); }

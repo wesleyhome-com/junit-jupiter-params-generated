@@ -2,7 +2,10 @@
 
 ## Purpose
 
-This repository provides `junit-jupiter-params-generated`, a JUnit Jupiter extension for generated parameterized test data with optional compile-time validation.
+This repository provides TestGamut, a JUnit Jupiter extension for generated parameterized test data with optional compile-time validation.
+
+TestGamut's artifact is `com.wesleyhome.test:junit-jupiter-params-generated`. The repository, its Gradle
+projects and its packages keep their earlier names too.
 
 ## Prerequisites
 
@@ -392,12 +395,12 @@ The `floor-versions` job of the same workflows runs `./gradlew check -PkotlinRun
 -PjunitVersion=6.0.3`, every test on the oldest Kotlin runtime and JUnit supported. It runs beside
 `build` rather than in it, so `build` is no slower.
 
-Renovate leaves `consumer-tests` alone: its versions are the oldest this library supports, and
+Renovate leaves `consumer-tests` alone: its versions are the oldest TestGamut supports, and
 raising them would stop testing those. Raise them only when a major release raises the minimums.
 
 ## JUnit Versions
 
-The library supports JUnit 6 from 6.0.3 on. The tests run on:
+TestGamut supports JUnit 6 from 6.0.3 on. The tests run on:
 
 - **the version catalog's JUnit,** in every build;
 - **6.0.3, the oldest supported,** in the `floor-versions` job of pull request and `main` builds;
@@ -495,7 +498,7 @@ grep -oE "[0-9]+M->[0-9]+M\([0-9]+M\)" gc.log | sed -E 's/.*->([0-9]+)M\(.*/\1/'
 ```
 
 A monotonic climb is retention. Run the baseline the same way before concluding the retention is
-this library's - it mostly is not. `org.junit.platform.launcher.TestPlan` holds a `TestIdentifier`
+TestGamut's - it mostly is not. `org.junit.platform.launcher.TestPlan` holds a `TestIdentifier`
 per invocation for the life of the run, roughly 900 bytes each, and every engine pays it.
 
 ### For a throughput question, profile rather than guess
@@ -762,7 +765,7 @@ Links to the API docs, such as `/latest/`, open only on the published site.
 - **It names only a release whose API docs are on the site.** During a release, `main`'s build can
   publish before the tag's. The landing page then stays on the previous version until the tag's docs
   are published, whichever of the two runs last.
-- **The demo runs the library's own rules in JavaScript.** `lib/demo.mjs` repeats the generation order
+- **The demo runs TestGamut's own rules in JavaScript.** `lib/demo.mjs` repeats the generation order
   and the pairwise selection. If either changes in the library, change it there too;
   `test/demo.test.mjs` lists the invocations that 4.1.4 ran.
 - **`package.json` overrides Vite** with a newer version than VitePress 1 asks for, because Vite 5 has
