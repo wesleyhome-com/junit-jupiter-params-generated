@@ -18,6 +18,8 @@ site's landing page shows them, or the bold titles of the version's first four e
   Maven, and `/releases/` lists this changelog's versions. The API docs stay at `/latest/`,
   `/v/<version>/` and `/snapshot/`. The latest ones were also directly under `/`; links to those pages
   lead to `/latest/`.
+- **Renovate no longer proposes major Vite updates for the website** (#261). VitePress 1.6.4 doesn't
+  build with Vite 8. Minor and patch updates still arrive with the other routine ones.
 
 ## [4.1.4] - 2026-12-23
 

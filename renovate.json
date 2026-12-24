@@ -41,6 +41,19 @@
         "consumer-tests/**"
       ],
       "enabled": false
+    },
+    {
+      "description": "The website's build fails on Vite 8: VitePress 1.6.4 calls transformWithEsbuild, which Vite 8 no longer provides on its own. Remove this rule once the website uses a VitePress version that supports a newer Vite",
+      "matchFileNames": [
+        "website/package.json"
+      ],
+      "matchPackageNames": [
+        "vite"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
     }
   ]
 }
