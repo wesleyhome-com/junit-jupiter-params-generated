@@ -69,6 +69,14 @@ class InterfaceBridgeTest {
         assertRan(AnyBoxFixture::class, "default AnyBox(value=a)", "defaultImpls AnyBox(value=a)", besides = "AnyBoxFixture.fromDefault-")
     }
 
+    /** The body would get a box in a box where the value class compiles to `Object`, and the test would still pass. */
+    @Test
+    fun testATestBoundToATypeParameterOfAValueClassReceivesIt() {
+        assertRan(BoundedBoxFixture::class, "default Box(value=a)", "defaultImpls Box(value=a)", besides = "BoundedBox.fromDefault-")
+        assertRan(BoundedWeightFixture::class, "default Weight(grams=1)", "defaultImpls Weight(grams=1)", besides = "BoundedWeight.fromDefault-")
+        assertRan(NullableBoundFixture::class, "defaultImpls Weight(grams=1)")
+    }
+
     /** The class's method has the interface's signature, so Kotlin reflection describes it and nothing changes. */
     @Test
     fun testATestBoundToTheTypeParametersUpperBoundRunsAsBefore() {
@@ -334,6 +342,38 @@ class InterfaceBridgeTest {
     class AnyBoxFixture : DefaultContract<AnyBox>, DefaultImplsContract<AnyBox> {
         companion object {
             fun values() = listOf(AnyBox("a"))
+        }
+    }
+
+    @JvmInline
+    value class Box<T>(val value: T)
+
+    abstract class BoundedBox<B : Box<String>, P : B> : DefaultContract<P>, DefaultImplsContract<P>
+
+    class BoundedBoxFixture : BoundedBox<Box<String>, Box<String>>() {
+        companion object {
+            fun values() = listOf(Box("a"))
+        }
+    }
+
+    interface Sized
+
+    @JvmInline
+    value class Weight(val grams: Long) : Sized
+
+    abstract class BoundedWeight<P> : DefaultContract<P>, DefaultImplsContract<P> where P : Sized, P : Weight
+
+    class BoundedWeightFixture : BoundedWeight<Weight>() {
+        companion object {
+            fun values() = listOf(Weight(1))
+        }
+    }
+
+    abstract class NullableBound<P : Weight> : DefaultImplsContract<P?>
+
+    class NullableBoundFixture : NullableBound<Weight>() {
+        companion object {
+            fun values() = listOf(Weight(1))
         }
     }
 

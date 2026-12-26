@@ -23,8 +23,8 @@ internal class GeneratedParametersTemplate(
      * suspending one.
      */
     private val unboxing: Array<Array<ValueClassShape>>? =
-        (testMethod.kotlinValueParameters() ?: testMethod.bridgedParameters())?.let { parameters ->
-            Array(parameters.size) { index -> unboxedLayers(parameters[index].type, testMethod.parameterTypes[index]) }
+        (testMethod.kotlinValueParameters()?.map { it.type } ?: testMethod.bridgedParameterTypes())?.let { types ->
+            Array(types.size) { index -> unboxedLayers(types[index], testMethod.parameterTypes[index]) }
         }
 
     /** Read now rather than when JUnit fails, so a failure to read it can't hide JUnit's. */

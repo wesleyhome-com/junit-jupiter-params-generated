@@ -7,7 +7,8 @@ import org.junit.platform.commons.support.HierarchyTraversalMode
 import org.junit.platform.commons.support.ReflectionSupport
 import java.lang.reflect.Method
 import kotlin.reflect.KFunction
-import kotlin.reflect.KParameter
+import kotlin.reflect.KType
+import kotlin.reflect.KTypeParameter
 import kotlin.reflect.full.allSuperclasses
 import kotlin.reflect.full.declaredFunctions
 import kotlin.reflect.full.functions
@@ -45,13 +46,20 @@ internal fun discovers(testClass: Class<*>, declaration: Method): Boolean =
         HierarchyTraversalMode.TOP_DOWN
     )
 
-/** A bridge's parameters, with the types its class binds them to, or null for any other method. */
-internal fun Method.bridgedParameters(): List<KParameter>? =
+/** A bridge's parameter types, as its class binds them, or null for any other method. */
+internal fun Method.bridgedParameterTypes(): List<KType>? =
     if (isInterfaceBridge()) {
         declaringClass.kotlin.functions.single { it.mayBeBridgedBy(this) }.parameters.drop(1)
+            .map { it.type.orValueClassBound() }
     } else {
         null
     }
+
+/** A type parameter bounded by a value class compiles to what the value class does. */
+private fun KType.orValueClassBound(): KType =
+    (classifier as? KTypeParameter)?.upperBounds.orEmpty()
+        .map { it.orValueClassBound() }
+        .firstOrNull { ValueClassShape.of(it) != null } ?: this
 
 /** The overloads `@JvmOverloads` adds aren't described either, but they aren't bridges. */
 private fun Method.isInterfaceBridge(): Boolean = isBridge && kotlinFunction == null
