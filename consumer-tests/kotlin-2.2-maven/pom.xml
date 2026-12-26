@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   A Kotlin 2.2 Maven project's test setup, using the library this repository publishes, with the
-  same test as consumer-tests/kotlin-2.2. .github/scripts/consumer-smoke-test.sh runs it against
+  same tests as consumer-tests/kotlin-2.2. .github/scripts/consumer-smoke-test.sh runs it against
   this build's output, which it installs into the local repository Maven is given.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"

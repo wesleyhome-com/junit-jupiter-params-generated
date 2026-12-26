@@ -27,7 +27,11 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
             val testMethod = context.requiredTestMethod
             val declaration = testMethod.declaringTest(context.requiredTestClass)
             if (declaration != testMethod && discovers(context.requiredTestClass, declaration)) {
-                Assumptions.abort<Unit>("[$testMethod] is a bridge Kotlin adds. JUnit runs the test as [$declaration].")
+                // Not an empty container, which Gradle reports as passed, nor a disabled one, whose reason it drops.
+                Assumptions.abort<Unit>(
+                    "JUnit runs this test as [$declaration]. [$testMethod] is skipped, because it's only a bridge " +
+                        "Kotlin adds to call that method."
+                )
             }
             val kFunction = declaration.kotlinFunction ?: throw PreconditionViolationException(
                 "@GeneratedParametersTest can't run [$testMethod]: Kotlin reflection doesn't " +

@@ -360,9 +360,9 @@ own, so they don't take other tests with them, and their tests are skipped on a 
 2.4.
 
 `consumer-tests/kotlin-2.2` is a separate Gradle build: a project's test setup, compiled by Kotlin
-2.2.21. It runs a generated test with a filter, `@ValuesFrom` and a value class, and the annotation
-processor under KSP 2.2.21-2.0.4, the oldest KSP it supports. The processor's own tests, and
-`examples`, run the KSP it's compiled against, from the version catalog.
+2.2.21. It runs a generated test with a filter, `@ValuesFrom` and a value class, a test inherited from
+a generic interface, and the annotation processor under KSP 2.2.21-2.0.4, the oldest KSP it supports.
+The processor's own tests, and `examples`, run the KSP it's compiled against, from the version catalog.
 `.github/scripts/consumer-smoke-test.sh` publishes the three modules with `publishToMavenLocal` into
 `build/consumer-repository` (through `-Dmaven.repo.local`, so `~/.m2` is untouched), then builds and
 tests that project against them twice, with this repository's Gradle wrapper:
@@ -374,7 +374,7 @@ tests that project against them twice, with this repository's Gradle wrapper:
 
 The test checks it ran on the versions expected. The project resolves `com.wesleyhome.test` from
 that repository only, so it can't pick up a published release. When Maven is installed, the script
-then runs the same test in `consumer-tests/kotlin-2.2-maven`, a Kotlin 2.2.21 Maven project that
+then runs the same tests in `consumer-tests/kotlin-2.2-maven`, a Kotlin 2.2.21 Maven project that
 declares its own `kotlin-reflect`, without the annotation processor, because KSP has no Maven plugin
 of its own. CI's runners have Maven, and in CI the script fails without it. The script also fails:
 

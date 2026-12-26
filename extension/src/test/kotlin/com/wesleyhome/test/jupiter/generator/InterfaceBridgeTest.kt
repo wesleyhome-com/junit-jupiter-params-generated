@@ -83,8 +83,9 @@ class InterfaceBridgeTest {
         assertThat(run.bodies).isEmpty()
         assertThat(run.passed).isEmpty()
         assertThat(run.aborted).containsExactly(
-            "[public void $OWNER\$IntFixture.fromDefault(int)] is a bridge Kotlin adds. JUnit runs the test as " +
-                "[public default void $OWNER\$DefaultContract.fromDefault(java.lang.Object)]."
+            "JUnit runs this test as [public default void $OWNER\$DefaultContract.fromDefault(java.lang.Object)]. " +
+                "[public void $OWNER\$IntFixture.fromDefault(int)] is skipped, because it's only a bridge Kotlin " +
+                "adds to call that method."
         )
     }
 
@@ -190,7 +191,7 @@ class InterfaceBridgeTest {
         assertThat(run.failures, fixture.simpleName).isEmpty()
         assertThat(run.bodies, fixture.simpleName).isEqualTo(names.toList())
         assertThat(run.passed, fixture.simpleName).isEqualTo(names.toList())
-        assertThat(run.aborted.all { "$OWNER\$${besides}" in it.substringBefore("] is a bridge") }, "${run.aborted}").isEqualTo(true)
+        assertThat(run.aborted.all { "$OWNER\$$besides" in it.substringAfter("]. [") }, "${run.aborted}").isEqualTo(true)
         assertThat(run.aborted.isEmpty(), "${run.aborted}").isEqualTo(besides == null)
     }
 
@@ -213,9 +214,9 @@ class InterfaceBridgeTest {
 
         /** Sorted, like the rest, because the order of methods isn't what's tested. */
         val bodies: List<String> = Bodies.drain().sorted()
-        val passed = events.succeeded().filter { it.testDescriptor.isTest }.map { it.testDescriptor.displayName }.sorted()
-        val failures = events.failed().map(::messageOf).toList()
-        val aborted = events.aborted().map(::messageOf).toList()
+        val passed = events.succeeded().list().filter { it.testDescriptor.isTest }.map { it.testDescriptor.displayName }.sorted()
+        val failures = events.failed().list().map(::messageOf)
+        val aborted = events.aborted().list().map(::messageOf)
 
         private fun messageOf(event: Event): String =
             event.getRequiredPayload(TestExecutionResult::class.java).throwable.get().message!!

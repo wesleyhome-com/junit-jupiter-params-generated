@@ -18,6 +18,28 @@ site's landing page shows them, or the bold titles of the version's first four e
   annotations and configuration parameters stay as they are. The docs site, the README, the API docs'
   title and the published POMs' names and descriptions use the new name.
 
+### Fixed
+
+- **A test inherited from a generic Kotlin interface runs, instead of failing with a message about
+  `@JvmOverloads`** (#210). For `class NameTest : Contract<String>`, where `interface Contract<T>`
+  declares the test `fun f(@StringSource(["a", "b"]) value: T)`, Kotlin adds a method `f(String)` to the
+  class that calls the interface's. JUnit takes it for a test, and it always failed with `Kotlin
+  reflection doesn't describe it ... Remove @JvmOverloads from the test`. What it does now depends on
+  what else there is:
+  - **JUnit finds only the added method,** as for `String`, `Int?`, an enum or a list, and for every type
+    if the interface is compiled with `-jvm-default=disable`, the default before Kotlin 2.2. The test
+    never ran. It now runs, with the names and values the interface gives it and the class's filters. A
+    test that runs for the first time can fail for reasons of its own.
+  - **JUnit finds the interface's method too,** as for `Int` and other primitives, and value classes. The
+    test ran, and runs as before. The added method, such as `f(int)`, failed beside it, and is now
+    skipped. Gradle and IntelliJ list it as skipped, with the method that runs the test as the reason.
+  - **The test is declared more than once** in the class, its superclasses and its interfaces, such as by
+    an override or an overload with as many parameters. The added method still fails, since it isn't clear
+    which one it stands for, but the message now names the declarations and what to do: give them
+    different names, or compile with `-jvm-default=no-compatibility`, which adds no such methods.
+
+  Nothing changes for tests that passed, or for the overloads that `@JvmOverloads` adds.
+
 ### Build and docs
 
 - **The docs site has a landing page and release notes** (#257). https://junit-params.wesleyhome.com/
