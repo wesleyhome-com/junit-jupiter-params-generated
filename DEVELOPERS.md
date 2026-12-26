@@ -2,7 +2,10 @@
 
 ## Purpose
 
-This repository provides `junit-jupiter-params-generated`, a JUnit Jupiter extension for generated parameterized test data with optional compile-time validation.
+This repository provides TestGamut, a JUnit Jupiter extension for generated parameterized test data with optional compile-time validation.
+
+TestGamut's artifact is `com.wesleyhome.test:junit-jupiter-params-generated`. The repository, its Gradle
+projects and its packages keep their earlier names too.
 
 ## Prerequisites
 
@@ -15,7 +18,7 @@ This repository provides `junit-jupiter-params-generated`, a JUnit Jupiter exten
 - `extension`: Core runtime extension, annotations, parameter generation, providers.
 - `validation`: Shared validation logic used by runtime and processor.
 - `annotation-processor`: KSP-based compile-time checks.
-- `examples`: Usage examples and sample wiring.
+- `examples`: The examples the generated docs show, as tests (see [Examples](#examples)).
 - `buildSrc`: Shared Gradle convention plugins.
 - `consumer-tests`: Separate Gradle builds that use the published library as a project would (see
   [Kotlin Versions](#kotlin-versions)). They aren't part of the main build.
@@ -62,6 +65,30 @@ Run from repository root.
 - Prefer behavior-focused tests around tuple generation and invocation output.
 - Cover both Kotlin and Java interop paths for API-facing features.
 - For deterministic behavior claims, add explicit repeatability assertions.
+- In `extension`, end a test class's name in `Test`: the `test` task runs no other class. Nest a
+  fixture, which only a test runs, in that test, or name it `*Fixture`. `TestClassNamesTest` fails on
+  any other class with tests.
+
+### Examples
+
+The classes in `examples/src/test/kotlin` are both the samples in the generated docs and tests. The
+annotation processor checks them, and `./gradlew check`, and so `build`, runs them.
+
+- **Add one** as a `@GeneratedParametersTest` function of a top-level class, with a comment that
+  says how many tests it generates, as in `This will generate 10 tests with ...`.
+- **`checkExamples`,** part of `check`, compares that number with the tests that passed, for every
+  function of those classes. An example that never ran, because its annotation is missing or the
+  `test` task leaves its class out, passed none and fails the build. So does a top-level function,
+  which JUnit never runs. Put a function that isn't an example in a companion object, a nested class
+  or an `object`.
+- **Show one** in an annotation's KDoc with `@sample examples.<class>`. Dokka shows only a
+  function's body, which for a test would leave out its annotated parameters, so `dokkaSamples`
+  gives Dokka a copy in which each `class Name {` is `fun Name() {`, and the docs show everything in
+  the class. A class declared any other way, such as `internal class Name {`, isn't converted.
+- **`./gradlew dokkaGenerate`,** which CI runs after `build`, fails on any Dokka warning in the
+  `extension` module's HTML docs (`failOnWarning`), such as `Unable to resolve a @sample link` for a
+  class that's misspelled or wasn't converted. A package list Dokka can't download isn't a warning
+  and doesn't fail it. A download cut off midway does, with or without `failOnWarning`.
 
 ## Coverage Gate
 
@@ -74,14 +101,14 @@ those modules sets a minimum line and branch coverage for the module as a whole,
 Rule violated for bundle annotation-processor: branches covered ratio is 0.66, but expected minimum is 0.67
 ```
 
-The minimums started at the coverage when the gate was added, rounded down to the percent (a
-percent lower in the two small modules), so coverage can stay where it is or rise:
+The minimums are the coverage when they were last raised, rounded down to the percent (a percent
+lower in the two small modules), so coverage can stay where it is or rise:
 
 | Module                 | Lines | Branches | Headroom                                      |
 |------------------------|-------|----------|-----------------------------------------------|
-| `extension`            | 0.98  | 0.92     | only the rounding                             |
-| `validation`           | 0.93  | 0.83     | a percent lower: about 2 lines and 1 branch   |
-| `annotation-processor` | 0.86  | 0.67     | a percent lower: about 2 lines and 2 branches |
+| `extension`            | 0.99  | 0.96     | only the rounding                             |
+| `validation`           | 0.97  | 0.97     | a percent lower: about 3 lines and 2 branches |
+| `annotation-processor` | 0.98  | 0.89     | a percent lower: about 4 lines and 5 branches |
 
 `validation` and `annotation-processor` are small enough that a single uncovered line or branch
 moves their coverage by half a percent or more, so they keep a percent of headroom.
@@ -103,7 +130,7 @@ their own, and the gate judges that pull request like any other.
 
 `validation` has no tests of its own. Its report and gate read the JaCoCo data from the
 `extension` and `annotation-processor` tests, so checking it runs those tests. `examples` has no
-gate: its samples are compiled, and checked by the annotation processor, but never run.
+gate: it holds only tests, and [their own check](#examples).
 
 The JaCoCo agent only instruments `com.wesleyhome.*` classes. Instrumenting everything also
 instruments the Kotlin compiler that the annotation processor's tests run, which slowed them by
@@ -151,13 +178,19 @@ every test goes through, and turned a one-minute run into twenty.
   `annotation-processor`, each against its own tests, and skips a module that has none of the
   classes. `validation` has no tests of its own, so its classes are mutated in both, and the summary
   counts a mutant as killed if either module's tests kill it.
-- **Tests.** PIT first runs every `*Test` class of the module once, to find the tests that cover
-  each line, then runs only those tests against each mutant. `-PpitTests` limits that first run to
-  some test classes, such as
+- **Tests.** PIT first runs every `*Test` class of the module once, in whatever package, to find the
+  tests that cover each line, then runs only those tests against each mutant. `-PpitTests` limits
+  that first run to some test classes, such as
   `-PpitTests=com.wesleyhome.test.jupiter.generator.ArgumentParametersTest`.
   That's quicker for a first look while writing a test, but a mutant that only another test class
   kills then shows as surviving or not covered: with `ArgumentParametersTest` alone, 10 of
   `ArgumentParameters`' 26 mutants did. Leave it out of a review's run.
+- **Threads.** PIT tests the mutants in JVMs of its own, its minions, up to four at once. In
+  `annotation-processor`, whose tests run the Kotlin compiler, a minion takes 2 to 3 GB, so one for
+  most of the processors can need more memory than the machine has. `-PpitThreads=8` raises the
+  limit where there's room for it, and `-PpitThreads=2` leaves more of the machine free. PIT gives
+  each class's mutants to one minion, so the limit makes no difference to a run on a single class
+  without nested classes.
 - **Reports.** Each module's reports go to `<module>/build/reports/pitest`: `index.html`, which
   marks each mutant in the source, and `mutations.xml` and `mutations.csv` for scripts. Before it
   starts, a run deletes every module's previous report, so a module it skips or doesn't reach has
@@ -167,9 +200,9 @@ every test goes through, and turned a one-minute run into twenty.
   to `test`. The tests that run fixtures through `EngineTestKit` work under it, and the minions get
   the `test` task's system properties.
 
-**Run time.** Measured on a 20-thread machine, with the classes already compiled. In each module
-that has some of the classes, PIT first spends 15 to 18 seconds running the tests to find what
-covers each line, then tests each class's mutants in a JVM of its own, several at once.
+**Run time.** Measured on a 20-thread machine, with the classes already compiled and up to 13
+minions at once, before the default was four. In each module that has some of the classes, PIT first
+spends 15 to 18 seconds running the tests to find what covers each line, then tests the mutants.
 
 | Classes                                                         | Mutants |       Time |
 |-----------------------------------------------------------------|--------:|-----------:|
@@ -178,7 +211,11 @@ covers each line, then tests each class's mutants in a JVM of its own, several a
 | `ArgumentParameters`                                            |      26 | 1 min 24 s |
 | `ArgumentParameters`, with `-PpitTests=…ArgumentParametersTest` |      26 |       21 s |
 | `GeneratedParametersTestExtension`                              |      74 | 3 min 42 s |
-| `ValuesFromValidator` (`annotation-processor`)                  |     105 | 3 min 46 s |
+| `ValuesFromValidator` (`annotation-processor`), before #227     |     105 | 3 min 46 s |
+
+The last row was measured before the minions got a [larger code cache](#memory-errors). The class
+has 125 mutants now, and they took 5 min 25 s with it, on a busy machine with up to four minions at
+once.
 
 A class that every test goes through, such as the extension's entry point, takes longest: each of
 its mutants that survives runs every test that covers it, 31,644 test runs in all for that one. A
@@ -187,8 +224,8 @@ mutant that times out or runs out of memory costs more than one a test kills.
 ### Reading the Summary
 
 `pitest-summary.sh` reads every module's `mutations.xml` (or the reports or directories it's given)
-and prints the counts, then a line for each mutant that survived and each that no test covers, by
-class and line. For `ParametersGenerator.kt`:
+and prints the counts, then a line for each mutant that survived, each that ended in a memory error
+and each that no test covers, by class and line. For `ParametersGenerator.kt`:
 
 ```
 PIT: 44 mutants, 42 killed, 0 survived, 1 no coverage, 0 timed out, 1 uncaught removal of Kotlin compiler checks not listed
@@ -197,15 +234,40 @@ NO_COVERAGE com.wesleyhome.test.jupiter.generator.ParametersGenerator.parameters
 
 - **killed:** a test failed with the mutant in place.
 - **timed out:** the tests ran far longer than without it, usually because it made a loop endless.
-  PIT counts it as detected, as it does a `memory error` or a `run error`.
+  PIT counts it as detected, as it does a `run error`.
+- **memory error:** the JVM that ran the tests came close to a memory limit and stopped. PIT counts
+  it as detected too, but no test failed (see [Memory Errors](#memory-errors)).
 - **survived:** every test that covers the line passed.
 - **no coverage:** no test runs the line.
-- Other statuses, such as `memory error`, are counted at the end of the first line when there are
-  any, followed by the surviving [Kotlin compiler checks](#kotlin) it doesn't list.
+- Memory errors, and other statuses such as `run error`, are counted at the end of the first line
+  when there are any, followed by the surviving [Kotlin compiler checks](#kotlin) it doesn't list.
 
 Paste the summary into the review with a verdict for each line: a missing test, or an equivalent
-mutant and why. `bash .github/scripts/test/pitest-summary-test.sh` tests the script; pull request
-and `main` builds run it with the release scripts' tests.
+mutant and why. Deal with memory errors first, since they can hide survivors.
+`bash .github/scripts/test/pitest-summary-test.sh` tests the script; pull request and `main` builds
+run it with the release scripts' tests.
+
+### Memory Errors
+
+A minion, the JVM that PIT tests mutants in, stops when one of its memory pools, such as the heap or
+a part of the code cache, is 90% full, and the mutant it was on becomes a memory error. That says
+nothing about the tests, although PIT's own totals count it as killed. Either:
+
+- **the mutant did it,** by making something grow without end, such as a loop that keeps adding to a
+  list. That's as good as a timeout; say so in the review.
+- **the tests did it,** and would have with any mutant. Assume this when the change couldn't use up
+  memory, such as a different return value, or when many mutants have one. The result can't be used:
+  raise the limit in `buildlogic.mutation-conventions` and run it again.
+
+PIT logs only `Minion exited abnormally due to MEMORY_ERROR`. To see which pool fills up, find a
+`MutationTestMinion` with `jcmd -l` during the run, then use `jcmd <pid> Compiler.codecache` and
+`jcmd <pid> GC.heap_info`.
+
+The minions get a 512 MB code cache because `annotation-processor`'s tests run the Kotlin compiler,
+and `pitest-junit5-plugin` runs a mutant's test classes once in each new minion before it tests
+anything. With the JVM's default of 240 MB, that alone was enough: every mutant of
+`ValuesFromValidator` that a test covers ended in a memory error, and PIT reported them all as
+killed.
 
 ### A Real Survivor or an Equivalent Mutant
 
@@ -259,9 +321,17 @@ checks' lines, one of them a mutant no test covers.
 
 ### What PIT Doesn't Do
 
-PIT's mutants are local: one instruction at a time. Reviewers still make the design-level
-mutations by hand, the ones PIT can't express: the order a lookup tries places in, the scope it
-searches, a message's wording, the order checks run in, a different but plausible algorithm.
+A review's mutation testing is PIT alone: reviewers don't make mutants of their own by hand. PIT's
+mutants are local, one instruction at a time, so a run without survivors doesn't show that:
+
+- the design is right: the order a lookup tries places in, the scope it searches, the order checks
+  run in, or the choice of algorithm;
+- a message says what it should;
+- nothing is missing, such as a case the code never handles, since there's no line to mutate;
+- the change breaks nothing for users: a test changed along with the code passes either way.
+
+A review covers those by reading the code and by comparing its behavior with `main`'s, such as the
+invocations, display names and messages the same test gives on both.
 
 ## Kotlin Versions
 
@@ -289,13 +359,12 @@ own, so they don't take other tests with them, and their tests are skipped on a 
 2.4.
 
 `consumer-tests/kotlin-2.2` is a separate Gradle build: a project's test setup, compiled by Kotlin
-2.2.21, with `-jvm-default=disable`, the default before 2.2. It runs a generated test with a filter,
-`@ValuesFrom` and a value class, a test inherited from a generic interface, and the annotation
-processor under KSP 2.2.21-2.0.4, the oldest KSP it supports. The processor's own tests run the KSP
-it's compiled against, from the version catalog. `.github/scripts/consumer-smoke-test.sh`
-publishes the three modules with `publishToMavenLocal` into `build/consumer-repository` (through
-`-Dmaven.repo.local`, so `~/.m2` is untouched), then builds and tests that project against them
-twice, with this repository's Gradle wrapper:
+2.2.21. It runs a generated test with a filter, `@ValuesFrom` and a value class, and the annotation
+processor under KSP 2.2.21-2.0.4, the oldest KSP it supports. The processor's own tests, and
+`examples`, run the KSP it's compiled against, from the version catalog.
+`.github/scripts/consumer-smoke-test.sh` publishes the three modules with `publishToMavenLocal` into
+`build/consumer-repository` (through `-Dmaven.repo.local`, so `~/.m2` is untouched), then builds and
+tests that project against them twice, with this repository's Gradle wrapper:
 
 - with Spring Boot 4.0.9's dependency management, so it runs on JUnit 6.0.3 and `kotlin-stdlib`
   and `kotlin-reflect` 2.2.21;
@@ -304,9 +373,9 @@ twice, with this repository's Gradle wrapper:
 
 The test checks it ran on the versions expected. The project resolves `com.wesleyhome.test` from
 that repository only, so it can't pick up a published release. When Maven is installed, the script
-then runs the same tests in `consumer-tests/kotlin-2.2-maven`, a Kotlin 2.2.21 Maven project that
-declares its own `kotlin-reflect`, without the annotation processor, which KSP doesn't support in
-Maven. CI's runners have Maven, and in CI the script fails without it. The script also fails:
+then runs the same test in `consumer-tests/kotlin-2.2-maven`, a Kotlin 2.2.21 Maven project that
+declares its own `kotlin-reflect`, without the annotation processor, because KSP has no Maven plugin
+of its own. CI's runners have Maven, and in CI the script fails without it. The script also fails:
 
 - unless the published POMs and module metadata ask for the catalog Kotlin's `kotlin-stdlib` and
   `kotlin-reflect` and nothing else;
@@ -326,8 +395,40 @@ The `floor-versions` job of the same workflows runs `./gradlew check -PkotlinRun
 -PjunitVersion=6.0.3`, every test on the oldest Kotlin runtime and JUnit supported. It runs beside
 `build` rather than in it, so `build` is no slower.
 
-Renovate leaves `consumer-tests` alone: its versions are the oldest this library supports, and
+Renovate leaves `consumer-tests` alone: its versions are the oldest TestGamut supports, and
 raising them would stop testing those. Raise them only when a major release raises the minimums.
+
+## JUnit Versions
+
+TestGamut supports JUnit 6 from 6.0.3 on. The tests run on:
+
+- **the version catalog's JUnit,** in every build;
+- **6.0.3, the oldest supported,** in the `floor-versions` job of pull request and `main` builds;
+- **the newest JUnit 6 release,** milestones and release candidates included, in
+  `upcoming-junit.yml`, every Monday. It isn't a pull request check, so a change in JUnit can't
+  block one.
+
+`JUnitVersionTest` fails if they run on any other version than the one asked for.
+
+`upcoming-junit.yml` runs `.github/scripts/upcoming-junit.sh pick`, which takes the newest version
+Maven Central lists for `org.junit:junit-bom` in the version catalog's major version. When that's
+the catalog's own version, the run passes without running the tests, and its summary says so. A
+listing that can't be fetched, or that lacks the catalog's version, fails the run.
+
+- **Start it by hand** with **Test the upcoming JUnit release** in the Actions tab, or on a branch
+  with `gh workflow run upcoming-junit.yml --ref <branch>`.
+- **When it fails,** GitHub notifies whoever last changed the workflow's schedule. The run's summary
+  lists the failed tests and tasks and the command that runs them locally, and its `test-reports`
+  artifact has the full reports. If `main`'s own build passes, open an issue for what has to change
+  here or in JUnit. The run doesn't open one itself: its token can only read the repository.
+- **If it stops running,** enable it again in the Actions tab. GitHub disables scheduled workflows
+  after 60 days without activity in the repository.
+
+`bash .github/scripts/test/upcoming-junit-test.sh` tests the script against a stub of `curl`, with
+no network; pull request and `main` builds run it with the other scripts' tests.
+
+Published code uses only JUnit's public API, never a class marked `@API(status = INTERNAL)`, such as
+those in `org.junit.platform.commons.util`: JUnit can change or remove one in any release.
 
 ## Measuring Generation Performance
 
@@ -397,7 +498,7 @@ grep -oE "[0-9]+M->[0-9]+M\([0-9]+M\)" gc.log | sed -E 's/.*->([0-9]+)M\(.*/\1/'
 ```
 
 A monotonic climb is retention. Run the baseline the same way before concluding the retention is
-this library's - it mostly is not. `org.junit.platform.launcher.TestPlan` holds a `TestIdentifier`
+TestGamut's - it mostly is not. `org.junit.platform.launcher.TestPlan` holds a `TestIdentifier`
 per invocation for the life of the run, roughly 900 bytes each, and every engine pays it.
 
 ### For a throughput question, profile rather than guess
@@ -414,14 +515,20 @@ Main release/publish behavior is driven by GitHub workflows under `.github/workf
 - `build-pr.yml`:
   - builds and tests every pull request to `main`, including the [coverage gate](#coverage-gate),
     the [Kotlin 2.2 projects](#kotlin-versions), the tests of the release scripts for
-    [versions](#running-a-release) and [milestones](#release-milestones), and the test of the
-    [mutation testing summary](#reading-the-summary); its `build` check is required to merge,
+    [versions](#running-a-release) and [milestones](#release-milestones), and the tests of the
+    [mutation testing summary](#reading-the-summary),
+    [upcoming JUnit version](#junit-versions) and
+    [site](#documentation-publishing-and-versioning) scripts, and the [website](#the-website), so an
+    entry in `CHANGELOG.md` that the site can't show fails here; its `build` check is required to merge,
   - reruns the tests on the oldest Kotlin runtime and JUnit supported, as the `floor-versions` check.
 - `build-main.yml`:
   - builds/tests, including the Kotlin 2.2 projects, and reruns the tests on the oldest Kotlin
     runtime and JUnit supported,
   - publishes SNAPSHOT artifacts when `version` ends with `-SNAPSHOT`,
   - generates docs and publishes them as the snapshot docs (see below).
+- `upcoming-junit.yml`:
+  - runs the tests on the newest JUnit release every week, or when started by hand (see
+    [JUnit Versions](#junit-versions)).
 - `release.yml`:
   - manual release workflow (`workflow_dispatch`),
   - works out the release and next versions, from `gradle.properties` unless they're typed, and
@@ -584,6 +691,17 @@ It fails a pull request that:
 
 Adding or removing a label re-runs the check.
 
+Before a release, you can add a **Highlights** section as the first one under `[Unreleased]`: one to
+four bullets, each a bold title and, if it needs one, a sentence. It leads the GitHub release notes,
+and the landing page of the docs site shows it under "New in <version>". Without it, the landing page
+shows the bold titles of the version's first four entries, so it's never needed to release:
+
+```markdown
+### Highlights
+
+- **Gradle: use `kspTest(...)`, not `ksp(...)`.** From KSP 2.3.10 on, `ksp` leaves out tests.
+```
+
 At release time the `releaseChangelog` task (in `build.gradle.kts`, run before the release build)
 renames `[Unreleased]` to `[<version>] - <date>`, starts a new empty `[Unreleased]` and updates the
 compare links. The release plugin's pre-tag commit includes the change, so the tag carries it. An
@@ -594,15 +712,20 @@ entries in a pull request and run it again.
 
 The site at https://junit-params.wesleyhome.com/ is laid out as:
 
-- `/v/<version>/`: docs for each release, published when its tag is pushed.
-- `/snapshot/`: docs for `main`, published on every push to `main`.
-- `/` and `/latest/`: copies of the newest GA release (a plain `X.Y.Z` version), or of the
-  snapshot until a GA release exists.
+- `/` and `/releases/`: the landing page and the release notes, built from `website/` and
+  `CHANGELOG.md` (see [The Website](#the-website)).
+- `/v/<version>/`: API docs for each release, published when its tag is pushed.
+- `/snapshot/`: API docs for `main`, published on every push to `main`.
+- `/latest/`: a copy of the newest GA release's API docs (a plain `X.Y.Z` version).
+- `/package-list`: a copy of `/latest/`'s, for other projects' Dokka builds that link to these docs by
+  the root.
+- `/404.html`: what GitHub Pages serves for an unknown address. The API docs used to be under `/` too,
+  so it opens the same address under `/latest/` if there's a page there.
 - `/versions.json`: what the version selector lists, newest release first and the snapshot last.
 
 GitHub Pages deploys a workflow artifact, which replaces the whole site, so the site is also stored
 on the `gh-pages` branch. Each publish starts from that branch, adds or replaces its own folder,
-recomputes `/`, `/latest/` and `versions.json`, writes the result back to `gh-pages`, and deploys it.
+recomputes everything else, writes the result back to `gh-pages`, and deploys it.
 Both workflows share the `pages-site` concurrency group so they never write the branch at once.
 GitHub keeps only one pending run per group, so if a snapshot publish replaces a queued release
 publish, re-run the release one as described below.
@@ -615,12 +738,47 @@ Supporting files:
 - `.github/scripts/store-pages-site.sh`
 - `dokka-assets/version-selector.js`
 
+`bash .github/scripts/test/build-pages-site-test.sh` tests `build-pages-site.sh` with a stub in place of
+the website; pull request and `main` builds run it.
+
+### The Website
+
+`website/` is a [VitePress](https://vitepress.dev) project with a theme of its own. It isn't part of the
+Gradle build, and only building the site needs Node.js, in the version `website/.node-version` gives:
+
+```shell
+cd website
+npm ci
+npm run dev      # http://localhost:5173, reloading as you edit
+npm test         # the changelog parser and the demo
+npm run build    # what CI runs
+```
+
+Links to the API docs, such as `/latest/`, open only on the published site.
+
+- **Nothing is written by hand for a release.** `lib/changelog.mjs` reads `CHANGELOG.md` for the
+  version, "New in <version>" and `/releases/`. It leaves out `[Unreleased]` but checks it, and fails
+  the build for a section or version heading it doesn't know.
+- **Both workflows build it from `main`,** never from the commit or tag whose API docs they publish.
+  Publishing an old version again, or a `main` build that finishes late, can't bring back an older
+  landing page. A correction to an old entry is published with the next push to `main`.
+- **It names only a release whose API docs are on the site.** During a release, `main`'s build can
+  publish before the tag's. The landing page then stays on the previous version until the tag's docs
+  are published, whichever of the two runs last.
+- **The demo runs TestGamut's own rules in JavaScript.** `lib/demo.mjs` repeats the generation order
+  and the pairwise selection. If either changes in the library, change it there too;
+  `test/demo.test.mjs` lists the invocations that 4.1.4 ran.
+- **`package.json` overrides Vite** with a newer version than VitePress 1 asks for, because Vite 5 has
+  known vulnerabilities in its development server. Renovate proposes only its minor and patch updates,
+  because VitePress 1.6.4 doesn't build with Vite 8. Remove that rule from `renovate.json` once the
+  website uses a VitePress version that supports a newer Vite.
+
 ## Backfilling Older Docs Versions
 
 To publish or republish a release's docs (example: `4.0.0`), run `Publish Versioned Docs`
 (`workflow_dispatch`) from `main` with `version=4.0.0`. It checks out that version's tag (`v4.0.0`,
 or `junit-jupiter-params-generated-<version>` for releases before 4.0.0), generates its docs, and
-publishes them under `/v/4.0.0/` without touching the other versions.
+publishes them under `/v/4.0.0/` without touching the other versions or the landing page.
 
 ## Notes and Known Gotchas
 

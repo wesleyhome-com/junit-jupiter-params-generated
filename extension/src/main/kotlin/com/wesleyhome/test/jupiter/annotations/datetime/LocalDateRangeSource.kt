@@ -10,7 +10,7 @@ import com.wesleyhome.test.jupiter.provider.datetime.LocalDateRangeDataProvider
  * move each date forward. The default [ascending] is true. [min] and [max] may be "MIN" or "MAX" for
  * `LocalDate.MIN` or `LocalDate.MAX`, in any format. The default [dateFormat] also accepts negative years, such as `-0500-03-15`.
  *
- * @sample examples.LocalDateRangeSource.example
+ * @sample examples.LocalDateRangeSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

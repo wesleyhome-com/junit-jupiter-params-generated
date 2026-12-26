@@ -19,8 +19,8 @@ import org.junit.jupiter.api.extension.ExtendWith
  * the whole product, and takes the pairs to cover from the combinations the filters accept. See
  * [GenerationStrategy].
  *
- * Worked versions of both, compiled and checked by the annotation processor, are `examples.Filtering`
- * and `examples.Pairwise` in the `examples` module; the README shows them in full.
+ * Worked versions of both, run in every build and checked by the annotation processor, are
+ * `examples.Filtering` and `examples.Pairwise` in the `examples` module.
  *
  * A parameter typed as a Kotlin value class takes its values from any source for the type it wraps,
  * so `@LongSource([0, 1]) amount: Money` runs with `Money(0)` and `Money(1)`. Each value goes through
@@ -28,8 +28,8 @@ import org.junit.jupiter.api.extension.ExtendWith
  * naming the parameter, the value and the reason. Filters declare the value class itself. See
  * `examples.ValueClasses`.
  *
- * @property name the display name given to each invocation. Supports the same placeholders as
- * `@ParameterizedTest`: `{index}` for the 1-based invocation number, `{arguments}` for the generated
+ * @property name the display name given to each invocation. Supports these placeholders, which
+ * `@ParameterizedTest` has too: `{index}` for the 1-based invocation number, `{arguments}` for the generated
  * values, `{argumentsWithNames}` for `name=value` pairs, `{displayName}` for the test method's own
  * display name, and `{0}`, `{1}` and so on for a single generated value by position. Only generated
  * parameters are listed; parameters resolved by other extensions are not. It must not be blank. An
@@ -60,7 +60,7 @@ annotation class GeneratedParametersTest(
 )
 
 /**
- * The default [GeneratedParametersTest.name], matching the default of `@ParameterizedTest` so that
- * IDEs and test reports read generated invocations the same way they read parameterized ones.
+ * The default [GeneratedParametersTest.name]: the invocation's number and its generated values, as in
+ * `[1] value=1`.
  */
 const val DEFAULT_DISPLAY_NAME: String = "[{index}] {argumentsWithNames}"

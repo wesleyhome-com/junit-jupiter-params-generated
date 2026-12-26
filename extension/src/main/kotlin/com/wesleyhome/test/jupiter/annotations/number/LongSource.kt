@@ -4,10 +4,10 @@ import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.provider.number.LongValueSourceDataProvider
 
 /**
- * Annotation to indicate that the annotated long parameter should be populated with a random value from the provided
- * [values] array.
+ * Annotation to indicate that the annotated long parameter should be populated with each value of the provided
+ * [values] array, in order.
  *
- * @sample examples.LongSource.example
+ * @sample examples.LongSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

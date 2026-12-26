@@ -9,7 +9,7 @@ import com.wesleyhome.test.jupiter.provider.datetime.LocalTimeRangeDataProvider
  * The default [increment] is 1 hour and the default [ascending] order is true. [min] and [max] may be
  * "MIN" or "MAX" for `LocalTime.MIN` or `LocalTime.MAX`, in any format.
  *
- * @sample examples.LocalTimeRangeSource.example
+ * @sample examples.LocalTimeRangeSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

@@ -65,38 +65,52 @@ dependencies {
     testImplementation("com.willowtreeapps.assertk:assertk:0.28.1")
 }
 
+// Dokka shows only the body of the function a @sample names, and refuses a class. A test's body leaves
+// out the annotated parameters it's there to show, so Dokka reads each example class as a function of
+// the same name.
+val dokkaSamples = tasks.register<Sync>("dokkaSamples") {
+    from("$rootDir/examples/src/test/kotlin")
+    into(layout.buildDirectory.dir("dokka-samples"))
+    filteringCharset = "UTF-8"
+    val exampleClass = Regex("""^class (\w+) \{""")
+    // Gradle doesn't track what a filter does, so without this a new pattern would leave the old output.
+    inputs.property("exampleClass", exampleClass.pattern)
+    filter { line -> line.replace(exampleClass, "fun $1() {") }
+}
+
 dokka {
+    dokkaPublications.html {
+        // Dokka only warns about a @sample it can't resolve, and leaves the example out of the docs.
+        failOnWarning = true
+    }
     dokkaSourceSets {
         main {
-            samples.from(
-                "$rootDir/examples/src/main/kotlin/examples/Examples.kt",
-                "$rootDir/examples/src/main/kotlin/examples/CombinationExamples.kt"
-            )
+            samples.from(dokkaSamples)
         }
     }
 }
 
 tasks.test {
-    // Every test class in this module ends in Test. Restricting discovery to that keeps Gradle from
-    // also running the EngineTestKit fixtures directly - they are nested classes with test methods,
-    // and some of them fail on purpose.
+    // Every test class in this module ends in Test, or TestClassNamesTest fails. Restricting discovery
+    // to that keeps Gradle from also running the EngineTestKit fixtures directly - they are nested
+    // classes with test methods, and some of them fail on purpose.
     include("**/*Test.class")
 }
 
 tasks.jacocoTestCoverageVerification {
     violationRules {
-        // Coverage when the gate was added, rounded down to the percent. Raising it: DEVELOPERS.md.
+        // Coverage when a minimum was last raised, rounded down to the percent. Raising it: DEVELOPERS.md.
         rule {
             element = "BUNDLE"
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.98".toBigDecimal()
+                minimum = "0.99".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
                 value = "COVEREDRATIO"
-                minimum = "0.92".toBigDecimal()
+                minimum = "0.96".toBigDecimal()
             }
         }
     }

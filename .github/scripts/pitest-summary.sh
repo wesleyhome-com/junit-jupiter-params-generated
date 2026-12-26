@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Prints a summary of PIT's mutations.xml reports to paste into a review: the counts, then one line
-# per mutant that survived or that no test covered. A mutant in more than one report, as validation's
-# are (both extension's and annotation-processor's tests run them), counts as killed if any report
-# killed it.
+# per mutant that survived, that ended in a memory error or that no test covered. A mutant in more
+# than one report, as validation's are (both extension's and annotation-processor's tests run them),
+# counts as killed if any report killed it.
+#
+# PIT counts a memory error as detected, but no test failed: the JVM running the tests came close to a
+# memory limit, which can be the tests' doing rather than the mutant's.
 #
 # A surviving mutant that removes a check the Kotlin compiler inserts is only counted, not listed: a
 # null check (kotlin/jvm/internal/Intrinsics::check...) fails only when a null reaches it, and
@@ -69,7 +72,8 @@ if (( ${#sources[@]} > 0 )); then
 fi
 
 # PIT writes one <mutation> element per line. Each line printed starts with a sort key that cut
-# removes: the counts come first, then survivors, then mutants no test covered, each by class and line.
+# removes: the counts come first, then survivors, memory errors and mutants no test covered, each by
+# class and line.
 awk -v lengths="${lengths}" '
   function element(line, name,    open, start, rest, end) {
     open = "<" name ">"
@@ -150,7 +154,8 @@ awk -v lengths="${lengths}" '
       }
       tally[best[key]]++
       if (best[key] == "SURVIVED") print "1\t" sortKey[key] "\tSURVIVED    " text[key]
-      if (best[key] == "NO_COVERAGE") print "2\t" sortKey[key] "\tNO_COVERAGE " text[key]
+      if (best[key] == "MEMORY_ERROR") print "2\t" sortKey[key] "\tMEMORY_ERROR " text[key]
+      if (best[key] == "NO_COVERAGE") print "3\t" sortKey[key] "\tNO_COVERAGE " text[key]
     }
     summary = sprintf("PIT: %d %s, %d killed, %d survived, %d no coverage, %d timed out",
       total, total == 1 ? "mutant" : "mutants", tally["KILLED"], tally["SURVIVED"], tally["NO_COVERAGE"], tally["TIMED_OUT"])

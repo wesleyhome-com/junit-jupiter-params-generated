@@ -1,13 +1,53 @@
 # Changelog
 
-Notable changes to junit-jupiter-params-generated. Each pull request adds its entry under
+Notable changes to TestGamut. Each pull request adds its entry under
 `[Unreleased]`; the release workflow renames that section to the released version and uses it as the
 GitHub release notes. Pull requests are also listed by label in each GitHub release.
 
 Sections, when they have entries: **Upgrade notes** (anything that can break or change an existing
-build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and docs**.
+build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and docs**. A version can
+start with **Highlights**, one to four short bullets that each begin with a bold title. The docs
+site's landing page shows them, or the bold titles of the version's first four entries without them.
 
 ## [Unreleased]
+
+### Changed
+
+- **The library is now called TestGamut** (#265). Only the name is new, so no build needs a change: the
+  artifact is still `com.wesleyhome.test:junit-jupiter-params-generated`, and the packages,
+  annotations and configuration parameters stay as they are. The docs site, the README, the API docs'
+  title and the published POMs' names and descriptions use the new name.
+
+### Build and docs
+
+- **The docs site has a landing page and release notes** (#257). https://junit-params.wesleyhome.com/
+  opened the API docs. It now says what the library does, with a demo and the setup for Gradle and
+  Maven, and `/releases/` lists this changelog's versions. The API docs stay at `/latest/`,
+  `/v/<version>/` and `/snapshot/`. The latest ones were also directly under `/`; links to those pages
+  lead to `/latest/`.
+- **Renovate no longer proposes major Vite updates for the website** (#261). VitePress 1.6.4 doesn't
+  build with Vite 8. Minor and patch updates still arrive with the other routine ones.
+
+## [4.1.4] - 2026-12-23
+
+### Highlights
+
+- **Gradle: use `kspTest(...)`, not `ksp(...)`, for the annotation processor.** From KSP 2.3.10 on,
+  `ksp` silently leaves out tests, so yours may not be checked. After the change, your build may report
+  mistakes that were already there.
+- **The annotation processor and the test run agree on `@ValuesFrom`.** Each accepted references that
+  the other refused.
+- **Fewer wrong warnings about filters.** The annotation processor reported some filters that apply,
+  and some helper functions, as unused.
+- **Clearer errors for date and time patterns.** They name the annotation, the parameter and the
+  argument.
+
+### Changed
+
+- **The library no longer uses a JUnit internal class** (#154). It called JUnit's `Preconditions`,
+  which JUnit may change or remove in any release. A JUnit without it would have failed every
+  `@GeneratedParametersTest`. The errors it reported keep their exception type,
+  `PreconditionViolationException`, and their messages.
 
 ### Fixed
 
@@ -30,22 +70,166 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
   `IllegalArgumentException` for every invalid pattern; a few, such as `timeFormat = "ppHmm"`, failed
   a value source with a `ClassCastException`. Only tests that already failed change. The annotation
   processor reports the same messages as before.
-- **A test inherited from a generic Kotlin interface runs once, and nothing fails beside it** (#210).
-  For `class IntTest : Contract<Int>`, where `interface Contract<T>` declares the test `fun
-  f(@IntSource([4, 5]) v: T)`, Kotlin adds a bridge method `f(int)` to the class. It adds one whatever
-  `T` is bound to, except its own upper bound, such as `Any`. JUnit takes the bridge for a test, and
-  it failed with the message meant for `@JvmOverloads` overloads: `Kotlin reflection doesn't describe
-  it ... Remove @JvmOverloads from the test`.
-  - With `T` bound to a primitive or a value class, the test ran, and the bridge failed beside it.
-    The bridge now runs nothing. A Gradle report still lists it, as a passing `f(int)`.
-  - With `T` bound to any other type, such as `String`, `Int?` or an enum, JUnit finds the bridge
-    alone, so the test never ran. The same goes for every type when the interface is compiled with
-    `-jvm-default=disable`, as it was by default before Kotlin 2.2. The bridge now runs the test,
-    with the names, values and filters it has when it's inherited from an abstract class. A test
-    that runs for the first time can fail for reasons of its own.
+- **A suspending test with context parameters fails with the reason and what to do about it** (#213).
+  JUnit can't call a `suspend` test function that has context parameters, whatever its test
+  annotation, so each invocation of such a `@GeneratedParametersTest` failed with only `Unsupported
+  parameter kind: CONTEXT`. It still fails, but now with `@GeneratedParametersTest can't run [...]:
+  JUnit can't call a suspend function that has context parameters. Remove suspend from the test and
+  wrap its body in runBlocking<Unit>.`, with JUnit's exception as its cause. A test that an
+  `InvocationInterceptor` of your own calls in JUnit's place runs as before, and one on a JUnit that
+  learns to call it will run too. The README describes the limitation.
+- **The annotation processor and the test run now agree on what a `@ValuesFrom` reference names**
+  (#126). Each accepted references the other refused, so a build could pass and its test fail, or
+  the reverse. A function in a nested object couldn't be used with the processor at all:
+  `com.example.Fixtures.Dates#ranges` failed the test with `no class named
+  [com.example.Fixtures.Dates]`, and `com.example.Fixtures$Dates#ranges` failed the build. Both now
+  follow the same rule:
+  - **Nested classes** can be written with either `.` or `$`.
+  - **Spaces** around the class and the function are ignored, so `com.example.Fixtures #ranges` works.
+  - **A top-level function** is named by the class its file compiles into: `FixturesKt` for
+    `Fixtures.kt`, or the file's `@file:JvmName`. The processor accepted any class name in the
+    function's package, and the test then failed. It now reports such a reference at compile time,
+    as `no class named [com.example.WrongNameKt]`, or as `no function named [ranges] on OtherKt` if
+    that file exists without the function.
+  - **Functions on an interface of the test class, or on a class enclosing a `@Nested` one,** are now
+    found by the processor too, so you no longer have to name their class. Naming it still works.
+  - **Functions in a private object,** or in a companion object named as a class, such as
+    `com.example.Fixtures.Companion#ranges`, now run. The processor accepted them, but the test
+    failed. If the object's superclass has a companion object with a function of the same name, the
+    test has always used that one. It still does, and the processor now checks that one too.
+  - **A class name in the wrong letter case** is reported as `no class named […]`. On Windows and
+    macOS, whose file systems ignore case, the test failed with a `NoClassDefFoundError` instead.
 
-  Where a class inherits two tests of the same name and the bridge could stand for either, the
-  message now says that. An overload that `@JvmOverloads` adds is refused as before.
+  References that already worked still use the same functions and generate the same values.
+- **The error for a `@ValuesFrom` function with an unsupported return type names everything that's
+  accepted** (#126). A `Set`, or any other `Iterable`, has always worked, but the message said `must
+  return a List, Sequence or array`. It now says `must return an Iterable, Sequence or array`.
+- **The annotation processor accepts `@ValuesFrom` on a parameter typed by a type parameter** (#212).
+  Such a test runs, for a `T` since 4.1.3, but with the processor it didn't compile. In a generic base
+  class or interface, `@ValuesFrom("ints") value: T` was reported as `[ints] returns Int values, but
+  [value] is T`, and a `List<T>` as `[lists] returns List values, but [value] is List`. Both now compile,
+  as do `T?`, `T & Any`, a generic function's own `T`, a `T` with bounds, and other types that `T` is
+  part of, such as `Map<T, String>`.
+
+  The processor still reports values that no type argument would fit, such as strings for `T : Number`
+  or for a `List<T>`. When it depends on what a subclass binds, as with `Int` values for the `T` of a
+  `Contract<String>`, the build passes and the test reports the mismatch when it runs, as it does
+  without the processor.
+- **The annotation processor no longer warns about filters that apply, or about helpers** (#125). It
+  compared any function with `_filter` in its name with the tests of the class it's in. It now looks
+  for a test's filters where the test run does. It gives no warnings where it gave none before, and
+  how tests run doesn't change.
+  - **No longer warned about:** a filter listed in `filters = [...]`; one for a test that's inherited,
+    in a `@Nested` class or in a subclass; a test with a name like `discount_filter_applies`; helpers,
+    such as `is_filter_enabled()`, or an `apply_filter` that's called in the same file; and any
+    function whose parameters aren't all parameters of one test.
+  - **Still warned about:** a filter left behind when its test was renamed. The warning now says what
+    to rename it to. The old one suggested `filters = [...]` even where that couldn't work, or was
+    already there.
+  - **Abstract and sealed classes, and interfaces:** a filter left behind in one no longer gets the
+    warning, because a subclass could have its test.
+  - **A subclass in another module** can't be seen. A filter for its test, in any other class with
+    generated tests, still gets a warning. Declaring the class `abstract` avoids it. The README lists
+    what the processor looks for.
+- **`@WithNull` on a `T & Any` parameter is refused with a message naming the parameter** (#215). A
+  definitely non-null type parameter, such as `value: T & Any` in a generic base class or interface,
+  was taken to hold null whenever `T` can, so the null invocation failed inside the test method with
+  `NullPointerException: Parameter specified as non-null is null: method …, parameter value`. The test
+  now fails before anything runs, as it already did on a `String`, with
+  `@WithNull cannot be applied to [value]: T & Any cannot hold null`. A parameter of type `V`, declared
+  as `V : T & Any`, is refused the same way. When a filter applies, the test runs as before, and a null
+  the filter lets through fails its own invocation with the same message.
+
+  `T?`, `List<T & Any>?` and a `T` whose bound is nullable still take their null. So does a type
+  parameter that Kotlin doesn't check for null: any in a `suspend` test, or a `T & Any` whose `T` has a
+  nullable value class as its bound. A project compiled with `-Xno-param-assertions` has no null check
+  on entry, so a `@WithNull` test on a `T & Any` without a filter could pass there; it's now refused
+  too.
+- **`@WithNull` on an interface's `T` isn't refused when a class binds `T` to a non-null type** (#215).
+  A test an interface declares with `value: T` was refused in a class such as
+  `abstract class Base<V : Any> : Contract<V>`, with `@WithNull cannot be applied to [value]: V cannot
+  hold null`, although the interface's method takes the null. It now runs with its null, as it already
+  did when `Contract` is an abstract class.
+- **`@WithNull` on a type that isn't nullable runs its null in a `suspend` test again** (#224). 4.1.3
+  broke this: a `suspend` test with `@WithNull` on a `String`, an enum or a `List<String>` passed on
+  4.1.2, and 4.1.3 refused the whole test with `@WithNull cannot be applied to [value]: kotlin.String
+  cannot hold null`. Kotlin doesn't check a suspending function's parameters for null, so the null
+  reaches the test, and it now does so again. A type parameter such as `T : Any`, which 4.1.2 couldn't
+  run at all, takes its null there too. A type that compiles to a primitive, such as `Int` or a value
+  class over `Long`, can't be given a null and is refused as before. Tests that aren't `suspend` don't
+  change.
+- **The annotation processor no longer crashes on a `@ValuesFrom` argument that isn't a constant**
+  (#127). In Kotlin, a nested class written the Java way, as in
+  `@ValuesFrom("com.example.Outer$Nested#ints")`, is a string template. It stopped the build with
+  `NullPointerException: null cannot be cast to non-null type kotlin.String`. The build now fails
+  with the compiler's own error, `Annotation argument must be a compile-time constant`; write
+  `Outer.Nested` or `Outer\$Nested` instead. A missing argument, one that isn't a `String`, and one
+  that isn't a constant in Java source crashed the processor too, and now get the compiler's error.
+  - **Range sources** didn't crash on an argument that isn't a constant, but reported
+    `Unable to read [max]` or, for a date or time format, that `min` didn't match the default one.
+    With some KSP versions, and in Java source, the compiler's error never appeared. Now it's the
+    one reported.
+  - **Constants KSP can't evaluate,** such as `" ints ".trim()`, which Kotlin 2.5 accepts, failed the
+    build in the same ways, and now compile. The processor can't check a source that uses one, so a
+    mistake in it is reported when the test runs.
+
+### Build and docs
+
+- **The examples in the API docs work when copied** (#142). 17 of the 46 failed when run, and one
+  wasn't a test at all. The examples for `@LongRangeSource`, `@DoubleRangeSource`,
+  `@FloatRangeSource`, `@LongSource`, `@DoubleSource`, `@FloatSource` and `@StringSource` declared
+  an `Int` parameter, which the library refuses. The `@LocalDateTimeSource` example with a format
+  read a 24-hour time with `hh` instead of `HH`, the `@LocalDateTimeRangeSource` examples failed in
+  their assertions, and the `@InstantSource` example had no `@GeneratedParametersTest`.
+  `@LocalDateTimeRangeSource` showed `@LocalTimeRangeSource`'s example, and now shows its own.
+  Several comments gave the wrong number of tests or called a range's values random. If you copied
+  one of these, compare it with the current docs. Every example now runs as a test in each build,
+  which also checks the number of tests its comment gives.
+- **The build uses one KSP version and no local Maven repository** (#147). Nothing published changes.
+  The examples ran the annotation processor on KSP 2.3.4, whatever version it was compiled against;
+  both versions now come from the version catalog. The build no longer reads `~/.m2`, so it can't pick
+  up an artifact that only one machine has. A test class of the `extension` module whose name doesn't
+  end in `Test`, which was silently never run, now fails the build unless it's a `*Fixture`.
+- **Mutation testing no longer counts mutants as detected because PIT ran out of code cache** (#227).
+  In `annotation-processor`, whose tests run the Kotlin compiler, PIT stopped with a memory error
+  before a test could fail, and counted that as a kill: on `ValuesFromValidator`, for all 122 mutants
+  that a test covers. `./gradlew pitest` now gives the JVMs that run the tests a 512 MB code cache,
+  and `pitest-summary.sh` lists each memory error, as it does a survivor. `pitest` also runs at most
+  four of those JVMs at once, since each can take 3 GB, instead of one for most of the processors;
+  `-PpitThreads=8` raises that. By default it now runs the test classes outside `com.wesleyhome`
+  too; `custom.CustomProviderTest` was left out. DEVELOPERS.md says what to do about a memory error,
+  and what a review has to check besides PIT.
+- **The README covers parallel execution** (#155). Generated tests run under JUnit's parallel
+  execution, but nothing said so. A new "Parallel Execution" section covers how to turn it on, what
+  has to be thread-safe, and how to run more tests at once than there are processors. One thing to
+  check if you already use it: a mutable value from a `@ValuesFrom` function is shared by every
+  invocation that uses it. Each build now also runs generated tests in parallel, and fails unless
+  they match a sequential run.
+- **Tests for behavior that nothing checked** (#144). Nothing published changes. Mutation testing and
+  coverage reports found code that could break without a test failing. Tests now cover filters over
+  every primitive type, a `@RandomInstantSource` whose `min` is after its `max`, a clock set with
+  `GeneratedParametersClock.set`, the configured clock zone, a custom provider whose type argument
+  can't be read, and, in the annotation processor, every range annotation and the warning about a null
+  case inferred from a nullable type. The build's coverage minimums went up to match.
+- **The tests run every week on the newest JUnit 6 release** (#154), milestones and release candidates
+  included, so a change in JUnit that breaks this library shows up before the release is final. Pull
+  requests still test JUnit 6.0.3, the oldest supported, and the version this library is built with.
+  The README's compatibility matrix lists what's tested, and the README now recommends importing the
+  JUnit BOM, which keeps all your JUnit artifacts on one version.
+- **The README's setup for the annotation processor runs it** (#148), and the README says how to check
+  that it does. If you copied either one, check yours, since a processor that doesn't run gives no
+  warning:
+  - **Maven:** the README added the processor as a `provided` dependency, which never ran it. It now
+    uses the third-party `ksp-maven-plugin`, and says which directories that plugin checks.
+  - **Gradle:** the README used `ksp(...)`, which leaves out test sources from KSP 2.3.10 on. It's now
+    `kspTest(...)`, which works on older versions too.
+
+  The README also said that the processor checks Kotlin sources only; it checks Java sources too, in
+  any module it's set up in. The README no longer says that the default display names match
+  `@ParameterizedTest`'s, which JUnit 6 changed, and now explains why JUnit can't discover some classes
+  that inherit a `suspend` test from a generic interface. The API docs for `@IntSource`,
+  `@StringSource` and the other seven sources that take a list of values called the values random.
+  Every value runs, in order.
 
 ## [4.1.3] - 2026-12-16
 
@@ -622,7 +806,8 @@ build, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and
 See the [3.0.0 release](https://github.com/wesleyhome-com/junit-jupiter-params-generated/releases/tag/junit-jupiter-params-generated-3.0.0)
 and the repository's tags.
 
-[Unreleased]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.3...HEAD
+[Unreleased]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.4...HEAD
+[4.1.4]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.3...v4.1.4
 [4.1.3]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.2...v4.1.3
 [4.1.2]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.1...v4.1.2
 [4.1.1]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.0...v4.1.1

@@ -7,7 +7,7 @@ import com.wesleyhome.test.jupiter.provider.number.IntRangeDataProvider
  * Annotation to indicate that the annotated int parameter should be populated with an integer range
  * from [min] to [max] with an [increment] step in the [ascending] direction.
  *
- * @sample examples.IntRangeSource.example
+ * @sample examples.IntRangeSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

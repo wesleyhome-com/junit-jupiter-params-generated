@@ -35,3 +35,5 @@ pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref
 # Gradle plugin, which adds this module itself. This entry is what lets Renovate propose bumps.
 pitest-command-line = { module = "org.pitest:pitest-command-line", version.ref = "pitest" }
 
+[plugins]
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

@@ -17,8 +17,6 @@ val versionString = providers.gradleProperty("version").get()
 version = versionString
 
 repositories {
-    // Use Maven Central for resolving dependencies.
-    mavenLocal()
     mavenCentral()
 }
 tasks.register<Jar>("javadocJar") {
@@ -62,14 +60,20 @@ tasks.named<Test>("test") {
 
 // `-PjunitVersion=6.0.3` runs the tests on another JUnit, such as the oldest one supported. Only the
 // tests' runtime classpath changes: everything is still compiled and published against the catalog's.
-providers.gradleProperty("junitVersion").orNull?.let { junitVersion ->
+// JUnitVersionTest checks the version they ran on.
+val junitVersion = providers.gradleProperty("junitVersion").orNull
+junitVersion?.let { version ->
     configurations.named("testRuntimeClasspath") {
         resolutionStrategy.eachDependency {
             if (requested.group == "org.junit.jupiter" || requested.group == "org.junit.platform") {
-                useVersion(junitVersion)
+                useVersion(version)
             }
         }
     }
+}
+val catalogJunitVersion = the<VersionCatalogsExtension>().named("libs").findVersion("junit-jupiter").get().requiredVersion
+tasks.named<Test>("test") {
+    systemProperty("junitVersion", junitVersion ?: catalogJunitVersion)
 }
 
 // `-PkotlinRuntime=2.2.21` runs the tests on another kotlin-stdlib and kotlin-reflect, such as Spring
@@ -92,8 +96,8 @@ mavenPublishing {
     publishToMavenCentral(automaticRelease = true)
     signAllPublications()
     pom {
-        name.set("Generated JUnit Jupiter Parameters")
-        description.set("Library to help generate test parameter permutations for parameterized tests in JUnit.")
+        name.set("TestGamut")
+        description.set("TestGamut generates parameter values for JUnit Jupiter tests and runs each test with every combination of them.")
         url.set("https://junit-params.wesleyhome.com/")
         scm {
             connection.set("scm:git:https://github.com/justin-wesley/junit-jupiter-params-generated.git")
@@ -124,8 +128,6 @@ tasks.withType<JavaCompile>() {
 
 tasks.withType<Javadoc>() {
     options.encoding = "UTF-8"
-
-    setDestinationDir(file("$buildFile/javadoc"))
     if (JavaVersion.current().isJava9Compatible) {
         (options as StandardJavadocDocletOptions).apply {
             addBooleanOption("html5", true)

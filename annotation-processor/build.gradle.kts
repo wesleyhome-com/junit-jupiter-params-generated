@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":junit-jupiter-params-generated"))
     implementation(libs.ksp.api)
     testImplementation(libs.junit.jupiter.api)
+    testImplementation(libs.junit.platform.testkit)
     testImplementation("com.willowtreeapps.assertk:assertk:0.28.1")
     testImplementation("dev.zacsweers.kctfork:ksp:0.16.0")
     // kctfork bundles an older KSP; it has to match the API version above.
@@ -24,20 +25,20 @@ dependencies {
 
 tasks.jacocoTestCoverageVerification {
     violationRules {
-        // A percent below the coverage when the gate was added, rounded down, because in a module
-        // this small one uncovered line or branch moves coverage by half a percent or more.
+        // A percent below the coverage when a minimum was last raised, rounded down, because in
+        // a module this small one uncovered line or branch moves coverage by half a percent or more.
         // Raising it: DEVELOPERS.md.
         rule {
             element = "BUNDLE"
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.86".toBigDecimal()
+                minimum = "0.98".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
                 value = "COVEREDRATIO"
-                minimum = "0.67".toBigDecimal()
+                minimum = "0.89".toBigDecimal()
             }
         }
     }

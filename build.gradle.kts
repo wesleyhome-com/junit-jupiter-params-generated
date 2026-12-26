@@ -10,7 +10,7 @@ plugins {
 group = "com.wesleyhome.test"
 var versionString = providers.gradleProperty("version").get()
 version = versionString
-description = "junit-jupiter-params-generated"
+description = "TestGamut"
 extra["isReleaseVersion"] = !version.toString().endsWith("SNAPSHOT")
 
 release {
@@ -77,6 +77,7 @@ dependencies {
 }
 
 dokka {
+    moduleName = "TestGamut"
     pluginsConfiguration {
         html {
             customAssets.from(projectDir.resolve("dokka-assets/version-selector.js"))

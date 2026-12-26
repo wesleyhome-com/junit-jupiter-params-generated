@@ -15,6 +15,11 @@ fun globs(property: String): Provider<Set<String>> = providers.gradleProperty(pr
     value.split(',').map(String::trim).filter(String::isNotEmpty).toSet()
 }.filter(Set<String>::isNotEmpty)
 
+// PIT stops a JVM once either half of its code cache is 90% full, and counts the mutant as detected.
+// annotation-processor's tests run the Kotlin compiler, which takes about 150 MB of one half. By
+// default a half is 116 MB.
+val codeCache = "-XX:ReservedCodeCacheSize=512m"
+
 pitest {
     pitestVersion = libs.findVersion("pitest").get().requiredVersion
     // The modules declare the launcher themselves. Left on, the plugin resolves the test dependencies
@@ -23,7 +28,7 @@ pitest {
     targetClasses = globs("pitTargets").orElse(provider {
         throw GradleException("Name the classes to mutate, such as -PpitTargets=com.wesleyhome.test.jupiter.generator.ArgumentParameters")
     })
-    targetTests = globs("pitTests").orElse(setOf("com.wesleyhome.*Test"))
+    targetTests = globs("pitTests").orElse(setOf("*Test"))
     // validation has no tests of its own, so its classes are mutated where the tests that use it run.
     additionalMutableCodePaths = configurations.testRuntimeClasspath.map { classpath ->
         classpath.incoming.artifactView {
@@ -38,9 +43,11 @@ pitest {
     // A module with no class among the targets is skipped rather than failed, so one run can name the
     // classes of every module.
     failWhenNoMutations = false
-    features = listOf("+auto_threads")
+    // Not PIT's auto_threads, which starts a minion for most processors: one takes 2 to 3 GB in
+    // annotation-processor, so that many can need more memory than the machine has.
+    threads = providers.gradleProperty("pitThreads").map(String::toInt).orElse(4)
     // Through provider, not tasks.test.map, which would make the pitest task run the tests first.
-    jvmArgs = provider { tasks.test.get().systemProperties.map { (key, value) -> "-D$key=$value" } }
+    jvmArgs = provider { tasks.test.get().systemProperties.map { (key, value) -> "-D$key=$value" } + codeCache }
 }
 
 // Every module's report goes before any pitest task runs, since pitest-summary.sh reads them all: an

@@ -6,6 +6,7 @@ import assertk.assertions.hasMessage
 import assertk.assertions.isIn
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
+import assertk.assertions.messageContains
 import assertk.assertions.prop
 import com.wesleyhome.test.jupiter.InvalidParameterException
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
@@ -219,6 +220,20 @@ class CustomProviderShapesTest {
             )
     }
 
+    /** A provider on the base classes claims parameters by its type argument, so it has to give one. */
+    @Test
+    fun testAProviderThatDoesNotSayItsTypeIsReported() {
+        assertThat(executionFailure(Fixture::class.java, "javaRawProvider"))
+            .isInstanceOf(IllegalStateException::class)
+            .hasMessage(
+                "Unable to resolve type parameter [T] of ${AbstractParameterDataProvider::class.java.name} from " +
+                    JavaRawProvider::class.java.name
+            )
+        assertThat(executionFailure(Fixture::class.java, "genericProvider"))
+            .isInstanceOf(IllegalStateException::class)
+            .messageContains("Unable to resolve [V] to a class")
+    }
+
     private fun names(methodName: String) = invocationNames(Fixture::class.java, methodName)
 
     class Fixture {
@@ -276,6 +291,14 @@ class CustomProviderShapesTest {
 
         @GeneratedParametersTest(name = "{arguments}")
         fun javaAbstractProvider(@JavaAbstractSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun javaRawProvider(@JavaRawSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun genericProvider(@GenericSource v: Int) {
         }
 
         @GeneratedParametersTest(name = "{arguments}")
@@ -459,6 +482,10 @@ abstract class AbstractIntProvider : AbstractParameterDataProvider<Int>()
 
 interface InterfaceProvider : ParameterDataProvider<Int>
 
+class GenericProvider<V : Any> : AbstractParameterDataProvider<V>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<V> = emptyList()
+}
+
 @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(AbstractIntProvider::class)
 annotation class AbstractSource
 
@@ -467,6 +494,12 @@ annotation class JavaAbstractSource
 
 @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(InterfaceProvider::class)
 annotation class InterfaceSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(JavaRawProvider::class)
+annotation class JavaRawSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(GenericProvider::class)
+annotation class GenericSource
 
 object ThrowingObjectProvider : AbstractParameterDataProvider<Int>() {
     init {

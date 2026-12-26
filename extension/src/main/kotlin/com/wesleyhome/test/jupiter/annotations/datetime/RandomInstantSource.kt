@@ -12,7 +12,7 @@ import com.wesleyhome.test.jupiter.provider.datetime.RandomInstanceSourceDataPro
  * The [size] parameter determines the number of random values to generate.
  * The [truncateTo] parameter determines the truncation unit that the starting instant will be truncated to.
  *
- * @sample examples.RandomInstantSource.example
+ * @sample examples.RandomInstantSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

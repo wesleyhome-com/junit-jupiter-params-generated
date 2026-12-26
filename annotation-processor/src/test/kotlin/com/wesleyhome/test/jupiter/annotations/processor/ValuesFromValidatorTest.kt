@@ -2,7 +2,9 @@ package com.wesleyhome.test.jupiter.annotations.processor
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
+import com.tschuchort.compiletesting.SourceFile
 import org.junit.jupiter.api.Test
 
 /** Compiles real sources through the processor, so these are the errors a build reports. */
@@ -41,6 +43,68 @@ class ValuesFromValidatorTest {
     }
 
     @Test
+    fun testNullableElementsIntoAJavaParameterNeedWithNull() {
+        fun errorsFor(annotations: String) = processorErrors(
+            listOf(
+                SourceFile.kotlin(
+                    "Names.kt",
+                    """
+                    package fixtures
+
+                    object Names { @JvmStatic fun orNull(): List<String?> = listOf(null) }
+                    """
+                ),
+                SourceFile.java(
+                    "JavaSample.java",
+                    """
+                    package fixtures;
+
+                    import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+                    import com.wesleyhome.test.jupiter.annotations.ValuesFrom;
+                    import com.wesleyhome.test.jupiter.annotations.WithNull;
+
+                    class JavaSample {
+                        @GeneratedParametersTest
+                        void test($annotations String name) {}
+                    }
+                    """
+                )
+            )
+        )
+        assertThat(errorsFor("@ValuesFrom(\"fixtures.Names#orNull\") @WithNull")).isEmpty()
+        assertThat(errorsFor("@ValuesFrom(\"fixtures.Names#orNull\")")).containsExactly(
+            "@ValuesFrom(\"fixtures.Names#orNull\") on [name]: [orNull] may return null, but [name] is not nullable. " +
+                "Declare it nullable or annotate it @WithNull"
+        )
+    }
+
+    @Test
+    fun testEveryPrimitiveArrayIsCheckedByItsElementType() {
+        val types = listOf("Boolean", "Byte", "Char", "Short", "Int", "Long", "Float", "Double")
+        fun functionOf(type: String) = "fixtures.Arrays#of$type"
+        val tests = types.map { "@GeneratedParametersTest fun test$it(@ValuesFrom(\"${functionOf(it)}\") name: String) {}" }
+        val source = """
+            package fixtures
+
+            import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
+            import com.wesleyhome.test.jupiter.annotations.ValuesFrom
+
+            object Arrays {
+                ${types.joinToString("\n") { "fun of$it() = ${it}Array(1)" }}
+            }
+
+            class Sample {
+                ${tests.joinToString("\n")}
+            }
+        """
+        assertThat(processorErrors(source)).containsExactlyInAnyOrder(
+            *types.map {
+                "@ValuesFrom(\"${functionOf(it)}\") on [name]: [of$it] returns $it values, but [name] is String"
+            }.toTypedArray()
+        )
+    }
+
+    @Test
     fun testGenericFunctionIsLeftToTheRuntimeCheck() {
         assertThat(errorsFor("@ValuesFrom(\"anything\") point: Point")).isEmpty()
     }
@@ -70,7 +134,7 @@ class ValuesFromValidatorTest {
     @Test
     fun testFunctionReturningASingleValue() {
         assertThat(errorsFor("@ValuesFrom(\"onePoint\") point: Point")).containsExactly(
-            "@ValuesFrom(\"onePoint\") on [point]: [onePoint] must return a List, Sequence or array, but returns Point"
+            "@ValuesFrom(\"onePoint\") on [point]: [onePoint] must return an Iterable, Sequence or array, but returns Point"
         )
     }
 
@@ -108,6 +172,22 @@ class ValuesFromValidatorTest {
     fun testMissingClass() {
         assertThat(errorsFor("@ValuesFrom(\"fixtures.Missing#points\") point: Point")).containsExactly(
             "@ValuesFrom(\"fixtures.Missing#points\") on [point]: no class named [fixtures.Missing]"
+        )
+    }
+
+    @Test
+    fun testATestOutsideAClassHasNoFunctionsOfItsOwn() {
+        val source = """
+            package fixtures
+
+            import com.wesleyhome.test.jupiter.annotations.ValuesFrom
+
+            fun ints(): List<Int> = listOf(1)
+
+            fun test(@ValuesFrom("ints") value: Int) {}
+        """.trimIndent()
+        assertThat(processorErrors(source)).containsExactly(
+            "@ValuesFrom(\"ints\") on [value]: no function named [ints] on the test class or its companion object"
         )
     }
 

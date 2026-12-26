@@ -7,7 +7,7 @@ import com.wesleyhome.test.jupiter.provider.number.LongRangeDataProvider
  * Annotation to indicate that the annotated long parameter should be populated with a long range
  * from [min] to [max] with an [increment] step in the [ascending] direction.
  *
- * @sample examples.LongRangeSource.example
+ * @sample examples.LongRangeSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

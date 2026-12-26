@@ -4,13 +4,13 @@ import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
 import com.wesleyhome.test.jupiter.provider.datetime.InstantValueSourceDataProvider
 
 /**
- * Annotation to be utilized on a parameter of type Instant in a parameterized test. The annotated parameter;s
- * value will be populated with a randomized value derived from the provided [values] array.
+ * Annotation to be utilized on a parameter of type Instant in a parameterized test. The annotated parameter's
+ * value will be populated with each value of the provided [values] array, in order.
  *
  * The [values] array should consist of instant string values, formatted according to the [java.time.format.DateTimeFormatter.ISO_INSTANT]
  * standard. "MIN" and "MAX" stand for `Instant.MIN` and `Instant.MAX`.
  *
- * @sample examples.InstantSource.example
+ * @sample examples.InstantSource
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

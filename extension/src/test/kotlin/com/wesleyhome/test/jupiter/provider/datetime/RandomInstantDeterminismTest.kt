@@ -79,6 +79,15 @@ class RandomInstantDeterminismTest {
     }
 
     @Test
+    fun testBoundsInReverseGiveTheSameValues() {
+        assertThat(invocationNames(Fixture::class.java, "absoluteReversed"))
+            .isEqualTo(invocationNames(Fixture::class.java, "absolute"))
+        val clock = fixedAt to "2024-01-01T00:00:00Z"
+        assertThat(invocationNames(Fixture::class.java, "offsetReversed", clock))
+            .isEqualTo(invocationNames(Fixture::class.java, "offset", clock))
+    }
+
+    @Test
     fun testSeedChangesTheSequence() {
         val defaultSeed = invocationNames(Fixture::class.java, "absolute")
         val otherSeed = invocationNames(Fixture::class.java, "absoluteWithOtherSeed")
@@ -117,6 +126,19 @@ class RandomInstantDeterminismTest {
         @GeneratedParametersTest(name = "{arguments}")
         fun absolute(
             @RandomInstantSource(min = "2024-01-01T00:00:00Z", max = "2024-12-31T00:00:00Z", size = 5)
+            value: Instant
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun offsetReversed(
+            @RandomInstantSource(min = "P1D", max = "-P1D", size = 5, useOffset = true) value: Instant
+        ) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun absoluteReversed(
+            @RandomInstantSource(min = "2024-12-31T00:00:00Z", max = "2024-01-01T00:00:00Z", size = 5)
             value: Instant
         ) {
         }
