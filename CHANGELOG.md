@@ -32,6 +32,9 @@ site's landing page shows them, or the bold titles of the version's first four e
   is in. If a reference names the wrong file, or one that doesn't exist, the test run reports it instead
   of the build. A function that none of the files has still fails the build, and so does one that takes
   arguments or returns the wrong type. With older KSP versions, nothing changes.
+- **`PAIRWISE` accepts a parameter with exactly 65,536 values** (#253). That's the limit its error gives,
+  but the test failed with `PAIRWISE supports at most 65536 values per parameter, but one generates
+  65536`. More values than that are still refused.
 
 ### Build and docs
 
