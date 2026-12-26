@@ -32,7 +32,8 @@ site's landing page shows them, or the bold titles of the version's first four e
     test that runs for the first time can fail for reasons of its own.
   - **JUnit finds the interface's method too,** as for `Int` and other primitives, and value classes. The
     test ran, and runs as before. The added method, such as `f(int)`, failed beside it, and is now
-    skipped. Gradle and IntelliJ list it as skipped, with the method that runs the test as the reason.
+    skipped. Gradle's reports and IntelliJ list it as skipped, with the method that runs the test as the
+    reason. Gradle's console and Maven don't mention it.
   - **The test is declared more than once** in the class, its superclasses and its interfaces, such as by
     an override or an overload with as many parameters. The added method still fails, since it isn't clear
     which one it stands for, but the message now names the declarations and what to do: give them

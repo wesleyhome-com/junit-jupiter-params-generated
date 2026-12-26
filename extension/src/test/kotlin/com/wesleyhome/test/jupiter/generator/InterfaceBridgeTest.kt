@@ -12,8 +12,11 @@ import com.wesleyhome.test.jupiter.annotations.number.LongSource
 import com.wesleyhome.test.jupiter.defaultimpls.Amount
 import com.wesleyhome.test.jupiter.defaultimpls.Bodies
 import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsContract
+import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsHelper
+import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsNames
 import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsOverride
 import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsPairs
+import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsWithNull
 import com.wesleyhome.test.jupiter.nobridge.NoBridgeOverloaded
 import com.wesleyhome.test.jupiter.nobridge.NoBridgeOverridden
 import org.junit.jupiter.api.Nested
@@ -110,6 +113,47 @@ class InterfaceBridgeTest {
     }
 
     /**
+     * A bridge that takes what the value class wraps would put the null in its box, and the test would pass.
+     * The interface's own method fails for the null alone, when Kotlin unboxes it.
+     */
+    @Test
+    fun testANullIsRefusedForAValueClass() {
+        for ((fixture, type) in listOf(WithNullLabelFixture::class to "Label", WithNullNicknameFixture::class to "Nickname")) {
+            val run = Run(selectClass(fixture.java))
+
+            assertThat(run.bodies, type).containsExactly("withNull $type(text=a)")
+            assertThat(run.passed, type).containsExactly("withNull $type(text=a)")
+            assertThat(run.failures.filter { "@WithNull" in it }, type)
+                .containsExactly("@WithNull cannot be applied to [value]: $OWNER.$type cannot hold null")
+        }
+    }
+
+    /** A filter may drop the null, so the test runs, and the null fails when it arrives. */
+    @Test
+    fun testAFilteredTestFailsForTheNullOfAValueClass() {
+        val run = Run(selectClass(FilteredLabelFixture::class.java))
+
+        assertThat(run.bodies).containsExactly("withNull defaultImpls Label(text=a)")
+        assertThat(run.passed).containsExactly("withNull defaultImpls Label(text=a)")
+        assertThat(run.failures).containsExactly("@WithNull cannot be applied to [value]: $OWNER.Label cannot hold null")
+    }
+
+    @Test
+    fun testANullReachesATestBoundToANullableValueClass() {
+        val names = arrayOf("withNull defaultImpls Label(text=a)", "withNull defaultImpls null")
+        assertRan(WithNullNullableLabelFixture::class, *names)
+        assertRan(WithNullNullableBoundFixture::class, *names)
+    }
+
+    @Test
+    fun testAnInterfacesPrivateFunctionsDoNotMatter() {
+        assertRan(
+            HelperFixture::class, "helped Price(cents=1)", "helped defaultImpls Price(cents=1)",
+            besides = "HelperFixture.helped-"
+        )
+    }
+
+    /**
      * What a bridge runs isn't clear when the hierarchy declares the test twice. Whatever JUnit runs
      * beside it stays as it was.
      */
@@ -134,6 +178,51 @@ class InterfaceBridgeTest {
         )
     }
 
+    /**
+     * With a value class, the override compiles to `fromDefault-` and a hash, while the superclass's bridge is
+     * `fromDefault(Comparable)` and calls the test it overrides, which would pass although the override never ran.
+     */
+    @Test
+    fun testABridgeIsRefusedWhenAnOverrideCompilesToAnotherName() {
+        assertBothRefused(PlainPriceOverrideFixture::class, "PlainPriceOverrideFixture")
+        assertBothRefused(PlainLabelOverrideFixture::class, "PlainLabelOverrideFixture")
+        assertBothRefused(InheritedPriceOverrideFixture::class, "PriceOverrides")
+        assertBothRefused(
+            AnnotatedPriceOverrideFixture::class, "AnnotatedPriceOverrideFixture", "own Price(cents=7)", "own Price(cents=8)"
+        )
+    }
+
+    /** The class has a bridge to the interface's override as well, so nothing runs. */
+    @Test
+    fun testABridgeIsRefusedWhenAnInterfacesOverrideCompilesToAnotherName() {
+        assertBothRefused(PlainInterfaceOverrideFixture::class, "PlainPriceContract")
+        assertBothRefused(AnnotatedInterfaceOverrideFixture::class, "AnnotatedPriceContract")
+    }
+
+    /** The override doesn't take the interface's `@JvmName`, and another function can have it as its own. */
+    @Test
+    fun testABridgeOfARenamedTestIsRefusedBesideAnotherDeclaration() {
+        assertRan(RenamedFixture::class, "renamed Price(cents=1)")
+        assertRefused(RenamedOverrideFixture::class, "original", listOf("Renamed", "RenamedOverrideFixture"))
+
+        val run = Run(selectClass(RenamedClashFixture::class.java))
+        assertThat(run.bodies).containsExactly("clash 7")
+        assertThat(run.passed).containsExactly("clash 7")
+        assertThat(run.aborted).isEmpty()
+        assertThat(run.failures.map { it.substringAfter("]: ") })
+            .containsExactly(refusalFor(listOf("$OWNER\$Renamed.original", "$OWNER\$RenamedClashFixture.compiled")))
+    }
+
+    /** Kotlin copies the test's annotations to the methods that call the delegate, so JUnit runs those too. */
+    @Test
+    fun testABridgeIsRefusedBesideADelegateOfTheTest() {
+        val own = "own Price(cents=1)"
+        assertBothRefused(
+            DelegatedPriceFixture::class, "DelegatedPriceFixture", own, own, own,
+            passed = listOf("default Price(cents=1)", "default Price(cents=1)", "defaultImpls Price(cents=1)")
+        )
+    }
+
     @Test
     fun testABridgeIsRefusedBesideAnotherTestOfItsName() {
         assertRefused(OverloadedFixture::class, "fromDefault", listOf("DefaultContract", "OverloadedFixture"), "overload 7")
@@ -144,9 +233,20 @@ class InterfaceBridgeTest {
     @Test
     fun testABridgeIsClearBesideATestItCannotStandFor() {
         assertRan(OtherCountFixture::class, "default a", "more 7, 8")
+        assertRan(SuspendingOverloadFixture::class, "default a", "defaultImpls a")
+        assertRan(NamesFixture::class, "remove a", "removeNullable a", "save a", "saveNullable a")
         assertRan(
-            HyphenatedFixture::class, "adds Amount(cents=1)", "adds-one Amount(cents=1)",
+            HyphenatedFixture::class, "adds Amount(cents=1)", "adds-one Amount(cents=1)", "adds-several Amount(cents=1)",
             besides = "HyphenatedFixture.adds"
+        )
+    }
+
+    /** Kotlin reflection lists `DefaultContract` twice, with Kotlin's `String` and with Java's. */
+    @Test
+    fun testAnInterfaceInheritedThroughJavaTooCountsOnce() {
+        assertRan(
+            ThroughJavaFixture::class, "default a", "default b", "defaultImpls a", "defaultImpls b",
+            besides = "Strings.fromDefault(java.lang.String)"
         )
     }
 
@@ -210,12 +310,35 @@ class InterfaceBridgeTest {
         assertThat(run.bodies, fixture.simpleName).isEqualTo(ran.toList())
         assertThat(run.passed, fixture.simpleName).isEqualTo(ran.toList())
         assertThat(run.aborted, fixture.simpleName).isEmpty()
-        assertThat(run.failures.map { it.substringAfter("]: ") }.distinct(), fixture.simpleName).containsExactly(
-            "it's a bridge Kotlin adds for a test inherited from an interface, and which of these it stands for " +
-                "isn't clear: ${declaredIn.map { "$owner$it.$test" }}. Give them different names, or compile the " +
-                "interfaces and the classes that implement them with -jvm-default=no-compatibility, which adds no bridges."
+        assertThat(run.failures.map { it.substringAfter("]: ") }.distinct(), fixture.simpleName)
+            .containsExactly(refusalFor(declaredIn.map { "$owner$it.$test" }))
+    }
+
+    /** [declaredIn] declares the test of each interface too. The bodies in [ran] are the only ones that did. */
+    private fun assertBothRefused(
+        fixture: KClass<*>, declaredIn: String, vararg ran: String, passed: List<String> = ran.toList()
+    ) {
+        val run = Run(selectClass(fixture.java))
+        assertThat(run.bodies, fixture.simpleName).isEqualTo(ran.toList())
+        assertThat(run.passed, fixture.simpleName).isEqualTo(passed)
+        assertThat(run.aborted, fixture.simpleName).isEmpty()
+        assertThat(run.failures.map { it.substringAfter("]: ") }.distinct().sorted(), fixture.simpleName).isEqualTo(
+            listOf(
+                refusalFor(listOf("$OWNER\$$declaredIn.fromDefault", "$OWNER\$DefaultContract.fromDefault").sorted()),
+                refusalFor(
+                    listOf(
+                        "com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsContract.fromDefaultImpls",
+                        "$OWNER\$$declaredIn.fromDefaultImpls"
+                    )
+                )
+            ).sorted()
         )
     }
+
+    private fun refusalFor(declarations: List<String>): String =
+        "it's a bridge Kotlin adds for a test inherited from an interface, and which of these it stands for isn't " +
+            "clear: $declarations. Give them different names, or compile the interfaces and the classes that " +
+            "implement them with -jvm-default=no-compatibility, which adds no bridges."
 
     private class Run(selector: DiscoverySelector) {
         private val events = EngineTestKit.engine("junit-jupiter").selectors(selector).execute().allEvents()
@@ -416,6 +539,192 @@ class InterfaceBridgeTest {
         }
     }
 
+    @JvmInline
+    value class Label(val text: String) : Comparable<Label> {
+        override fun compareTo(other: Label): Int = text.compareTo(other.text)
+    }
+
+    @JvmInline
+    value class Nickname(val text: String?)
+
+    class WithNullLabelFixture : WithNullContract<Label>, DefaultImplsWithNull<Label> {
+        companion object {
+            fun values() = listOf(Label("a"))
+        }
+    }
+
+    class FilteredLabelFixture : DefaultImplsWithNull<Label> {
+        companion object {
+            fun values() = listOf(Label("a"), Label("b"))
+
+            fun withNullDefaultImpls_filter(value: Label?) = value?.text != "b"
+        }
+    }
+
+    class WithNullNicknameFixture : WithNullContract<Nickname>, DefaultImplsWithNull<Nickname> {
+        companion object {
+            fun values() = listOf(Nickname("a"))
+        }
+    }
+
+    class WithNullNullableLabelFixture : DefaultImplsWithNull<Label?> {
+        companion object {
+            fun values() = listOf(Label("a"))
+        }
+    }
+
+    abstract class NullableLabels<L : Label> : DefaultImplsWithNull<L?>
+
+    class WithNullNullableBoundFixture : NullableLabels<Label>() {
+        companion object {
+            fun values() = listOf(Label("a"))
+        }
+    }
+
+    interface Helper<T> {
+        @GeneratedParametersTest(name = "helped {arguments}")
+        fun helped(@ValuesFrom("values") value: T) = record(value)
+
+        private fun record(value: T) = Bodies.ran("helped", value)
+    }
+
+    class HelperFixture : Helper<Price>, DefaultImplsHelper<Price> {
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    interface Names<T> {
+        @GeneratedParametersTest(name = "remove {arguments}")
+        fun remove(@ValuesFrom("values") value: T) = Bodies.ran("remove", value)
+
+        @GeneratedParametersTest(name = "removeNullable {arguments}")
+        fun removeNullable(@ValuesFrom("values") value: T) = Bodies.ran("removeNullable", value)
+    }
+
+    class NamesFixture : Names<String>, DefaultImplsNames<String> {
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
+    class ThroughJavaFixture : Strings(), JavaContract<String> {
+        companion object {
+            fun values() = listOf("a", "b")
+        }
+    }
+
+    class PlainPriceOverrideFixture : Comparables<Price>() {
+        override fun fromDefault(value: Price) = Bodies.ran("own", value)
+
+        override fun fromDefaultImpls(value: Price) = Bodies.ran("own", value)
+
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    class PlainLabelOverrideFixture : Comparables<Label>() {
+        override fun fromDefault(value: Label) = Bodies.ran("own", value)
+
+        override fun fromDefaultImpls(value: Label) = Bodies.ran("own", value)
+
+        companion object {
+            fun values() = listOf(Label("a"))
+        }
+    }
+
+    class AnnotatedPriceOverrideFixture : Comparables<Price>() {
+        @GeneratedParametersTest(name = "own {arguments}")
+        override fun fromDefault(@LongSource([7]) value: Price) = Bodies.ran("own", value)
+
+        @GeneratedParametersTest(name = "own {arguments}")
+        override fun fromDefaultImpls(@LongSource([8]) value: Price) = Bodies.ran("own", value)
+
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    abstract class PriceOverrides : Comparables<Price>() {
+        override fun fromDefault(value: Price) = Bodies.ran("own", value)
+
+        override fun fromDefaultImpls(value: Price) = Bodies.ran("own", value)
+    }
+
+    class InheritedPriceOverrideFixture : PriceOverrides() {
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    interface PlainPriceContract : DefaultContract<Price>, DefaultImplsContract<Price> {
+        override fun fromDefault(value: Price) = Bodies.ran("own", value)
+
+        override fun fromDefaultImpls(value: Price) = Bodies.ran("own", value)
+    }
+
+    class PlainInterfaceOverrideFixture : Comparables<Price>(), PlainPriceContract {
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    interface AnnotatedPriceContract : DefaultContract<Price>, DefaultImplsContract<Price> {
+        @GeneratedParametersTest(name = "own {arguments}")
+        override fun fromDefault(@LongSource([7]) value: Price) = Bodies.ran("own", value)
+
+        @GeneratedParametersTest(name = "own {arguments}")
+        override fun fromDefaultImpls(@LongSource([8]) value: Price) = Bodies.ran("own", value)
+    }
+
+    class AnnotatedInterfaceOverrideFixture : Comparables<Price>(), AnnotatedPriceContract {
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    interface Renamed<T> {
+        @Suppress("INAPPLICABLE_JVM_NAME")
+        @JvmName("compiled")
+        @GeneratedParametersTest(name = "renamed {arguments}")
+        fun original(@ValuesFrom("values") value: T) = Bodies.ran("renamed", value)
+    }
+
+    abstract class ComparableRenamed<C : Comparable<C>> : Renamed<C>
+
+    class RenamedFixture : ComparableRenamed<Price>() {
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    class RenamedOverrideFixture : ComparableRenamed<Price>() {
+        override fun original(value: Price) = Bodies.ran("own", value)
+
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    class RenamedClashFixture : ComparableRenamed<Price>() {
+        @GeneratedParametersTest(name = "clash {arguments}")
+        fun compiled(@LongSource([7]) value: Long) = Bodies.ran("clash", value)
+
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    object PriceBodies : PlainPriceContract
+
+    class DelegatedPriceFixture :
+        Comparables<Price>(), DefaultContract<Price> by PriceBodies, DefaultImplsContract<Price> by PriceBodies {
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
     interface DefaultOverride<T> : DefaultContract<T> {
         @GeneratedParametersTest(name = "override {arguments}")
         override fun fromDefault(@ValuesFrom("values") value: T) = Bodies.ran("override", value)
@@ -502,12 +811,27 @@ class InterfaceBridgeTest {
         }
     }
 
+    /** Compiled, a suspending function has one parameter more, the continuation. */
+    class SuspendingOverloadFixture : DefaultContract<String>, DefaultImplsContract<String> {
+        suspend fun fromDefault(value: Long) = Bodies.ran("suspending", value)
+
+        suspend fun fromDefaultImpls(value: Long) = Bodies.ran("suspending", value)
+
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
     interface HyphenatedContract<T> {
         @GeneratedParametersTest(name = "adds {arguments}")
         fun adds(@LongSource([1]) value: T) = Bodies.ran("adds", value)
 
         @GeneratedParametersTest(name = "adds-one {arguments}")
         fun `adds-one`(@LongSource([1]) value: T) = Bodies.ran("adds-one", value)
+
+        /** Ends like the compiled name of a function that has a value class. */
+        @GeneratedParametersTest(name = "adds-several {arguments}")
+        fun `adds-several`(@LongSource([1]) value: T) = Bodies.ran("adds-several", value)
     }
 
     class HyphenatedFixture : HyphenatedContract<Amount>

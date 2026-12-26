@@ -72,13 +72,16 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext, d
                 .mapTo(mutableSetOf()) { leading.size + it.index }
         )
         nullsRefused = if (context.requiredTestMethod.declaringClass.isAnnotationPresent(Metadata::class.java)) {
+            val bridgedTypes = context.requiredTestMethod.bridgedParameterTypes()
             parameters.withIndex()
                 .filter { (_, parameter) -> parameter.annotations.any { it is WithNull } }
-                .filter { (valueIndex, _) -> requiredTestMethod.refusesNullAt(valueIndex) }
-                .associate { (valueIndex, parameter) ->
-                    leading.size + valueIndex to
-                        "@WithNull cannot be applied to [${parameter.name}]: ${parameter.type} cannot hold null"
+                .mapNotNull { (valueIndex, parameter) ->
+                    val index = leading.size + valueIndex
+                    val refusing = parameter.type.takeIf { requiredTestMethod.refusesNullAt(valueIndex) }
+                        ?: bridgedTypes?.get(index)?.takeIf { it.isNonNullValueClass() }
+                    refusing?.let { index to "@WithNull cannot be applied to [${parameter.name}]: $it cannot hold null" }
                 }
+                .toMap()
         } else {
             emptyMap()
         }
@@ -197,6 +200,9 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext, d
         val shape = ValueClassShape.of(this) ?: return true
         return shape.underlyingType.refusesNull()
     }
+
+    /** A bridge would box the null, and the test would receive a value class around it. */
+    private fun KType.isNonNullValueClass(): Boolean = !isMarkedNullable && ValueClassShape.of(this) != null
 
     /**
      * `T & Any` has the classifier and the nullable bounds of `T`, so only its subtyping tells them apart.

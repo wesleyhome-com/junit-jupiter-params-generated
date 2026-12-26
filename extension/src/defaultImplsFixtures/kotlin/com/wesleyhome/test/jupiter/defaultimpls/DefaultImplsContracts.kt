@@ -2,6 +2,7 @@ package com.wesleyhome.test.jupiter.defaultimpls
 
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
+import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -33,6 +34,26 @@ interface DefaultImplsOverride<T> : DefaultImplsContract<T> {
 interface DefaultImplsPairs<T> {
     @GeneratedParametersTest(name = "pair {arguments}")
     fun pair(@IntSource([1, 2]) low: T, @IntSource([1, 2]) high: T, unannotated: T) = Bodies.ran("pair", "$low, $high")
+}
+
+interface DefaultImplsHelper<T> {
+    @GeneratedParametersTest(name = "helped defaultImpls {arguments}")
+    fun helpedDefaultImpls(@ValuesFrom("values") value: T) = record(value)
+
+    private fun record(value: T) = Bodies.ran("helped defaultImpls", value)
+}
+
+interface DefaultImplsNames<T> {
+    @GeneratedParametersTest(name = "save {arguments}")
+    fun save(@ValuesFrom("values") value: T) = Bodies.ran("save", value)
+
+    @GeneratedParametersTest(name = "saveNullable {arguments}")
+    fun saveNullable(@ValuesFrom("values") value: T) = Bodies.ran("saveNullable", value)
+}
+
+interface DefaultImplsWithNull<T> {
+    @GeneratedParametersTest(name = "withNull defaultImpls {arguments}")
+    fun withNullDefaultImpls(@WithNull @ValuesFrom("values") value: T) = Bodies.ran("withNull defaultImpls", value)
 }
 
 @JvmInline
