@@ -95,7 +95,12 @@ internal class ParametersGenerator(
         } else {
             providers.map { optionsFrom(it, testParameter, declaredName) }.reduce(CountedOptions::plus)
         }
-        return if (testParameter.isNullable) values + CountedOptions.of(listOf(null)) else values
+        val options = if (testParameter.isNullable) values + CountedOptions.of(listOf(null)) else values
+        if (options.count == BigInteger.ZERO) {
+            providers.filterIsInstance<ValuesFromDataProvider>().firstOrNull()
+                ?.let { throw it.noValues(testParameter.copy(name = declaredName)) }
+        }
+        return options
     }
 
     /**

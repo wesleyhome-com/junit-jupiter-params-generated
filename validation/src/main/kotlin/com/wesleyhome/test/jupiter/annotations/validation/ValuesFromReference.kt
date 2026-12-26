@@ -66,6 +66,8 @@ class ValuesFromReference private constructor(
     fun threw(cause: Throwable): String =
         "$prefix: [$functionName] threw ${cause.javaClass.simpleName}: ${cause.message}"
 
+    fun noValues(): String = "$prefix: [$functionName] returned no values. Return at least one."
+
     fun tooMany(limit: Long, property: String): String =
         "$prefix: [$functionName] returned more than $limit values, the most one test may generate. " +
             "Return fewer, or raise $property."
