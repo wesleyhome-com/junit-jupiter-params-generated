@@ -65,8 +65,8 @@ jobs:
         with:
           java-version: '17'
           distribution: 'corretto'
-      - name: Run the tests on the oldest Kotlin runtime and JUnit supported
-        run: ./gradlew check -PkotlinRuntime=2.2.21 -PjunitVersion=6.0.3 --no-daemon
+      - name: Run the tests on the oldest Kotlin runtime, JUnit and KSP supported
+        run: ./gradlew check -PkotlinRuntime=2.2.21 -PjunitVersion=6.0.3 -PkspVersion=2.2.21-2.0.4 --no-daemon
 
   publish-snapshot-docs:
     needs: build-snapshot-gradle-project

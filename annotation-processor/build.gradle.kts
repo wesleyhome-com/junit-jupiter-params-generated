@@ -23,6 +23,22 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// `-PkspVersion=2.2.21-2.0.4` runs the tests on another KSP, such as the oldest one supported, as
+// -PjunitVersion does for JUnit. KspVersionTest checks the version they ran on.
+val kspVersion = providers.gradleProperty("kspVersion").orNull
+kspVersion?.let { version ->
+    configurations.named("testRuntimeClasspath") {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "com.google.devtools.ksp") {
+                useVersion(version)
+            }
+        }
+    }
+}
+tasks.test {
+    systemProperty("kspVersion", kspVersion ?: libs.versions.ksp.get())
+}
+
 tasks.jacocoTestCoverageVerification {
     violationRules {
         // A percent below the coverage when a minimum was last raised, rounded down, because in

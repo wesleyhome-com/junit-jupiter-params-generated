@@ -41,7 +41,10 @@ class ValuesFromResolutionTest {
             "library.LibraryOwner.Nested#ints" to "2",
             "library.LibraryOwner\$Nested#ints" to "2",
             "library.LibraryMerged#mergedLibraryInts" to "3",
-            "library.LibraryMerged#otherMergedLibraryInts" to "4"
+            "library.LibraryMerged#otherMergedLibraryInts" to "4",
+            "library.Library\$Merged#dollarLibraryInts" to "5",
+            "library.Library.Merged#dollarLibraryInts" to "5",
+            "library.LibraryKt__NamedLikeAPart#intsOutsideAPart" to "6"
         )
         assertRefused(
             "library.WrongNameKt#libraryInts" to "no class named [library.WrongNameKt]",
@@ -168,8 +171,7 @@ class ValuesFromResolutionTest {
         assertResolves(
             "fixtures.Merged__OnePartKt#inOnePart" to "6",
             "fixtures.Merged__AnotherPartKt#inAnotherPart" to "7",
-            "fixtures.Merged___1_more_partKt#inAnOddlyNamedPart" to "9",
-            "library.LibraryMerged__LibraryPartKt#mergedLibraryInts" to "3"
+            "fixtures.Merged___1_more_partKt#inAnOddlyNamedPart" to "9"
         )
         assertRefused(
             "fixtures.Merged__OnePartKt#inAnotherPart" to
@@ -178,6 +180,29 @@ class ValuesFromResolutionTest {
             "fixtures.ContextKt__ContextKt#topLevel" to "no class named [fixtures.ContextKt__ContextKt]",
             "fixtures.Renamed__JvmNamedKt#inARenamedFile" to "no class named [fixtures.Renamed__JvmNamedKt]",
             "fixtures.Double#underscored" to "no class named [fixtures.Double]"
+        )
+    }
+
+    @Test
+    fun testTheHiddenClassOfAFileInAnotherModulesMultifileClass() {
+        assertResolves(
+            "library.LibraryMerged__LibraryPartKt#mergedLibraryInts" to "3",
+            "library.LibraryMerged__OtherLibraryPartKt#otherMergedLibraryInts" to "4",
+            "library.Library\$Merged__DollarPartKt#dollarLibraryInts" to "5"
+        )
+        assertRefused(
+            "library.LibraryMerged__LibraryPartKt#missing" to
+                "no function named [missing] on LibraryMerged__LibraryPartKt or its companion object",
+            "library.LibraryMerged__LibraryPartKt#countedLibraryInts" to
+                "[countedLibraryInts] must take no arguments, but takes 1",
+            "library.LibraryKt__NamedLikeAPart#libraryInts" to
+                "no function named [libraryInts] on LibraryKt__NamedLikeAPart or its companion object"
+        )
+        assertRefusedUnlessKspHidesTheFile(
+            "library.LibraryMerged__OtherLibraryPartKt#mergedLibraryInts" to
+                "no function named [mergedLibraryInts] on LibraryMerged__OtherLibraryPartKt or its companion object",
+            "library.LibraryMerged__MissingKt#mergedLibraryInts" to "no class named [library.LibraryMerged__MissingKt]",
+            "library.LibraryKt__LibraryKt#libraryInts" to "no class named [library.LibraryKt__LibraryKt]"
         )
     }
 
@@ -204,13 +229,20 @@ class ValuesFromResolutionTest {
     private fun assertResolves(vararg expected: Pair<String, String>) =
         assertOutcomes(expected.map { (reference, value) -> Outcome(reference, emptyList(), "ran with $value") })
 
-    private fun assertRefused(vararg expected: Pair<String, String>) =
+    private fun assertRefused(vararg expected: Pair<String, String>) = assertOutcomes(expected.map { refused(it) })
+
+    /** From 2.3.16 on, KSP doesn't say which file another module's function is in, so only the test run can tell. */
+    private fun assertRefusedUnlessKspHidesTheFile(vararg expected: Pair<String, String>) =
         assertOutcomes(
-            expected.map { (reference, problem) ->
-                val message = "@ValuesFrom(\"$reference\") on [value]: $problem"
-                Outcome(reference, listOf(message), message)
-            }
+            expected.map { refused(it) }
+                .map { if (KSP_VERSION < KotlinVersion(2, 3, 16)) it else it.copy(processorErrors = emptyList()) }
         )
+
+    private fun refused(expected: Pair<String, String>): Outcome {
+        val (reference, problem) = expected
+        val message = "@ValuesFrom(\"$reference\") on [value]: $problem"
+        return Outcome(reference, listOf(message), message)
+    }
 
     private fun assertOutcomes(expected: List<Outcome>) {
         val sources = FIXTURES + testClassWith(expected.map { it.reference })
@@ -254,6 +286,10 @@ class ValuesFromResolutionTest {
     }
 
     private companion object {
+        /** The Kotlin version that KSP versions such as `2.2.21-2.0.4` start with, or KSP's own since 2.3.0. */
+        val KSP_VERSION: KotlinVersion = System.getProperty("kspVersion").substringBefore('-').split('.')
+            .let { (major, minor, patch) -> KotlinVersion(major.toInt(), minor.toInt(), patch.toInt()) }
+
         const val INSTANCE_FUNCTION =
             "must be static or declared in an object or companion object, because values are generated before " +
                 "the test instance exists"
