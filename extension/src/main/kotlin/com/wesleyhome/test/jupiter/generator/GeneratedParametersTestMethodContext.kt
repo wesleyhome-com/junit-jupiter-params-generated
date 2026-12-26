@@ -25,7 +25,7 @@ import kotlin.reflect.jvm.javaMethod
 import kotlin.reflect.jvm.kotlinFunction
 import kotlin.reflect.typeOf
 
-internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
+internal class GeneratedParametersTestMethodContext(context: ExtensionContext, declaration: Method) {
     val testModel: TestModel
     val namePattern: String
     val strategy: GenerationStrategy
@@ -42,7 +42,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
     private val testName: String
 
     init {
-        val requiredTestMethod = context.requiredTestMethod.kotlinFunction!!
+        val requiredTestMethod = declaration.kotlinFunction!!
         testName = requiredTestMethod.name
         val generated = requiredTestMethod.findAnnotation<GeneratedParametersTest>()
         namePattern = generated?.name ?: DEFAULT_DISPLAY_NAME
@@ -66,19 +66,22 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
                     annotations = parameter.annotations.toList()
                 )
             },
-            declaredNames = context.requiredTestMethod.declaredParameterNames(),
+            declaredNames = declaration.declaredParameterNames(),
             sourcedOnly = parameters.withIndex()
                 .filter { it.value.type.classifier is KTypeParameter }
                 .mapTo(mutableSetOf()) { leading.size + it.index }
         )
         nullsRefused = if (context.requiredTestMethod.declaringClass.isAnnotationPresent(Metadata::class.java)) {
+            val bridgedTypes = context.requiredTestMethod.bridgedParameterTypes()
             parameters.withIndex()
                 .filter { (_, parameter) -> parameter.annotations.any { it is WithNull } }
-                .filter { (valueIndex, _) -> requiredTestMethod.refusesNullAt(valueIndex) }
-                .associate { (valueIndex, parameter) ->
-                    leading.size + valueIndex to
-                        "@WithNull cannot be applied to [${parameter.name}]: ${parameter.type} cannot hold null"
+                .mapNotNull { (valueIndex, parameter) ->
+                    val index = leading.size + valueIndex
+                    val refusing = parameter.type.takeIf { requiredTestMethod.refusesNullAt(valueIndex) }
+                        ?: bridgedTypes?.get(index)?.takeIf { it.isNonNullValueClass() }
+                    refusing?.let { index to "@WithNull cannot be applied to [${parameter.name}]: $it cannot hold null" }
                 }
+                .toMap()
         } else {
             emptyMap()
         }
@@ -197,6 +200,9 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
         val shape = ValueClassShape.of(this) ?: return true
         return shape.underlyingType.refusesNull()
     }
+
+    /** A bridge would box the null, and the test would receive a value class around it. */
+    private fun KType.isNonNullValueClass(): Boolean = !isMarkedNullable && ValueClassShape.of(this) != null
 
     /**
      * `T & Any` has the classifier and the nullable bounds of `T`, so only its subtyping tells them apart.

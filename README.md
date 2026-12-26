@@ -712,6 +712,14 @@ abstract class SizeContract<T> {
 class IntSizeTest : SizeContract<Int>()
 ```
 
+A generic Kotlin interface works too, but Kotlin may add a method for the test to the class that binds
+`T`, such as `size(int)` for the interface's `size(T)`, and JUnit takes that for a test as well. The test
+still runs once: where JUnit finds both methods, the added one is skipped, and its reason names the other.
+If the class, its superclasses and its interfaces declare the test more than once, such as with an
+override or an overload with as many parameters, the added method fails, because it isn't clear which one
+it stands for. Give them different names, or compile the interfaces and the classes that implement them
+with `-jvm-default=no-compatibility`, which adds no such methods.
+
 A type parameter that isn't bound, such as a generic function's, takes its upper bound, `Any` unless
 it declares one. If it declares several, it takes the first: `Comparable` for
 `where T : Comparable<T>, T : Number`. A null case comes from `@WithNull` or a nullable declaration
