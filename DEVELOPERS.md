@@ -43,6 +43,9 @@ Run from repository root.
   kotlin-reflect are skipped (see [Kotlin Versions](#kotlin-versions)). It combines with
   `-PjunitVersion`:
   - `./gradlew test -PkotlinRuntime=2.2.21 -PjunitVersion=6.0.3`
+- Run the annotation processor's tests on another KSP, such as 2.2.21-2.0.4, the oldest supported. That
+  one doesn't find the functions of Kotlin 2.4's `kotlin-stdlib`, so give it 2.2.21's:
+  - `./gradlew :annotation-processor:test -PkspVersion=2.2.21-2.0.4 -PkotlinRuntime=2.2.21`
 - Build and test a Kotlin 2.2 project against this build's output (see [Kotlin Versions](#kotlin-versions)):
   - `bash .github/scripts/consumer-smoke-test.sh`
 - Check test coverage against the gate (see [Coverage Gate](#coverage-gate)):
@@ -196,9 +199,9 @@ every test goes through, and turned a one-minute run into twenty.
   starts, a run deletes every module's previous report, so a module it skips or doesn't reach has
   none. The summary names each report it reads, with the time PIT wrote it.
 - **JUnit.** PIT runs the tests through the JUnit Platform with `pitest-junit5-plugin`, on the JUnit
-  of the tests' runtime classpath, so `-PjunitVersion` and `-PkotlinRuntime` apply to it as they do
-  to `test`. The tests that run fixtures through `EngineTestKit` work under it, and the minions get
-  the `test` task's system properties.
+  of the tests' runtime classpath, so `-PjunitVersion`, `-PkotlinRuntime` and `-PkspVersion`
+  apply to it as they do to `test`. The tests that run fixtures through `EngineTestKit` work under it,
+  and the minions get the `test` task's system properties.
 
 **Run time.** Measured on a 20-thread machine, with the classes already compiled and up to 13
 minions at once, before the default was four. In each module that has some of the classes, PIT first
@@ -362,7 +365,8 @@ own, so they don't take other tests with them, and their tests are skipped on a 
 `consumer-tests/kotlin-2.2` is a separate Gradle build: a project's test setup, compiled by Kotlin
 2.2.21. It runs a generated test with a filter, `@ValuesFrom` and a value class, and the annotation
 processor under KSP 2.2.21-2.0.4, the oldest KSP it supports. The processor's own tests, and
-`examples`, run the KSP it's compiled against, from the version catalog.
+`examples`, run the KSP it's compiled against, from the version catalog, and the processor's tests also
+run on that oldest one, in the `floor-versions` job below.
 `.github/scripts/consumer-smoke-test.sh` publishes the three modules with `publishToMavenLocal` into
 `build/consumer-repository` (through `-Dmaven.repo.local`, so `~/.m2` is untouched), then builds and
 tests that project against them twice, with this repository's Gradle wrapper:
@@ -393,8 +397,12 @@ project's makes the project read the POMs and module metadata that are published
 project's own variants, and keeps Kotlin 2.4's Gradle plugin out of a build that uses 2.2's.
 
 The `floor-versions` job of the same workflows runs `./gradlew check -PkotlinRuntime=2.2.21
--PjunitVersion=6.0.3`, every test on the oldest Kotlin runtime and JUnit supported. It runs beside
-`build` rather than in it, so `build` is no slower.
+-PjunitVersion=6.0.3 -PkspVersion=2.2.21-2.0.4`, every test on the oldest Kotlin runtime and JUnit
+supported, and the annotation processor's on the oldest KSP. It runs beside `build` rather than in it,
+so `build` is no slower. `KspVersionTest` fails if the processor's tests run on any other KSP than the
+one asked for. KSP's answers can change between versions, so a test that expects something else from an
+older one, such as those of another module's `@JvmMultifileClass` in `ValuesFromResolutionTest`, reads
+the version from the `kspVersion` system property.
 
 Renovate leaves `consumer-tests` alone: its versions are the oldest TestGamut supports, and
 raising them would stop testing those. Raise them only when a major release raises the minimums.
@@ -521,10 +529,11 @@ Main release/publish behavior is driven by GitHub workflows under `.github/workf
     [upcoming JUnit version](#junit-versions) and
     [site](#documentation-publishing-and-versioning) scripts, and the [website](#the-website), so an
     entry in `CHANGELOG.md` that the site can't show fails here; its `build` check is required to merge,
-  - reruns the tests on the oldest Kotlin runtime and JUnit supported, as the `floor-versions` check.
+  - reruns the tests on the oldest Kotlin runtime, JUnit and KSP supported, as the `floor-versions`
+    check.
 - `build-main.yml`:
   - builds/tests, including the Kotlin 2.2 projects, and reruns the tests on the oldest Kotlin
-    runtime and JUnit supported,
+    runtime, JUnit and KSP supported,
   - publishes SNAPSHOT artifacts when `version` ends with `-SNAPSHOT`,
   - generates docs and publishes them as the snapshot docs (see below).
 - `upcoming-junit.yml`:
