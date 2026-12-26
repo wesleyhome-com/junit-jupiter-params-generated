@@ -18,6 +18,21 @@ site's landing page shows them, or the bold titles of the version's first four e
   annotations and configuration parameters stay as they are. The docs site, the README, the API docs'
   title and the published POMs' names and descriptions use the new name.
 
+### Fixed
+
+- **With KSP 2.3.16, the annotation processor accepts every `@ValuesFrom` class name it accepted
+  before** (#250). Two kinds of reference to a file of another module failed the build with `no class
+  named […]`, although the test runs:
+  - the hidden class of one file of a `@file:JvmMultifileClass`, such as
+    `com.example.Fixtures__PricesKt#prices`. `com.example.Fixtures#prices`, the usual way to write it,
+    was accepted;
+  - a class whose `@file:JvmName` has a `$`, such as `com.example.My$Fixtures#prices`.
+
+  From 2.3.16 on, KSP no longer says which file of another module's `@file:JvmMultifileClass` a function
+  is in. If a reference names the wrong file, or one that doesn't exist, the test run reports it instead
+  of the build. A function that none of the files has still fails the build, and so does one that takes
+  arguments or returns the wrong type. With older KSP versions, nothing changes.
+
 ### Build and docs
 
 - **The docs site has a landing page and release notes** (#257). https://junit-params.wesleyhome.com/
@@ -35,6 +50,9 @@ site's landing page shows them, or the bold titles of the version's first four e
 - **The README says which bound counts when a type parameter has several** (#211). One that isn't
   bound to a type, such as a generic function's, takes the first bound declared: `Comparable` for
   `where T : Comparable<T>, T : Number`. This is how it already worked.
+- **KSP 2.3.16** (#250). The annotation processor's POM asks for `symbol-processing-api` 2.3.16. The
+  `floor-versions` check now also runs the annotation processor's tests on KSP 2.2.21-2.0.4, the oldest
+  it supports, and `-PkspVersion=2.2.21-2.0.4 -PkotlinRuntime=2.2.21` does so locally.
 
 ## [4.1.4] - 2026-12-23
 
