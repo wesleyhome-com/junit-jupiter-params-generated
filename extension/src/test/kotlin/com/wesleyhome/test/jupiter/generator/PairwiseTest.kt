@@ -93,12 +93,21 @@ class PairwiseTest {
         assertThat(entries.single()["generated.invocations"]).isEqualTo("27")
     }
 
+    /** Between two others, so its largest value index is the first of one pair and the second of another. */
+    @Test
+    fun testAParameterWithAsManyValuesAsAllowedIsCovered() {
+        val rows = rowsOf(Fixture::class.java, "asManyValuesAsAllowed")
+        assertThat(uncoveredPairs(rows, 3)).isEmpty()
+        assertThat(rows.map { it[1] }.distinct()).isEqualTo(listOf("1", "65535", "65536"))
+        assertThat(rows).hasSize(6)
+    }
+
     @Test
     fun testAParameterWithTooManyValuesIsReported() {
-        assertThat(executionFailure(Fixture::class.java, "hugeParameter"))
+        assertThat(executionFailure(Fixture::class.java, "tooManyValues"))
             .isInstanceOf(InvalidStrategyException::class)
             .hasMessage(
-                "PAIRWISE supports at most 65536 values per parameter, but one generates 70000. " +
+                "PAIRWISE supports at most 65536 values per parameter, but one generates 65537. " +
                     "Pairwise reduces invocations when there are many parameters, not when there are many values."
             )
     }
@@ -192,9 +201,18 @@ class PairwiseTest {
         ) {
         }
 
+        /** The filter leaves few combinations to choose from, because choosing from all of them is slow. */
+        @GeneratedParametersTest(name = "{arguments}", strategy = PAIRWISE, filters = ["firstOrLastTwo"])
+        fun asManyValuesAsAllowed(
+            @StringSource(["x", "y"]) before: String,
+            @IntRangeSource(min = 1, max = 65536) most: Int,
+            @StringSource(["x", "y"]) after: String
+        ) {
+        }
+
         @GeneratedParametersTest(name = "{arguments}", strategy = PAIRWISE)
-        fun hugeParameter(
-            @IntRangeSource(min = 1, max = 70000) a: Int,
+        fun tooManyValues(
+            @IntRangeSource(min = 1, max = 65537) a: Int,
             @StringSource(["x", "y"]) b: String
         ) {
         }
@@ -202,6 +220,9 @@ class PairwiseTest {
         companion object {
             @JvmStatic
             fun startBeforeEnd(start: Int, end: Int): Boolean = start <= end
+
+            @JvmStatic
+            fun firstOrLastTwo(most: Int): Boolean = most == 1 || most >= 65535
 
             @JvmStatic
             fun filteredToNothing_filter(start: Int, end: Int): Boolean = false

@@ -28,7 +28,7 @@ internal object PairwiseCovering {
                 .filter(accepts)
         }
         for (parameter in 0 until arguments.parameterCount) {
-            if (arguments.optionCount(parameter) >= MAX_OPTIONS) {
+            if (arguments.optionCount(parameter) > MAX_OPTIONS) {
                 throw InvalidStrategyException(
                     "PAIRWISE supports at most $MAX_OPTIONS values per parameter, but one generates " +
                         "${arguments.optionCount(parameter)}. Pairwise reduces invocations when there are " +
