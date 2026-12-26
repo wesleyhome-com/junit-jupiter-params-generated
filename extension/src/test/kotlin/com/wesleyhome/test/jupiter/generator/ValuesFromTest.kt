@@ -25,6 +25,7 @@ import com.wesleyhome.test.jupiter.testkit.invocationCounts
 import com.wesleyhome.test.jupiter.testkit.invocationNames
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.platform.commons.PreconditionViolationException
 import kotlin.reflect.full.companionObjectInstance
 
 class ValuesFromTest {
@@ -228,6 +229,37 @@ class ValuesFromTest {
     fun testNullableElementsIntoANullableParameter() {
         assertThat(invocationNames(Fixture::class.java, "nullableElements"))
             .isEqualTo(listOf("Point(x=0, y=0)", "null", "null"))
+    }
+
+    @Test
+    fun testAFunctionReturningNoValuesIsReported() {
+        for (method in listOf("noValues", "noValuesFiltered", "noValuesPairwise")) {
+            assertFails(method, "@ValuesFrom(\"none\") on [a]: [none] returned no values. Return at least one.")
+        }
+        assertFails("noValuesSecond", "@ValuesFrom(\"none\") on [b]: [none] returned no values. Return at least one.")
+    }
+
+    @Test
+    fun testAFunctionReturningNoValuesIsReportedWhenTheOtherSourceHasNoneEither() {
+        assertFails("noValuesAtAll", "@ValuesFrom(\"none\") on [n]: [none] returned no values. Return at least one.")
+    }
+
+    /** There's no function to name, so JUnit's own error stands. */
+    @Test
+    fun testNoValuesWithoutAFunctionAreReportedAsBefore() {
+        assertThat(executionFailure(Fixture::class.java, "noValuesWithoutAFunction"))
+            .isInstanceOf(PreconditionViolationException::class)
+    }
+
+    @Test
+    fun testAFunctionMayReturnNoValuesWhenTheParameterHasOthers() {
+        assertThat(invocationNames(Fixture::class.java, "noValuesOrNull")).isEqualTo(listOf("null, true", "null, false"))
+        assertThat(invocationNames(Fixture::class.java, "noValuesOrNullFiltered")).isEqualTo(listOf("null, true"))
+        assertThat(invocationNames(Fixture::class.java, "noValuesOrNullPairwise"))
+            .isEqualTo(listOf("null, true", "null, false"))
+        assertThat(invocationNames(Fixture::class.java, "noValuesNullable")).isEqualTo(listOf("null"))
+        assertThat(invocationNames(Fixture::class.java, "noValuesThenOthers")).isEqualTo(listOf("1", "2"))
+        assertThat(invocationNames(Fixture::class.java, "othersThenNoValues")).isEqualTo(listOf("1", "2"))
     }
 
     @Test
@@ -485,6 +517,54 @@ class ValuesFromTest {
         }
 
         @GeneratedParametersTest
+        fun noValues(@ValuesFrom("none") a: Int, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(filters = ["keepAll"])
+        fun noValuesFiltered(@ValuesFrom("none") a: Int, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(strategy = GenerationStrategy.PAIRWISE)
+        fun noValuesPairwise(@ValuesFrom("none") a: Int, b: Boolean) {
+        }
+
+        @GeneratedParametersTest
+        fun noValuesSecond(@ValuesFrom("points") a: Point, @ValuesFrom("none") b: Int) {
+        }
+
+        @GeneratedParametersTest
+        fun noValuesAtAll(@IntSource([]) @ValuesFrom("none") n: Int) {
+        }
+
+        @GeneratedParametersTest
+        fun noValuesWithoutAFunction(@IntSource([]) n: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun noValuesOrNull(@ValuesFrom("none") @WithNull a: Int?, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}", filters = ["onlyTrue"])
+        fun noValuesOrNullFiltered(@ValuesFrom("none") @WithNull a: Int?, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}", strategy = GenerationStrategy.PAIRWISE)
+        fun noValuesOrNullPairwise(@ValuesFrom("none") @WithNull a: Int?, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun noValuesNullable(@ValuesFrom("none") a: Int?) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun noValuesThenOthers(@ValuesFrom("none") @IntSource([1, 2]) n: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun othersThenNoValues(@IntSource([1, 2]) @ValuesFrom("none") n: Int) {
+        }
+
+        @GeneratedParametersTest
         fun missing(@ValuesFrom("nope") point: Point) {
         }
 
@@ -588,6 +668,15 @@ class ValuesFromTest {
 
             @JvmStatic
             fun filtered_filter(a: Point, b: Point): Boolean = a != b
+
+            @JvmStatic
+            fun none(): List<Int> = emptyList()
+
+            @JvmStatic
+            fun keepAll(b: Boolean): Boolean = true
+
+            @JvmStatic
+            fun onlyTrue(b: Boolean): Boolean = b
 
             @JvmStatic
             fun pointsAndNull(): List<Point?> = listOf(ORIGIN, null)
