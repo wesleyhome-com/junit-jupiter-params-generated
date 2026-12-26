@@ -27,6 +27,14 @@ site's landing page shows them, or the bold titles of the version's first four e
   lead to `/latest/`.
 - **Renovate no longer proposes major Vite updates for the website** (#261). VitePress 1.6.4 doesn't
   build with Vite 8. Minor and patch updates still arrive with the other routine ones.
+- **The README names both errors that Maven projects on Kotlin 2.2 or 2.3 can get without their own
+  `kotlin-reflect`** (#262). It explained only the compile error on Kotlin 2.2. On 2.3.0 and 2.3.10
+  the tests compile, and then every generated test fails with
+  `NoClassDefFoundError: kotlin/jvm/internal/KotlinGenericDeclaration`. The fix is the same for both,
+  and still the one the README gave: declare `kotlin-reflect` at your own Kotlin version.
+- **The README says which bound counts when a type parameter has several** (#211). One that isn't
+  bound to a type, such as a generic function's, takes the first bound declared: `Comparable` for
+  `where T : Comparable<T>, T : Number`. This is how it already worked.
 
 ## [4.1.4] - 2026-12-23
 

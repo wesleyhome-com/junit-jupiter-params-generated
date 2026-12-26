@@ -120,9 +120,17 @@ TestGamut is compiled by Kotlin 2.4 for Kotlin 2.2, Spring Boot 4.0's: its class
   code compiles against your own `kotlin-stdlib`, and your tests run on 2.4.21's. A newer standard
   library runs code compiled for an older one.
 - In a Maven project on Kotlin 2.2 or 2.3 without it, declare `kotlin-stdlib` and `kotlin-reflect`
-  at your own Kotlin version, `kotlin-reflect` with `test` scope. Maven puts a test dependency's
-  runtime dependencies on the test compile classpath, where a Kotlin 2.2 compiler fails on
-  `kotlin-reflect` 2.4.21's metadata. Your declarations are nearer, so they win.
+  at your own Kotlin version, `kotlin-reflect` with `test` scope. Your declarations are nearer than
+  TestGamut's, so they win.
+
+Without that `kotlin-reflect`, Maven puts 2.4.21's on the test classpath, for both compiling and
+running, next to your older `kotlin-stdlib`. That can fail in two ways:
+
+- On Kotlin 2.2, the tests don't compile, because the compiler can't read `kotlin-reflect` 2.4.21:
+  `The binary version of its metadata is 2.4.0, expected version is 2.2.0`.
+- On Kotlin 2.3.0 and 2.3.10, the tests compile, but every generated test fails with
+  `NoClassDefFoundError: kotlin/jvm/internal/KotlinGenericDeclaration`. `kotlin-reflect` 2.4.21
+  needs that class, and `kotlin-stdlib` has it only from 2.3.20 on.
 
 The optional annotation processor runs under KSP, which reads a module's Kotlin and Java sources, so
 it validates tests in both. Without the processor, misconfigured annotations surface when the test
@@ -705,9 +713,11 @@ class IntSizeTest : SizeContract<Int>()
 ```
 
 A type parameter that isn't bound, such as a generic function's, takes its upper bound, `Any` unless
-it declares one. A null case comes from `@WithNull` or a nullable declaration (`size: T?`), not from
-the type it's bound to. Without a source annotation, such a parameter is left to other parameter
-resolvers, even when it's bound to a type such as `Boolean` that would otherwise be generated.
+it declares one. If it declares several, it takes the first: `Comparable` for
+`where T : Comparable<T>, T : Number`. A null case comes from `@WithNull` or a nullable declaration
+(`size: T?`), not from the type it's bound to. Without a source annotation, such a parameter is left
+to other parameter resolvers, even when it's bound to a type such as `Boolean` that would otherwise
+be generated.
 
 ## Context Parameters and Suspending Tests
 

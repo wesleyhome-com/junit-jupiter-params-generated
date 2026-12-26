@@ -214,7 +214,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
     /**
      * A type parameter takes the type the test class binds it to, so a contract test inherited from a
      * generic base generates for its subclass's type. Unbound, as on a generic function, it takes its
-     * upper bound.
+     * upper bound, the first one declared if there are several.
      */
     private fun classOf(type: KType): KClass<*> = when (val classifier = type.classifier) {
         is KClass<*> -> classifier
