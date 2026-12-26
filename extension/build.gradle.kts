@@ -29,11 +29,16 @@ tasks.named<JavaCompile>(strippedFixtures.compileJavaTaskName) {
     options.isDebug = false
 }
 
-// Interfaces compiled as Kotlin did by default before 2.2, with their functions' bodies in DefaultImpls.
+// How an interface's functions compile decides whether a class that inherits them gets bridges, so these
+// use the other two modes: the default before Kotlin 2.2, and the one that adds no bridges.
 val defaultImplsFixtures: SourceSet = sourceSets.create("defaultImplsFixtures")
+val noBridgeFixtures: SourceSet = sourceSets.create("noBridgeFixtures")
 tasks.named<KotlinJvmCompile>(defaultImplsFixtures.getCompileTaskName("kotlin")) {
     compilerOptions.jvmDefault = JvmDefaultMode.DISABLE
     compilerOptions.javaParameters = false
+}
+tasks.named<KotlinJvmCompile>(noBridgeFixtures.getCompileTaskName("kotlin")) {
+    compilerOptions.jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
 }
 
 dependencies {
@@ -41,9 +46,12 @@ dependencies {
     consumerFixtures.implementationConfigurationName(strippedFixtures.output)
     strippedFixtures.implementationConfigurationName(project(path))
     defaultImplsFixtures.implementationConfigurationName(project(path))
+    noBridgeFixtures.implementationConfigurationName(project(path))
+    noBridgeFixtures.implementationConfigurationName(defaultImplsFixtures.output)
     testImplementation(consumerFixtures.output)
     testImplementation(strippedFixtures.output)
     testImplementation(defaultImplsFixtures.output)
+    testImplementation(noBridgeFixtures.output)
 }
 
 dependencies {

@@ -25,7 +25,7 @@ import kotlin.reflect.jvm.javaMethod
 import kotlin.reflect.jvm.kotlinFunction
 import kotlin.reflect.typeOf
 
-internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
+internal class GeneratedParametersTestMethodContext(context: ExtensionContext, declaration: Method) {
     val testModel: TestModel
     val namePattern: String
     val strategy: GenerationStrategy
@@ -42,7 +42,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
     private val testName: String
 
     init {
-        val requiredTestMethod = context.requiredTestMethod.kotlinFunction!!
+        val requiredTestMethod = declaration.kotlinFunction!!
         testName = requiredTestMethod.name
         val generated = requiredTestMethod.findAnnotation<GeneratedParametersTest>()
         namePattern = generated?.name ?: DEFAULT_DISPLAY_NAME
@@ -66,7 +66,7 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext) {
                     annotations = parameter.annotations.toList()
                 )
             },
-            declaredNames = context.requiredTestMethod.declaredParameterNames(),
+            declaredNames = declaration.declaredParameterNames(),
             sourcedOnly = parameters.withIndex()
                 .filter { it.value.type.classifier is KTypeParameter }
                 .mapTo(mutableSetOf()) { leading.size + it.index }

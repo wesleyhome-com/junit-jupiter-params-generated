@@ -7,6 +7,7 @@ import com.wesleyhome.test.jupiter.GeneratedParametersReport
 import com.wesleyhome.test.jupiter.MAX_PERMUTATIONS_PROPERTY
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
 import com.wesleyhome.test.jupiter.annotations.GenerationStrategy
+import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.ExtensionContext.Namespace.create
@@ -23,8 +24,13 @@ import kotlin.reflect.jvm.kotlinFunction
 internal class GeneratedParametersTestExtension : TestTemplateInvocationContextProvider {
     override fun supportsTestTemplate(context: ExtensionContext): Boolean {
         return if (!context.testMethod.isPresent) false else {
-            val kFunction = context.requiredTestMethod.kotlinFunction ?: throw PreconditionViolationException(
-                "@GeneratedParametersTest can't run [${context.requiredTestMethod}]: Kotlin reflection doesn't " +
+            val testMethod = context.requiredTestMethod
+            val declaration = testMethod.declaringTest(context.requiredTestClass)
+            if (declaration != testMethod && discovers(context.requiredTestClass, declaration)) {
+                Assumptions.abort<Unit>("[$testMethod] is a bridge Kotlin adds. JUnit runs the test as [$declaration].")
+            }
+            val kFunction = declaration.kotlinFunction ?: throw PreconditionViolationException(
+                "@GeneratedParametersTest can't run [$testMethod]: Kotlin reflection doesn't " +
                     "describe it, as happens for the overloads @JvmOverloads adds. Remove @JvmOverloads from the test."
             )
             if (kFunction.hasAnnotation<GeneratedParametersTest>()) {
@@ -33,7 +39,7 @@ internal class GeneratedParametersTestExtension : TestTemplateInvocationContextP
                         "Test annotated with @GeneratedParametersTest cannot be annotated with @ParameterizedTest"
                     )
                 }
-                val methodContext = GeneratedParametersTestMethodContext(context)
+                val methodContext = GeneratedParametersTestMethodContext(context, declaration)
                 requireNoRepetitionsOfGeneratedParameters(context, methodContext)
                 getStore(context).put(METHOD_CONTEXT_KEY, methodContext)
                 true

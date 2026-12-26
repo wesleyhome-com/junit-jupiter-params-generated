@@ -2,34 +2,33 @@ package com.wesleyhome.test.jupiter.generator
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
-import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
-import com.wesleyhome.test.jupiter.annotations.StringSource
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
+import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.number.IntSource
 import com.wesleyhome.test.jupiter.annotations.number.LongSource
 import com.wesleyhome.test.jupiter.defaultimpls.Amount
+import com.wesleyhome.test.jupiter.defaultimpls.Bodies
 import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsContract
-import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsHyphenated
 import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsOverride
-import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsShapes
-import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsWithNull
-import com.wesleyhome.test.jupiter.defaultimpls.FilteredBooleanReceiver
+import com.wesleyhome.test.jupiter.defaultimpls.DefaultImplsPairs
+import com.wesleyhome.test.jupiter.nobridge.NoBridgeOverloaded
+import com.wesleyhome.test.jupiter.nobridge.NoBridgeOverridden
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.ParameterContext
 import org.junit.jupiter.api.extension.ParameterResolver
+import org.junit.platform.engine.DiscoverySelector
 import org.junit.platform.engine.TestExecutionResult
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
-import org.junit.platform.engine.support.descriptor.MethodSource
-import org.junit.platform.testkit.engine.EngineExecutionResults
+import org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod
 import org.junit.platform.testkit.engine.EngineTestKit
+import org.junit.platform.testkit.engine.Event
 import kotlin.reflect.KClass
 
 /**
@@ -39,363 +38,269 @@ import kotlin.reflect.KClass
  */
 class InterfaceBridgeTest {
 
+    /** JUnit takes `f(String)` to override `f(Object)`, so it finds the bridge alone. */
     @Test
-    fun testATestBoundToAPrimitiveRunsOnce() {
-        assertRunsOnce(IntFixture::class, "1", "2")
-        assertRunsOnce(LongFixture::class, "1", "2")
-        assertRunsOnce(DoubleFixture::class, "1.5")
-        assertRunsOnce(FloatFixture::class, "1.5")
-        assertRunsOnce(BooleanFixture::class, "false", "true")
-        assertRunsOnce(CharFixture::class, "a")
-        assertRunsOnce(ShortFixture::class, "1")
-        assertRunsOnce(ByteFixture::class, "1")
+    fun testABridgeFoundAloneRunsTheTest() {
+        for (fixture in listOf(StringFixture::class, ThroughStringsFixture::class, SharedParentFixture::class)) {
+            assertRan(fixture, "default a", "default b", "defaultImpls a", "defaultImpls b")
+        }
+        for (fixture in listOf(NullableIntFixture::class, ThroughNumbersFixture::class)) {
+            assertRan(fixture, "default 1", "default 2", "defaultImpls 1", "defaultImpls 2")
+        }
+        assertRan(ArrayFixture::class, "default [a]", "defaultImpls [a]")
+        assertRan(PriceThroughComparableFixture::class, "default Price(cents=1)", "defaultImpls Price(cents=1)")
     }
 
+    /** JUnit finds the interface's method beside `f(int)`, except when it's compiled to an abstract one. */
     @Test
-    fun testATestBoundToAReferenceTypeRunsOnce() {
-        assertRunsOnce(StringFixture::class, "a", "b")
-        assertRunsOnce(NullableIntFixture::class, "1", "2")
-        assertRunsOnce(EnumFixture::class, "LONG")
-        assertRunsOnce(ArrayFixture::class, "[a]")
+    fun testABridgeBesideTheInterfacesMethodLeavesTheTestToIt() {
+        val ints = arrayOf("default 1", "default 2", "defaultImpls 1", "defaultImpls 2")
+        assertRan(IntFixture::class, *ints, besides = "IntFixture.fromDefault(int)")
+        assertRan(ThroughIntsFixture::class, *ints, besides = "Ints.fromDefault(int)")
+        assertRan(NumbersAndContractFixture::class, *ints, besides = "Numbers.fromDefault(java.lang.Number)")
+        assertRan(OuterFixture.InnerFixture::class, *ints, besides = "OuterFixture\$InnerFixture.fromDefault(int)")
     }
 
-    /** The class's method has the interface's signature, so Kotlin reflection describes it and it needs no resolving. */
+    /** The bridge takes what the value class wraps, and the body still receives the value class. */
     @Test
-    fun testATestBoundToTheTypeParametersUpperBoundRunsOnce() {
-        assertRunsOnce(AnyFixture::class, "1", "a")
+    fun testATestBoundToAValueClassReceivesIt() {
+        assertRan(AmountFixture::class, "default Amount(cents=1)", "defaultImpls Amount(cents=1)", besides = "AmountFixture.fromDefault-")
+        assertRan(NullableAmountFixture::class, "default Amount(cents=1)", "defaultImpls Amount(cents=1)", besides = "NullableAmountFixture.fromDefault-")
+        assertRan(AnyBoxFixture::class, "default AnyBox(value=a)", "defaultImpls AnyBox(value=a)", besides = "AnyBoxFixture.fromDefault-")
     }
 
-    /** The bridge takes what the value class wraps, and the test body still receives the value class. */
+    /** The class's method has the interface's signature, so Kotlin reflection describes it and nothing changes. */
     @Test
-    fun testATestBoundToAValueClassRunsOnce() {
-        assertRunsOnce(AmountFixture::class, "Amount(cents=1)", "Amount(cents=2)")
-        assertRunsOnce(NullableAmountFixture::class, "Amount(cents=1)")
-        assertRunsOnce(LabelFixture::class, "Label(text=a)")
-        assertRunsOnce(AnyBoxFixture::class, "AnyBox(value=a)")
-        assertRunsOnce(NestedBoxFixture::class, "NestedBox(amount=Amount(cents=1))")
-        assertRunsOnce(UIntFixture::class, "1")
+    fun testATestBoundToTheTypeParametersUpperBoundRunsAsBefore() {
+        assertRan(AnyFixture::class, "default 1", "default a", "defaultImpls 1", "defaultImpls a")
     }
 
+    /** A build tool or an IDE can select one method, and nothing but the bridge says that the test didn't run then. */
     @Test
-    fun testATestInheritedThroughAnotherClassRunsOnce() {
-        assertRunsOnce(ThroughBoundMiddleFixture::class, "1", "2")
-        assertRunsOnce(ThroughNumberMiddleFixture::class, "1", "2")
-        assertRunsOnce(NumberMiddleAndInterfaceFixture::class, "1", "2")
-        assertRunsOnce(OuterFixture.InnerFixture::class, "1", "2")
-        assertThat(ranIn(NumberOverrideFixture::class)).isEqualTo(mapOf("fromDefault" to listOf("overridden 1", "overridden 2")))
+    fun testABridgeSelectedWithoutTheInterfacesMethodDoesNotPass() {
+        val run = Run(selectMethod(IntFixture::class.java, "fromDefault", Int::class.javaPrimitiveType!!))
+
+        assertThat(run.bodies).isEmpty()
+        assertThat(run.passed).isEmpty()
+        assertThat(run.aborted).containsExactly(
+            "[public void $OWNER\$IntFixture.fromDefault(int)] is a bridge Kotlin adds. JUnit runs the test as " +
+                "[public default void $OWNER\$DefaultContract.fromDefault(java.lang.Object)]."
+        )
     }
 
+    /** `high_low` is declared the other way around, so it binds by name, which only the interface's method has. */
     @Test
     fun testFiltersApplyToAnInheritedTest() {
-        assertRunsOnce(FilteredFixture::class, "2")
-        assertRunsOnce(FilteredAmountFixture::class, "Amount(cents=2)")
-        assertThat(ranIn(SeveralFixture::class)).isEqualTo(mapOf("several" to listOf("count=1, first=1, second=a", "count=2, first=1, second=b")))
+        assertRan(FilteredFixture::class, "defaultImpls Amount(cents=2)")
+        assertRan(PairsFixture::class, "pair 1, 2")
     }
 
-    /** `Boolean` would be generated if the test declared it, and isn't through a type parameter (#135). */
     @Test
-    fun testAnUnannotatedTypeParameterIsLeftToAnotherResolver() {
-        assertThat(ranIn(ShapesFixture::class)).isEqualTo(
-            mapOf("unannotated" to listOf("count=1", "count=2"), "receiver" to listOf("Amount(cents=4)", "null"))
+    fun testANullReachesAnInheritedTest() {
+        assertRan(WithNullFixture::class, "withNull a", "withNull null")
+    }
+
+    /**
+     * What a bridge runs isn't clear when the hierarchy declares the test twice. Whatever JUnit runs
+     * beside it stays as it was.
+     */
+    @Test
+    fun testABridgeIsRefusedWhenAnInterfaceOverridesTheTest() {
+        assertRefused(OverriddenStringFixture::class, "fromDefault", listOf("DefaultContract", "DefaultOverride"))
+        assertRefused(OverriddenIntFixture::class, "fromDefault", listOf("DefaultContract", "DefaultOverride"), "override 1")
+        assertRefused(DiamondFixture::class, "fromDefault", listOf("DefaultContract", "DefaultOverride"))
+        assertRefused(SuperclassAndOverrideFixture::class, "fromDefault", listOf("DefaultContract", "DefaultOverride"))
+        assertRefused(
+            OverriddenDefaultImplsFixture::class, "fromDefaultImpls",
+            listOf("DefaultImplsContract", "DefaultImplsOverride"), owner = "com.wesleyhome.test.jupiter.defaultimpls."
         )
     }
 
-    /** Without `-java-parameters`, the interface's class file doesn't name these parameters, and the bridge's does. */
+    /** `Numbers` has `f(Number)`, which the subclass's `f(int)` doesn't override for JUnit but does for Kotlin. */
     @Test
-    fun testAFilterNamesTheParametersOfAnInheritedTestWithAReceiver() {
-        assertThat(ranIn(FilteredReceiverFixture::class)).isEqualTo(mapOf("filteredReceiver" to listOf("low=1, high=2")))
-    }
-
-    @Test
-    fun testTheMostSpecificInterfaceDeclaresTheTest() {
-        assertThat(ranIn(DiamondFixture::class)).isEqualTo(mapOf("fromDefaultImpls" to listOf("overridden 1", "overridden 2")))
-        assertThat(ranIn(ReversedDiamondFixture::class)).isEqualTo(ranIn(DiamondFixture::class))
-    }
-
-    /** JUnit finds a method with the interface's signature here, but it isn't a test and runs nothing. */
-    @Test
-    fun testAMethodWithTheInterfacesSignatureThatIsNoTestDoesNotReplaceIt() {
-        assertThat(ranIn(SameSignatureFixture::class)).isEqualTo(mapOf("fromDefaultImpls" to listOf("1", "2")))
-    }
-
-    @Test
-    fun testInheritedTestsWithTheSameNameAreToldApartByTheirTypes() {
-        assertThat(ranIn(SameNameFixture::class)).isEqualTo(mapOf("fromDefault" to listOf("8", "a", "b")))
-    }
-
-    @Test
-    fun testInheritedTestsAreToldApartByTheirNamesWhenOneStartsWithTheOther() {
-        assertThat(ranIn(HyphenatedFixture::class).values.flatten())
-            .containsExactlyInAnyOrder("adds Amount(cents=1)", "adds-one Amount(cents=1)")
-    }
-
-    @Test
-    fun testABridgeThatFitsSeveralInheritedTestsIsRefusedAsABridge() {
-        val results = execute(AmbiguousFixture::class)
-
-        assertThat(ranIn(results)).isEqualTo(mapOf("fromDefault" to listOf("Amount(cents=1)", "Price(cents=8)")))
-        val bridges = AmbiguousFixture::class.java.declaredMethods.filter { it.name.startsWith("fromDefault-") }
-        assertThat(failuresOf(results)).containsExactlyInAnyOrder(
-            *bridges.map {
-                "@GeneratedParametersTest can't run [$it]: it's a bridge Kotlin adds for a test inherited from an " +
-                    "interface, and more than one inherited function could be that test. Give the inherited " +
-                    "functions different names."
-            }.toTypedArray()
+    fun testABridgeIsRefusedWhenASubclassOverridesTheTest() {
+        assertRefused(PlainOverrideFixture::class, "fromDefault", listOf("DefaultContract", "PlainOverrideFixture"))
+        assertRefused(
+            AnnotatedOverrideFixture::class, "fromDefault", listOf("AnnotatedOverrideFixture", "DefaultContract"), "own 7"
         )
-        assertThat(bridges.size).isEqualTo(2)
-    }
-
-    /** An override runs in place of the interface's body, for the annotations of both, as it always has. */
-    @Test
-    fun testAnOverriddenTestRunsAsBefore() {
-        assertThat(ranIn(OverridingFixture::class)).isEqualTo(mapOf("fromDefault" to listOf("1", "2")))
-        assertThat(ranIn(AnnotatedOverrideFixture::class)).isEqualTo(mapOf("fromDefault" to listOf("1", "2", "7")))
     }
 
     @Test
-    fun testAnOverloadTheClassDeclaresIsNotABridge() {
-        assertThat(ranIn(OverloadedFixture::class)).isEqualTo(
-            mapOf("fromDefault" to listOf("1", "2", "5, 6", "7", "8", "null"), "fromDefaultImpls" to listOf("1", "2"))
+    fun testABridgeIsRefusedBesideAnotherTestOfItsName() {
+        assertRefused(OverloadedFixture::class, "fromDefault", listOf("DefaultContract", "OverloadedFixture"), "overload 7")
+        assertRefused(TwoContractsFixture::class, "fromDefault", listOf("DefaultContract", "NumberContract"), "number 8")
+    }
+
+    /** An overload with more parameters, or a test whose name only starts the same, can't be what the bridge calls. */
+    @Test
+    fun testABridgeIsClearBesideATestItCannotStandFor() {
+        assertRan(OtherCountFixture::class, "default a", "more 7, 8")
+        assertRan(
+            HyphenatedFixture::class, "adds Amount(cents=1)", "adds-one Amount(cents=1)",
+            besides = "HyphenatedFixture.adds"
         )
+    }
+
+    /** What the message advises. */
+    @Test
+    fun testWithoutBridgesTheUnclearTestsRun() {
+        assertRan(NoBridgeOverridden::class, "override a", "override b")
+        assertRan(NoBridgeOverloaded::class, "contract a", "contract b", "overload 7")
+    }
+
+    /** The class overrides the test itself and gets no bridge. An override without annotations runs for the interface's. */
+    @Test
+    fun testATestTheClassOverridesRunsAsBefore() {
+        val run = Run(selectClass(OwnOverrideFixture::class.java))
+
+        assertThat(run.bodies).containsExactly("own 1", "own 2", "own 7")
+        assertThat(run.passed).containsExactly("default 1", "default 2", "own 7")
+        assertThat(run.failures + run.aborted).isEmpty()
     }
 
     @Test
     fun testAnOverloadFromJvmOverloadsIsStillRefusedAsOne() {
-        val results = execute(JvmOverloadsFixture::class)
+        val run = Run(selectClass(JvmOverloadsFixture::class.java))
 
-        assertThat(ranIn(results)).isEqualTo(
-            mapOf("fromDefault" to listOf("1", "2", "5, 6"), "fromDefaultImpls" to listOf("1", "2"))
-        )
-        assertThat(failuresOf(results)).containsExactly(
-            "@GeneratedParametersTest can't run [public final void " +
-                "com.wesleyhome.test.jupiter.generator.InterfaceBridgeTest\$JvmOverloadsFixture.fromDefault(int)]: " +
-                "Kotlin reflection doesn't describe it, as happens for the overloads @JvmOverloads adds. Remove " +
+        assertThat(run.bodies).containsExactly("overload 5")
+        assertThat(run.failures).containsExactly(
+            "@GeneratedParametersTest can't run [public final void $OWNER\$JvmOverloadsFixture.overloaded(int)]: Kotlin " +
+                "reflection doesn't describe it, as happens for the overloads @JvmOverloads adds. Remove " +
                 "@JvmOverloads from the test."
         )
     }
 
+    /** Neither the interface's method nor the bridge may run the repetitions, which have no values. */
     @Test
-    fun testRepetitionsOfAnInheritedTestAreRefusedOnTheBridgeToo() {
-        val results = execute(RepeatedFixture::class)
+    fun testRepetitionsOfAnInheritedTestAreStillRefused() {
+        val refusal = "Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its " +
+            "repetitions can't resolve the generated parameters [value]"
+        for (fixture in listOf(RepeatedStringFixture::class, RepeatedIntFixture::class)) {
+            val run = Run(selectClass(fixture.java))
 
-        assertThat(results.testEvents().started().list()).isEmpty()
-        assertThat(failuresOf(results).distinct()).containsExactly(
-            "Test annotated with @GeneratedParametersTest cannot be annotated with @RepeatedTest: its repetitions " +
-                "can't resolve the generated parameters [value]"
+            assertThat(run.bodies, fixture.simpleName).isEmpty()
+            assertThat(run.passed, fixture.simpleName).isEmpty()
+            assertThat(run.failures, fixture.simpleName).containsExactly(refusal)
+        }
+    }
+
+    /** Each of [names] is both an invocation that passed and a body that ran, once. Only the bridge in [besides] did nothing. */
+    private fun assertRan(fixture: KClass<*>, vararg names: String, besides: String? = null) {
+        val run = Run(selectClass(fixture.java))
+        assertThat(run.failures, fixture.simpleName).isEmpty()
+        assertThat(run.bodies, fixture.simpleName).isEqualTo(names.toList())
+        assertThat(run.passed, fixture.simpleName).isEqualTo(names.toList())
+        assertThat(run.aborted.all { "$OWNER\$${besides}" in it.substringBefore("] is a bridge") }, "${run.aborted}").isEqualTo(true)
+        assertThat(run.aborted.isEmpty(), "${run.aborted}").isEqualTo(besides == null)
+    }
+
+    private fun assertRefused(
+        fixture: KClass<*>, test: String, declaredIn: List<String>, vararg ran: String, owner: String = "$OWNER\$"
+    ) {
+        val run = Run(selectClass(fixture.java))
+        assertThat(run.bodies, fixture.simpleName).isEqualTo(ran.toList())
+        assertThat(run.passed, fixture.simpleName).isEqualTo(ran.toList())
+        assertThat(run.aborted, fixture.simpleName).isEmpty()
+        assertThat(run.failures.map { it.substringAfter("]: ") }.distinct(), fixture.simpleName).containsExactly(
+            "it's a bridge Kotlin adds for a test inherited from an interface, and which of these it stands for " +
+                "isn't clear: ${declaredIn.map { "$owner$it.$test" }}. Give them different names, or compile the " +
+                "interfaces and the classes that implement them with -jvm-default=no-compatibility, which adds no bridges."
         )
     }
 
-    /** Only the bridge may run nothing: a source with no values still fails the test it's on. */
-    @Test
-    fun testATestWithNoValuesStillFails() {
-        assertThat(failuresOf(execute(NoValuesFixture::class))).containsExactly(
-            "Provider [GeneratedParametersTestExtension] did not provide any invocation contexts, but was expected " +
-                "to do so. You may override mayReturnZeroTestTemplateInvocationContexts() to allow this."
-        )
+    private class Run(selector: DiscoverySelector) {
+        private val events = EngineTestKit.engine("junit-jupiter").selectors(selector).execute().allEvents()
+
+        /** Sorted, like the rest, because the order of methods isn't what's tested. */
+        val bodies: List<String> = Bodies.drain().sorted()
+        val passed = events.succeeded().filter { it.testDescriptor.isTest }.map { it.testDescriptor.displayName }.sorted()
+        val failures = events.failed().map(::messageOf).toList()
+        val aborted = events.aborted().map(::messageOf).toList()
+
+        private fun messageOf(event: Event): String =
+            event.getRequiredPayload(TestExecutionResult::class.java).throwable.get().message!!
     }
-
-    @Test
-    fun testWithNullIsCheckedAgainstTheTypeTheBridgeTakes() {
-        assertThat(failuresOf(execute(WithNullFixture::class)))
-            .containsExactly("@WithNull cannot be applied to [value]: int cannot hold null")
-    }
-
-    private fun assertRunsOnce(fixture: KClass<*>, vararg names: String) =
-        assertThat(ranIn(fixture), fixture.simpleName)
-            .isEqualTo(mapOf("fromDefault" to names.toList(), "fromDefaultImpls" to names.toList()))
-
-    private fun execute(fixture: KClass<*>): EngineExecutionResults =
-        EngineTestKit.engine("junit-jupiter").selectors(selectClass(fixture.java)).execute()
-
-    /** The sorted invocations of each test function, by the name it's declared with, once nothing in the class failed. */
-    private fun ranIn(fixture: KClass<*>): Map<String, List<String>> {
-        val results = execute(fixture)
-        assertThat(failuresOf(results), fixture.simpleName).isEmpty()
-        return ranIn(results)
-    }
-
-    private fun ranIn(results: EngineExecutionResults): Map<String, List<String>> =
-        results.testEvents().succeeded().list().map { it.testDescriptor }.groupBy(
-            { (it.source.get() as MethodSource).methodName.replace(VALUE_CLASS_HASH, "") },
-            { it.displayName }
-        ).mapValues { (_, names) -> names.sorted() }
-
-    private fun failuresOf(results: EngineExecutionResults): List<String?> =
-        results.allEvents().failed().list()
-            .map { it.getRequiredPayload(TestExecutionResult::class.java).throwable.get().message }
 
     interface DefaultContract<T> {
-        val expected: List<T>
-
-        @GeneratedParametersTest(name = "{arguments}")
-        fun fromDefault(@ValuesFrom("values") value: T) {
-            check(value in expected) { "received $value" }
-        }
+        @GeneratedParametersTest(name = "default {arguments}")
+        fun fromDefault(@ValuesFrom("values") value: T) = Bodies.ran("default", value)
     }
 
-    abstract class Expecting<T>(val expected: List<T>)
-
-    class IntFixture : Expecting<Int>(values()), DefaultContract<Int>, DefaultImplsContract<Int> {
-        companion object {
-            fun values() = listOf(1, 2)
-        }
-    }
-
-    class LongFixture : Expecting<Long>(values()), DefaultContract<Long>, DefaultImplsContract<Long> {
-        companion object {
-            fun values() = listOf(1L, 2L)
-        }
-    }
-
-    class DoubleFixture : Expecting<Double>(values()), DefaultContract<Double>, DefaultImplsContract<Double> {
-        companion object {
-            fun values() = listOf(1.5)
-        }
-    }
-
-    class FloatFixture : Expecting<Float>(values()), DefaultContract<Float>, DefaultImplsContract<Float> {
-        companion object {
-            fun values() = listOf(1.5f)
-        }
-    }
-
-    class BooleanFixture : Expecting<Boolean>(values()), DefaultContract<Boolean>, DefaultImplsContract<Boolean> {
-        companion object {
-            fun values() = listOf(true, false)
-        }
-    }
-
-    class CharFixture : Expecting<Char>(values()), DefaultContract<Char>, DefaultImplsContract<Char> {
-        companion object {
-            fun values() = listOf('a')
-        }
-    }
-
-    class ShortFixture : Expecting<Short>(values()), DefaultContract<Short>, DefaultImplsContract<Short> {
-        companion object {
-            fun values() = listOf(1.toShort())
-        }
-    }
-
-    class ByteFixture : Expecting<Byte>(values()), DefaultContract<Byte>, DefaultImplsContract<Byte> {
-        companion object {
-            fun values() = listOf(1.toByte())
-        }
-    }
-
-    class StringFixture : Expecting<String>(values()), DefaultContract<String>, DefaultImplsContract<String> {
+    class StringFixture : DefaultContract<String>, DefaultImplsContract<String> {
         companion object {
             fun values() = listOf("a", "b")
         }
     }
 
-    class AnyFixture : Expecting<Any>(values()), DefaultContract<Any>, DefaultImplsContract<Any> {
+    abstract class Strings : DefaultContract<String>, DefaultImplsContract<String>
+
+    class ThroughStringsFixture : Strings() {
         companion object {
-            fun values() = listOf<Any>(1, "a")
+            fun values() = listOf("a", "b")
         }
     }
 
-    class NullableIntFixture : Expecting<Int?>(values()), DefaultContract<Int?>, DefaultImplsContract<Int?> {
+    interface OneParent<T> : DefaultContract<T>, DefaultImplsContract<T>
+
+    interface OtherParent<T> : DefaultContract<T>, DefaultImplsContract<T>
+
+    class SharedParentFixture : OneParent<String>, OtherParent<String> {
         companion object {
-            fun values() = listOf(1, 2)
+            fun values() = listOf("a", "b")
         }
     }
 
-    class EnumFixture : Expecting<Size>(values()), DefaultContract<Size>, DefaultImplsContract<Size> {
-        companion object {
-            fun values() = listOf(Size.LONG)
-        }
-    }
-
-    enum class Size { SHORT, LONG }
-
-    class ArrayFixture :
-        Expecting<Array<String>>(values()), DefaultContract<Array<String>>, DefaultImplsContract<Array<String>> {
-        companion object {
-            private val array = arrayOf("a")
-
-            fun values() = listOf(array)
-        }
-    }
-
-    class AmountFixture : Expecting<Amount>(values()), DefaultContract<Amount>, DefaultImplsContract<Amount> {
-        companion object {
-            fun values() = listOf(Amount(1), Amount(2))
-        }
-    }
-
-    class NullableAmountFixture : Expecting<Amount?>(values()), DefaultContract<Amount?>, DefaultImplsContract<Amount?> {
-        companion object {
-            fun values() = listOf(Amount(1))
-        }
-    }
-
-    @JvmInline
-    value class Label(val text: String)
-
-    class LabelFixture : Expecting<Label>(values()), DefaultContract<Label>, DefaultImplsContract<Label> {
-        companion object {
-            fun values() = listOf(Label("a"))
-        }
-    }
-
-    @JvmInline
-    value class AnyBox(val value: Any)
-
-    class AnyBoxFixture : Expecting<AnyBox>(values()), DefaultContract<AnyBox>, DefaultImplsContract<AnyBox> {
-        companion object {
-            fun values() = listOf(AnyBox("a"))
-        }
-    }
-
-    @JvmInline
-    value class NestedBox(val amount: Amount)
-
-    class NestedBoxFixture : Expecting<NestedBox>(values()), DefaultContract<NestedBox>, DefaultImplsContract<NestedBox> {
-        companion object {
-            fun values() = listOf(NestedBox(Amount(1)))
-        }
-    }
-
-    class UIntFixture : Expecting<UInt>(values()), DefaultContract<UInt>, DefaultImplsContract<UInt> {
-        companion object {
-            fun values() = listOf(1u)
-        }
-    }
-
-    abstract class BoundMiddle : Expecting<Int>(listOf(1, 2)), DefaultContract<Int>, DefaultImplsContract<Int>
-
-    class ThroughBoundMiddleFixture : BoundMiddle() {
+    class NullableIntFixture : DefaultContract<Int?>, DefaultImplsContract<Int?> {
         companion object {
             fun values() = listOf(1, 2)
         }
     }
 
     /** Its bridges take a `Number`, and what the type parameter is bound to is up to its subclass. */
-    abstract class NumberMiddle<N : Number>(expected: List<N>) :
-        Expecting<N>(expected), DefaultContract<N>, DefaultImplsContract<N>
+    abstract class Numbers<N : Number> : DefaultContract<N>, DefaultImplsContract<N>
 
-    class ThroughNumberMiddleFixture : NumberMiddle<Int>(values()) {
+    class ThroughNumbersFixture : Numbers<Int>() {
         companion object {
             fun values() = listOf(1, 2)
         }
     }
 
-    /** Naming the interface again makes JUnit discover its method beside the one that takes a `Number`. */
-    class NumberMiddleAndInterfaceFixture :
-        NumberMiddle<Int>(values()), DefaultContract<Int>, DefaultImplsContract<Int> {
+    /** Naming the interface again makes JUnit find its method beside the one that takes a `Number`. */
+    class NumbersAndContractFixture : Numbers<Int>(), DefaultContract<Int> {
         companion object {
             fun values() = listOf(1, 2)
         }
     }
 
-    interface NumberOverride<N : Number> : DefaultContract<N> {
-        @GeneratedParametersTest(name = "overridden {arguments}")
-        override fun fromDefault(@ValuesFrom("values") value: N) {
+    class ArrayFixture : DefaultContract<Array<String>>, DefaultImplsContract<Array<String>> {
+        companion object {
+            fun values() = listOf(arrayOf("a"))
         }
     }
 
-    class NumberOverrideFixture : Expecting<Int>(values()), NumberOverride<Int> {
+    @JvmInline
+    value class Price(val cents: Long) : Comparable<Price> {
+        override fun compareTo(other: Price): Int = cents.compareTo(other.cents)
+    }
+
+    /** Its bridges take a `Comparable`, so a value class stays in its box. */
+    abstract class Comparables<C : Comparable<C>> : DefaultContract<C>, DefaultImplsContract<C>
+
+    class PriceThroughComparableFixture : Comparables<Price>() {
+        companion object {
+            fun values() = listOf(Price(1))
+        }
+    }
+
+    class IntFixture : DefaultContract<Int>, DefaultImplsContract<Int> {
+        companion object {
+            fun values() = listOf(1, 2)
+        }
+    }
+
+    abstract class Ints : DefaultContract<Int>, DefaultImplsContract<Int>
+
+    class ThroughIntsFixture : Ints() {
         companion object {
             fun values() = listOf(1, 2)
         }
@@ -403,181 +308,203 @@ class InterfaceBridgeTest {
 
     class OuterFixture {
         @Nested
-        inner class InnerFixture : Expecting<Int>(values()), DefaultContract<Int>, DefaultImplsContract<Int>
+        inner class InnerFixture : DefaultContract<Int>, DefaultImplsContract<Int>
 
         companion object {
             fun values() = listOf(1, 2)
         }
     }
 
-    class FilteredFixture : Expecting<Int>(values()), DefaultContract<Int>, DefaultImplsContract<Int> {
-        companion object {
-            fun values() = listOf(1, 2)
-
-            fun fromDefault_filter(value: Int) = value > 1
-
-            fun fromDefaultImpls_filter(value: Int) = value > 1
-        }
-    }
-
-    class FilteredAmountFixture : Expecting<Amount>(values()), DefaultContract<Amount>, DefaultImplsContract<Amount> {
-        companion object {
-            fun values() = listOf(Amount(1), Amount(2))
-
-            fun fromDefault_filter(value: Amount) = value.cents > 1
-
-            fun fromDefaultImpls_filter(value: Amount) = value.cents > 1
-        }
-    }
-
-    interface SeveralContract<T, U> {
-        @GeneratedParametersTest(name = "{argumentsWithNames}")
-        fun several(@IntSource([1, 2]) count: Int, @IntSource([1]) first: T, info: TestInfo, @StringSource(["a", "b"]) second: U) {
-        }
-
-        companion object {
-            fun several_filter(second: String, count: Int) = (second == "a") == (count == 1)
-        }
-    }
-
-    class SeveralFixture : SeveralContract<Int, String>
-
-    class LeadingFlagResolver : ParameterResolver {
-        override fun supportsParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext) =
-            parameterContext.parameter.type == Boolean::class.javaPrimitiveType
-
-        override fun resolveParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext): Any = true
-    }
-
-    @ExtendWith(LeadingFlagResolver::class)
-    class ShapesFixture : DefaultImplsShapes<Boolean>
-
-    @ExtendWith(LeadingFlagResolver::class)
-    class FilteredReceiverFixture : FilteredBooleanReceiver()
-
-    class DiamondFixture : Expecting<Int>(values()), DefaultImplsContract<Int>, DefaultImplsOverride<Int> {
-        companion object {
-            fun values() = listOf(1, 2)
-        }
-    }
-
-    class ReversedDiamondFixture : Expecting<Int>(values()), DefaultImplsOverride<Int>, DefaultImplsContract<Int> {
-        companion object {
-            fun values() = listOf(1, 2)
-        }
-    }
-
-    abstract class SameSignature : Expecting<Int>(listOf(1, 2)) {
-        open fun fromDefaultImpls(value: Any?): Unit = error("not the test")
-    }
-
-    class SameSignatureFixture : SameSignature(), DefaultImplsContract<Int> {
-        companion object {
-            fun values() = listOf(1, 2)
-        }
-    }
-
-    interface NumberContract<N : Number> {
-        @GeneratedParametersTest(name = "{arguments}")
-        fun fromDefault(@IntSource([8]) value: N) {
-        }
-    }
-
-    class SameNameFixture : Expecting<String>(values()), DefaultContract<String>, NumberContract<Int> {
-        companion object {
-            fun values() = listOf("a", "b")
-        }
-    }
-
-    class HyphenatedFixture : DefaultImplsHyphenated<Amount>
-
-    @JvmInline
-    value class Price(val cents: Long) : Comparable<Price> {
-        override fun compareTo(other: Price): Int = cents.compareTo(other.cents)
-    }
-
-    interface ComparableContract<C : Comparable<C>> {
-        @GeneratedParametersTest(name = "{arguments}")
-        fun fromDefault(@LongSource([8]) value: C) {
-        }
-    }
-
-    /** Both bridges take a `long`, and only the hashes in their names differ. */
-    class AmbiguousFixture : Expecting<Amount>(values()), DefaultContract<Amount>, ComparableContract<Price> {
+    class AmountFixture : DefaultContract<Amount>, DefaultImplsContract<Amount> {
         companion object {
             fun values() = listOf(Amount(1))
         }
     }
 
-    class OverridingFixture : Expecting<Int>(values()), DefaultContract<Int> {
-        override fun fromDefault(value: Int) {
+    class NullableAmountFixture : DefaultContract<Amount?>, DefaultImplsContract<Amount?> {
+        companion object {
+            fun values() = listOf(Amount(1))
         }
+    }
+
+    @JvmInline
+    value class AnyBox(val value: Any)
+
+    class AnyBoxFixture : DefaultContract<AnyBox>, DefaultImplsContract<AnyBox> {
+        companion object {
+            fun values() = listOf(AnyBox("a"))
+        }
+    }
+
+    class AnyFixture : DefaultContract<Any>, DefaultImplsContract<Any> {
+        companion object {
+            fun values() = listOf<Any>(1, "a")
+        }
+    }
+
+    class FilteredFixture : DefaultImplsContract<Amount> {
+        companion object {
+            fun values() = listOf(Amount(1), Amount(2))
+
+            fun fromDefaultImpls_filter(value: Amount) = value.cents > 1
+        }
+    }
+
+    class LongResolver : ParameterResolver {
+        override fun supportsParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext) =
+            parameterContext.index == 2
+
+        override fun resolveParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext): Any = 3
+    }
+
+    @ExtendWith(LongResolver::class)
+    class PairsFixture : DefaultImplsPairs<Int> {
+        companion object {
+            fun pair_filter(high: Int, low: Int) = low < high
+        }
+    }
+
+    interface WithNullContract<T> {
+        @GeneratedParametersTest(name = "withNull {arguments}")
+        fun withNull(@WithNull @ValuesFrom("values") value: T) = Bodies.ran("withNull", value)
+    }
+
+    class WithNullFixture : WithNullContract<String> {
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
+    interface DefaultOverride<T> : DefaultContract<T> {
+        @GeneratedParametersTest(name = "override {arguments}")
+        override fun fromDefault(@ValuesFrom("values") value: T) = Bodies.ran("override", value)
+    }
+
+    class OverriddenStringFixture : DefaultOverride<String> {
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
+    class OverriddenIntFixture : DefaultOverride<Int> {
+        companion object {
+            fun values() = listOf(1)
+        }
+    }
+
+    class DiamondFixture : DefaultContract<String>, DefaultOverride<String> {
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
+    abstract class DefaultStrings : DefaultContract<String>
+
+    /** The class calls the interface's override, and the superclass's bridge the test it overrides. */
+    class SuperclassAndOverrideFixture : DefaultStrings(), DefaultOverride<String> {
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
+    class OverriddenDefaultImplsFixture : DefaultImplsOverride<Int> {
+        companion object {
+            fun values() = listOf(1)
+        }
+    }
+
+    abstract class DefaultNumbers<N : Number> : DefaultContract<N>
+
+    class PlainOverrideFixture : DefaultNumbers<Int>() {
+        override fun fromDefault(value: Int) = Bodies.ran("own", value)
+
+        companion object {
+            fun values() = listOf(1)
+        }
+    }
+
+    class AnnotatedOverrideFixture : DefaultNumbers<Int>() {
+        @GeneratedParametersTest(name = "own {arguments}")
+        override fun fromDefault(@IntSource([7]) value: Int) = Bodies.ran("own", value)
+
+        companion object {
+            fun values() = listOf(1)
+        }
+    }
+
+    class OverloadedFixture : DefaultContract<String> {
+        @GeneratedParametersTest(name = "overload {arguments}")
+        fun fromDefault(@LongSource([7]) value: Long) = Bodies.ran("overload", value)
+
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
+    interface NumberContract<N : Number> {
+        @GeneratedParametersTest(name = "number {arguments}")
+        fun fromDefault(@IntSource([8]) value: N) = Bodies.ran("number", value)
+    }
+
+    class TwoContractsFixture : DefaultContract<String>, NumberContract<Int> {
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
+    class OtherCountFixture : DefaultContract<String> {
+        @GeneratedParametersTest(name = "more {arguments}")
+        fun fromDefault(@IntSource([7]) value: Int, @IntSource([8]) other: Int) = Bodies.ran("more", "$value, $other")
+
+        companion object {
+            fun values() = listOf("a")
+        }
+    }
+
+    interface HyphenatedContract<T> {
+        @GeneratedParametersTest(name = "adds {arguments}")
+        fun adds(@LongSource([1]) value: T) = Bodies.ran("adds", value)
+
+        @GeneratedParametersTest(name = "adds-one {arguments}")
+        fun `adds-one`(@LongSource([1]) value: T) = Bodies.ran("adds-one", value)
+    }
+
+    class HyphenatedFixture : HyphenatedContract<Amount>
+
+    class OwnOverrideFixture : DefaultContract<Int> {
+        @GeneratedParametersTest(name = "own {arguments}")
+        override fun fromDefault(@IntSource([7]) value: Int) = Bodies.ran("own", value)
 
         companion object {
             fun values() = listOf(1, 2)
         }
     }
 
-    class AnnotatedOverrideFixture : Expecting<Int>(values()), DefaultContract<Int> {
-        @GeneratedParametersTest(name = "{arguments}")
-        override fun fromDefault(@IntSource([7]) value: Int) {
-        }
-
-        companion object {
-            fun values() = listOf(1, 2)
-        }
-    }
-
-    class OverloadedFixture : Expecting<Int>(values()), DefaultContract<Int>, DefaultImplsContract<Int> {
-        @GeneratedParametersTest(name = "{arguments}")
-        fun fromDefault(@IntSource([5]) value: Int, @IntSource([6]) other: Int) {
-        }
-
-        @GeneratedParametersTest(name = "{arguments}")
-        fun fromDefault(@IntSource([7]) value: Int?) {
-        }
-
-        @GeneratedParametersTest(name = "{arguments}")
-        fun fromDefault(@LongSource([8]) value: Long) {
-        }
-
-        companion object {
-            fun values() = listOf(1, 2)
-        }
-    }
-
-    /** The overload `fromDefault(int)` overrides the bridge the class inherits, and isn't one itself. */
-    class JvmOverloadsFixture : BoundMiddle() {
-        @GeneratedParametersTest(name = "{arguments}")
+    class JvmOverloadsFixture {
+        @GeneratedParametersTest(name = "overload {arguments}")
         @JvmOverloads
-        fun fromDefault(@IntSource([5]) value: Int, @IntSource([6]) other: Int = 6) {
-        }
-
-        companion object {
-            fun values() = listOf(1, 2)
-        }
+        fun overloaded(@IntSource([5]) value: Int, @IntSource([6]) other: Int = 6) = Bodies.ran("overload", value)
     }
 
     interface RepeatedContract<T> {
         @RepeatedTest(2)
         @GeneratedParametersTest
-        fun repeated(@IntSource([4]) value: T) {
+        fun repeated(@ValuesFrom("values") value: T) = Bodies.ran("repeated", value)
+    }
+
+    class RepeatedStringFixture : RepeatedContract<String> {
+        companion object {
+            fun values() = listOf("a")
         }
     }
 
-    class RepeatedFixture : RepeatedContract<Int>
-
-    interface NoValuesContract<T> {
-        @GeneratedParametersTest
-        fun noValues(@IntSource([]) value: T) {
+    class RepeatedIntFixture : RepeatedContract<Int> {
+        companion object {
+            fun values() = listOf(1)
         }
     }
-
-    class NoValuesFixture : NoValuesContract<Int>
-
-    class WithNullFixture : DefaultImplsWithNull<Int>
 
     private companion object {
-        val VALUE_CLASS_HASH = Regex("-.{7}$")
+        const val OWNER = "com.wesleyhome.test.jupiter.generator.InterfaceBridgeTest"
     }
 }
