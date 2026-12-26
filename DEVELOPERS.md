@@ -346,9 +346,10 @@ Kotlin itself: the classes' Kotlin metadata, and the debug metadata of one corou
   `kotlin-reflect`, as they did before, so upgrading changes no project's Kotlin libraries. Asking
   for 2.2.21 instead would hand `kotlin-reflect` 2.2.21 to Kotlin 2.4 projects that don't declare
   their own, and it can't read their context parameters. Spring Boot's dependency management
-  replaces them with Boot's. A Gradle project on Kotlin 2.2 gets the newer ones only at run time and
-  for KSP, never on its compile classpath. Maven puts them on the test compile classpath, so a Maven
-  project on Kotlin 2.2 declares its own `kotlin-reflect`, as the README says.
+  replaces them with Boot's. A Gradle project on Kotlin 2.2 or 2.3 gets the newer ones only at run
+  time and for KSP, never on its compile classpath. Maven puts them on the test compile classpath,
+  and runs the newer `kotlin-reflect` on the project's own `kotlin-stdlib`, so a Maven project on
+  Kotlin 2.2 or 2.3 declares its own `kotlin-reflect`, as the README says.
 - Test sources keep the compiler's language and API versions, and the tests run on the compiler's
   `kotlin-stdlib` and `kotlin-reflect`, unless `-PkotlinRuntime` says otherwise. `KotlinRuntimeTest`
   fails if they run on any other version.
