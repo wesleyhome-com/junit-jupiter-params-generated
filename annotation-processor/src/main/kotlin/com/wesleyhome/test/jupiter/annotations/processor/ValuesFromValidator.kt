@@ -2,6 +2,7 @@ package com.wesleyhome.test.jupiter.annotations.processor
 
 import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.getDeclaredFunctions
+import com.google.devtools.ksp.getFunctionDeclarationsByName
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
@@ -75,28 +76,54 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
     }
 
     @OptIn(KspExperimental::class)
-    private fun topLevelCallablesOf(fileClass: String): List<KSDeclaration> =
-        resolver.getDeclarationsFromPackage(fileClass.substringBeforeLast('.', "")).filter { declaration ->
-            val owner = when (declaration) {
-                is KSFunctionDeclaration -> resolver.getOwnerJvmClassName(declaration)
-                is KSPropertyDeclaration -> resolver.getOwnerJvmClassName(declaration)
-                else -> null
-            }
-            owner != null && (owner == fileClass || isPartOfMultifileClass(declaration.containingFile, owner, fileClass))
-        }.toList()
+    private fun topLevelCallablesOf(binaryName: String): List<KSDeclaration> {
+        val fileClass = withoutDollarSigns(binaryName)
+        val callables = resolver.getDeclarationsFromPackage(binaryName.substringBeforeLast('.', ""))
+            .mapNotNull { declaration -> ownerOf(declaration)?.let { TopLevelCallable(declaration, it) } }
+            .toList()
+        return callables.filter { it.owner == fileClass || isPartOfMultifileClass(it, fileClass) }
+            .ifEmpty { callables.filter { mayBePartOfMultifileClass(it, fileClass) } }
+            .map { it.declaration }
+    }
+
+    private class TopLevelCallable(val declaration: KSDeclaration, val owner: String)
+
+    @OptIn(KspExperimental::class)
+    private fun ownerOf(declaration: KSDeclaration): String? =
+        when (declaration) {
+            is KSFunctionDeclaration -> resolver.getOwnerJvmClassName(declaration)
+            is KSPropertyDeclaration -> resolver.getOwnerJvmClassName(declaration)
+            else -> null
+        }?.let(::withoutDollarSigns)
+
+    /**
+     * From 2.3.16 on, KSP puts a dot for each `$` in the class name of another module's file. Comparing
+     * names this way confuses no two classes of a package, since a class name has no dots of its own.
+     */
+    private fun withoutDollarSigns(className: String): String = className.replace('$', '.')
 
     /**
      * A `@file:JvmMultifileClass` compiles into `Name`, which callers see, and a hidden `Name__FileKt`
      * for each file, which a reference can name too. KSP gives `Name` as the owner of a function in
-     * this module's [file], and `Name__FileKt` as the owner of another module's.
+     * this module's file. For another module's it gives `Name__FileKt` before 2.3.16, and `Name` since.
      */
-    private fun isPartOfMultifileClass(file: KSFile?, owner: String, fileClass: String): Boolean =
-        if (file == null) {
-            owner.startsWith("${fileClass}__")
-        } else {
-            file.annotations.any { it.shortName.asString() == JvmMultifileClass::class.simpleName } &&
-                fileClass == "${owner}__${defaultClassNameOf(file)}"
-        }
+    private fun isPartOfMultifileClass(callable: TopLevelCallable, fileClass: String): Boolean {
+        val file = callable.declaration.containingFile ?: return callable.owner.startsWith("${fileClass}__")
+        return file.annotations.any { it.shortName.asString() == JvmMultifileClass::class.simpleName } &&
+            fileClass == "${callable.owner}__${defaultClassNameOf(file)}"
+    }
+
+    /** When KSP gives only `Name`, any `Name__` class may be the hidden one, and the test run finds out. */
+    private fun mayBePartOfMultifileClass(callable: TopLevelCallable, fileClass: String): Boolean =
+        callable.declaration.containingFile == null &&
+            fileClass.startsWith("${callable.owner}__") &&
+            !kspGivesHiddenClasses
+
+    /** KSP gives 2.0 as its own version in every release, so this asks about a function in a hidden class. */
+    private val kspGivesHiddenClasses: Boolean by lazy {
+        resolver.getFunctionDeclarationsByName("kotlin.collections.emptyList", includeTopLevel = true)
+            .any { "__" in ownerOf(it).orEmpty() }
+    }
 
     private fun defaultClassNameOf(file: KSFile): String {
         val name = file.fileName.substringBeforeLast('.').replace(Regex("[^\\p{L}\\p{Digit}]"), "_")
