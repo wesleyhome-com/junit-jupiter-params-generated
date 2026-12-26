@@ -831,9 +831,10 @@ Values from a function work with everything else:
 - **Invocation ceiling:** the function's values count toward it. Reading stops once the ceiling is passed, so an endless `Sequence` fails with a message instead of hanging the run.
 
 The element type has to match the parameter's: `List<Long>` is not accepted for a `Money` parameter.
-A function whose elements may be null needs a nullable parameter or `@WithNull`. The annotation
-processor checks the name, the arguments and the return type at compile time. The same checks run
-when the test does, and each failure names the parameter and the function:
+A function whose elements may be null needs a nullable parameter or `@WithNull`. One that returns no
+values fails the test, unless the parameter has a value from another source or can be null. The
+annotation processor checks the name, the arguments and the return type at compile time. The same
+checks run when the test does, and each failure names the parameter and the function:
 
 ```text
 @ValuesFrom("ranges") on [a]: [ranges] returns String values, but [a] is DateRange

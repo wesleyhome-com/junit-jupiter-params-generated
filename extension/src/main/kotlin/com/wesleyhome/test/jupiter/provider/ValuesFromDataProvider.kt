@@ -28,9 +28,7 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
      * with a message instead of never returning.
      */
     fun valuesFor(testParameter: TestParameter, testClass: Class<*>, limit: Long): List<Any?> {
-        val raw = testParameter.annotations.filterIsInstance<ValuesFrom>().first().value
-        val reference = ValuesFromReference.parse(raw, testParameter.name)
-            ?: throw InvalidValuesFromException(ValuesFromReference.malformed(raw, testParameter.name))
+        val reference = referenceFor(testParameter)
         val owner = if (reference.className == null) {
             testClass
         } else {
@@ -68,6 +66,15 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         }
         values.forEachIndexed { position, value -> check(value, position, testParameter, reference) }
         return values
+    }
+
+    /** Left to the caller to throw, because another source or a null may still give the parameter a value. */
+    fun noValues(testParameter: TestParameter) = InvalidValuesFromException(referenceFor(testParameter).noValues())
+
+    private fun referenceFor(testParameter: TestParameter): ValuesFromReference {
+        val raw = testParameter.annotations.filterIsInstance<ValuesFrom>().first().value
+        return ValuesFromReference.parse(raw, testParameter.name)
+            ?: throw InvalidValuesFromException(ValuesFromReference.malformed(raw, testParameter.name))
     }
 
     private fun load(binaryName: String, classLoader: ClassLoader): Class<*>? =

@@ -35,6 +35,12 @@ site's landing page shows them, or the bold titles of the version's first four e
 - **`PAIRWISE` accepts a parameter with exactly 65,536 values** (#253). That's the limit its error gives,
   but the test failed with `PAIRWISE supports at most 65536 values per parameter, but one generates
   65536`. More values than that are still refused.
+- **A `@ValuesFrom` function that returns no values is named in the error** (#254). The test failed with
+  `All 0 generated combinations were rejected by […]` if it has a filter or uses `PAIRWISE`, and
+  otherwise with JUnit's advice to override `mayReturnZeroTestTemplateInvocationContexts()`. It still
+  fails, but now with `@ValuesFrom("ranges") on [a]: [ranges] returned no values. Return at least one.`
+  An empty list is still fine for a parameter that gets a value from another source or can be null, such
+  as one with `@WithNull`.
 
 ### Build and docs
 

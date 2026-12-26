@@ -309,6 +309,9 @@ class ParameterNamesTest {
                     "@ValuesFrom(\"nope\") on [label]: no function named [nope] on JavaConsumerFixture " +
                         "or its companion object"
                 )
+            assertThat(executionFailure(JavaConsumerFixture::class.java, "valuesFromNone"))
+                .isInstanceOf(InvalidValuesFromException::class)
+                .hasMessage("@ValuesFrom(\"none\") on [label]: [none] returned no values. Return at least one.")
         }
 
         /**
