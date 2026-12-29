@@ -76,12 +76,15 @@ abstract class CheckExamples : DefaultTask() {
 
     /**
      * What each function's comment says about its tests, such as `examples.Filtering.priceRange` to 10.
-     * Lists the functions of top-level classes, and top-level functions, which JUnit never runs.
+     * Lists the functions of top-level classes, with those of the file's interfaces they implement, and
+     * top-level functions, which JUnit never runs.
      */
     private fun statedTests(source: File): Map<String, Int?> = buildMap {
         val testCount = Regex("""(\d+) tests?\b""")
-        val type = Regex("""\b(data class|class|object|interface) (\w+)""")
+        val type = Regex("""\b(data class|class|object|interface) (\w+)(.*)""")
         val function = Regex("""\bfun (.+?)\(""")
+        val interfaces = mutableListOf<String>()
+        val supertypes = mutableMapOf<String, String>()
         var owner: String? = null
         var packageName = ""
         var depth = 0
@@ -90,8 +93,10 @@ abstract class CheckExamples : DefaultTask() {
             stated = stated ?: testCount.find(line)?.groupValues?.get(1)?.toInt()
             if (line.trim().startsWith("*") || line.trim().startsWith("/")) return@forEach
             if (line.startsWith("package ")) packageName = line.removePrefix("package ")
-            if (depth == 0) type.find(line)?.destructured?.let { (kind, name) ->
-                owner = "$packageName.$name".takeIf { kind == "class" }
+            if (depth == 0) type.find(line)?.destructured?.let { (kind, name, rest) ->
+                owner = "$packageName.$name".takeIf { kind == "class" || kind == "interface" }
+                if (kind == "class") supertypes[name] = rest
+                if (kind == "interface") interfaces += name
             }
             function.find(line)?.groupValues?.get(1)?.let { name ->
                 if (depth == 0) put("$packageName.$name", stated)
@@ -99,6 +104,15 @@ abstract class CheckExamples : DefaultTask() {
                 stated = null
             }
             depth += line.count { it == '{' } - line.count { it == '}' }
+        }
+        interfaces.forEach { contract ->
+            val inherited = filterKeys { it.startsWith("$packageName.$contract.") }
+            val implementers = supertypes.filterValues { Regex("\\b$contract\\b") in it }.keys
+            // Without one, the interface's examples stay listed as its own, and fail for having passed none.
+            if (implementers.isNotEmpty()) keys.removeAll(inherited.keys)
+            implementers.forEach { implementer ->
+                inherited.forEach { (example, tests) -> put(example.replace(".$contract.", ".$implementer."), tests) }
+            }
         }
     }
 }
