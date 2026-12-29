@@ -2,6 +2,7 @@
 
 package com.wesleyhome.test.jupiter
 
+import java.lang.reflect.GenericArrayType
 import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
 import java.time.Duration
@@ -103,7 +104,7 @@ fun <T : Any> Any.resolveTypeArgument(declaringClass: Class<*>, index: Int): KCl
         val genericSuperclass = current.genericSuperclass ?: break
         val superclass = genericSuperclass.rawClass()
         bindings = if (genericSuperclass is ParameterizedType) {
-            val actualArguments = genericSuperclass.actualTypeArguments.map { bindings[it] ?: it }
+            val actualArguments = genericSuperclass.actualTypeArguments.map { it.bound(bindings) }
             superclass.typeParameters.withIndex()
                 .associateTo(mutableMapOf<Type, Type>()) { (i, typeParameter) ->
                     typeParameter to actualArguments[i]
@@ -126,8 +127,16 @@ fun <T : Any> Any.resolveTypeArgument(declaringClass: Class<*>, index: Int): KCl
     error("${javaClass.name} does not extend ${declaringClass.name}")
 }
 
+private fun Type.bound(bindings: Map<Type, Type>): Type =
+    if (this is GenericArrayType) BoundArray(genericComponentType.bound(bindings)) else bindings[this] ?: this
+
+private class BoundArray(private val componentType: Type) : GenericArrayType {
+    override fun getGenericComponentType(): Type = componentType
+}
+
 private fun Type.rawClass(): Class<*> = when (this) {
     is Class<*> -> this
     is ParameterizedType -> rawType as Class<*>
+    is GenericArrayType -> genericComponentType.rawClass().arrayType()
     else -> error("Unable to resolve [$this] to a class")
 }

@@ -1,6 +1,5 @@
 package com.wesleyhome.test.jupiter.provider
 
-import com.wesleyhome.test.jupiter.resolveTypeArgument
 import kotlin.reflect.KClass
 
 /**
@@ -26,7 +25,7 @@ abstract class AbstractAnnotatedParameterDataProvider<T : Any, A : Annotation> :
     AbstractParameterDataProvider<T>() {
 
     protected val annotation: KClass<A> by lazy {
-        resolveTypeArgument(AbstractAnnotatedParameterDataProvider::class.java, 1)
+        typeArgument(AbstractAnnotatedParameterDataProvider::class.java, 1)
     }
 
     override fun providesDataFor(testParameter: TestParameter): Boolean {

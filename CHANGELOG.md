@@ -61,6 +61,11 @@ site's landing page shows them, or the bold titles of the version's first four e
   fails, but now with `@ValuesFrom("ranges") on [a]: [ranges] returned no values. Return at least one.`
   An empty list is still fine for a parameter that gets a value from another source or can be null, such
   as one with `@WithNull`.
+- **A custom provider for an array of a generic type works** (#242). An
+  `AbstractParameterDataProvider<Array<List<String>>>` failed the test with `Unable to resolve
+  [java.util.List<? extends java.lang.String>[]] to a class`. Nested arrays work too, and so does an array
+  of a type parameter that a subclass of your provider binds. If a provider's type really can't be
+  resolved, the message now names the provider and its annotation.
 
 ### Build and docs
 
