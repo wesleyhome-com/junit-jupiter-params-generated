@@ -11,6 +11,8 @@ site's landing page shows them, or the bold titles of the version's first four e
 
 ## [Unreleased]
 
+## [4.1.5] - 2026-12-29
+
 ### Highlights
 
 - **Tests inherited from a generic Kotlin interface now run.** Two kinds can still fail: one
@@ -905,7 +907,8 @@ site's landing page shows them, or the bold titles of the version's first four e
 See the [3.0.0 release](https://github.com/wesleyhome-com/junit-jupiter-params-generated/releases/tag/junit-jupiter-params-generated-3.0.0)
 and the repository's tags.
 
-[Unreleased]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.4...HEAD
+[Unreleased]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.5...HEAD
+[4.1.5]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.4...v4.1.5
 [4.1.4]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.3...v4.1.4
 [4.1.3]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.2...v4.1.3
 [4.1.2]: https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.1...v4.1.2
