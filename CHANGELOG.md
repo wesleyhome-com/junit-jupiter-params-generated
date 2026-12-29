@@ -64,6 +64,11 @@ site's landing page shows them, or the bold titles of the version's first four e
 - **A private companion object with a member of its own name can be a provider** (#220). With `const val P`,
   `@JvmField val P` or `lateinit var P` in a `private companion object P`, the test failed with a bare
   `ClassCastException` or `NullPointerException`. The companion is now used.
+- **A custom provider for an array of a generic type works** (#242). An
+  `AbstractParameterDataProvider<Array<List<String>>>` failed the test with `Unable to resolve
+  [java.util.List<? extends java.lang.String>[]] to a class`. Nested arrays work too, and so does an array
+  of a type parameter that a subclass of your provider binds. If a provider's type really can't be
+  resolved, the message now names the provider and its annotation.
 
 ### Build and docs
 
