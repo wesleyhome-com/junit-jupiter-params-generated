@@ -2,6 +2,8 @@ package com.wesleyhome.test.jupiter.provider
 
 import java.time.Clock
 import kotlin.reflect.KClass
+import kotlin.reflect.KType
+import kotlin.reflect.full.starProjectedType
 
 internal data class TestModel(
     val testParameters: List<TestParameter>,
@@ -17,6 +19,11 @@ internal data class TestModel(
      * generated.
      */
     val sourcedOnly: Set<Int> = emptySet(),
+    /**
+     * The parameters' Kotlin types, by position, with their type parameters bound as the test class
+     * binds them. A [TestParameter.type] doesn't say how an array's elements may vary.
+     */
+    val types: List<Lazy<KType>> = testParameters.map { lazyOf(it.type.starProjectedType) },
 )
 
 /**

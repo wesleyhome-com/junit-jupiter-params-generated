@@ -198,17 +198,87 @@ class ValuesFromTypeParameterTest {
     }
 
     @Test
-    fun testArraysAreCheckedByTheirElements() {
-        fun errorsFor(typeParameters: String, type: String, values: String) =
-            ofClass(typeParameters, type, values).let { processorErrors(sourcesOf(listOf(it))) }
-        assertThat(errorsFor("<T>", "Array<T>", "arrays")).isEqualTo(emptyList())
-        assertThat(errorsFor("<T : Number>", "Array<T>", "arrays")).isEqualTo(emptyList())
-        assertThat(errorsFor("<T : Number>", "Array<out T>", "arrays")).isEqualTo(emptyList())
-        assertThat(errorsFor("<T : Number>", "Array<T>", "arraysOfStrings")).isEqualTo(
-            listOf(
-                "@ValuesFrom(\"fixtures.Fixtures#arraysOfStrings\") on [value0]: " +
-                    "[arraysOfStrings] returns Array values, but [value0] is Array"
+    fun testArraysOfATypeParameter() {
+        assertOutcomes(
+            ofClass("<T>", "Array<T>", "arrays").runsWith("[1]"),
+            ofClass("<T : Number>", "Array<T>", "arrays").runsWith("[1]"),
+            ofClass("<T : Number>", "Array<out T>", "arrays").runsWith("[1]"),
+            ofClass("<T : Number>", "Array<out T>", "arrays", binding = "<Number>").runsWith("[1]"),
+            ofClass("<T : Number>", "Array<in T>", "arraysOfAny").runsWith("[1]"),
+            ofClass("<T : Number>", "Array<Array<T>>", "arraysOfArrays").runsWith("[[1]]"),
+            ofClass("<T : Any>", "Array<T?>", "arraysOfNullable").runsWith("[1, null]"),
+            ofFunction("<T>", "Array<T>", "arrays").runsWith("[1]"),
+            ofFunction("<T : Comparable<T>>", "Array<T>", "arrays").runsWith("[1]"),
+            ofFunction("<T : Number>", "Array<T>", "arraysOfOutInts").runsWith("[1]"),
+            ofFunction("<T : Number>", "Array<out T>", "arrays").runsWith("[1]"),
+            ofFunction("<T : Number>", "Array<Array<T>>", "arraysOfArrays").runsWith("[[1]]"),
+            ofJavaClass("<T extends Number>", "T[]", "arrays").runsWith("[1]"),
+            ofJavaClass("<T extends Number>", "T[]", "arrays", binding = "<Number>").runsWith("[1]"),
+            ofClass("<T : Number>", "Array<T>", "arraysOfStrings").isRefused(
+                "[arraysOfStrings] returns Array<String> values, but [value] is Array<T>",
+                run = "[arraysOfStrings] returns Array<String> values, but [value] is Array<Int>"
+            ),
+            ofFunction("<T : Number>", "Array<T>", "arraysOfStrings")
+                .isRefused("[arraysOfStrings] returns Array<String> values, but [value] is Array<T>"),
+            ofFunction("<T> where T : Number, T : Comparable<T>", "Array<T>", "arraysOfAtomics")
+                .isRefused("[arraysOfAtomics] returns Array<AtomicInteger> values, but [value] is Array<T>"),
+            ofClass("<T>", "Array<T>", "arrays", binding = "<String>")
+                .isRefusedOnlyByTheRun("[arrays] returns Array<Int> values, but [value] is Array<String>"),
+            ofClass("<T : Number>", "Array<T>", "arrays", binding = "<Number>")
+                .isRefusedOnlyByTheRun("[arrays] returns Array<Int> values, but [value] is Array<Number>")
+        )
+    }
+
+    @Test
+    fun testArraysWithoutATypeParameter() {
+        fun of(type: String, values: String) = ofFunction("", type, values)
+        fun refused(type: String, values: String, element: String) =
+            of(type, values).isRefused("[$values] returns $element values, but [value] is $type")
+        assertOutcomes(
+            of("Array<out Number>", "arrays").runsWith("[1]"),
+            of("Array<out Number?>", "arraysOfNullable").runsWith("[1, null]"),
+            of("Array<out Number>?", "arraysOrNull").runsWith("[1], null, null"),
+            of("Array<*>", "arrays").runsWith("[1]"),
+            of("Array<out Any>", "arraysOfIntArrays").runsWith("[[1]]"),
+            of("Array<in Int>", "arraysOfAny").runsWith("[1]"),
+            of("Array<out Array<out Number>>", "arraysOfArrays").runsWith("[[1]]"),
+            of("IntArray", "intArrays").runsWith("[1]"),
+            refused("Array<out Number>", "arraysOfStrings", "Array<String>"),
+            refused("Array<out Number>", "arraysOfNullable", "Array<Int?>"),
+            refused("Array<out Number>", "intArrays", "IntArray"),
+            refused("Array<Number>", "arrays", "Array<Int>"),
+            refused("Array<Array<out Number>>", "arraysOfArrays", "Array<Array<Int>>"),
+            refused("Array<in Int>", "arraysOfStrings", "Array<String>"),
+            refused("Array<out List<String>>", "arraysOfArrayLists", "Array<ArrayList<Int>>"),
+            refused("IntArray", "arrays", "Array<Int>"),
+            refused("Int", "arrays", "Array<Int>")
+        )
+    }
+
+    @Test
+    fun testArraysOfMutableCollections() {
+        assertOutcomes(
+            ofFunction("", "Array<out MutableList<Int>>", "arraysOfArrayLists").runsWith("[[1]]"),
+            ofFunction("", "Array<out MutableList<Number>>", "arraysOfArrayLists")
+                .isRefused("[arraysOfArrayLists] returns Array<ArrayList<Int>> values, but [value] is Array<out MutableList<Number>>"),
+            ofClass("<T>", "Array<out MutableList<T>>", "arraysOfArrayLists", binding = "<Number>").isRefusedOnlyByTheRun(
+                "[arraysOfArrayLists] returns Array<ArrayList<Int>> values, but [value] is Array<out MutableList<T>>"
+            ),
+            ofJavaClass("<T>", "List<? extends Number>[]", "arraysOfArrayLists").runsWith("[[1]]"),
+            ofJavaClass("<T>", "List<Number>[]", "arraysOfArrayLists").isRefusedOnlyByTheRun(
+                "[arraysOfArrayLists] returns Array<ArrayList<Int>> values, but [value] is Array<out MutableList<Number>>"
             )
+        )
+    }
+
+    @Test
+    fun testJavaArraysAreCovariant() {
+        assertOutcomes(
+            ofJavaClass("<T>", "Number[]", "arrays").runsWith("[1]"),
+            ofJavaClass("<T>", "Object[]", "arraysOfIntArrays").runsWith("[[1]]"),
+            ofJavaClass("<T>", "Number[][]", "arraysOfArrays").runsWith("[[1]]"),
+            ofJavaClass("<T>", "String[]", "arrays")
+                .isRefused("[arrays] returns Array<Int> values, but [value] is Array<out String>")
         )
     }
 
@@ -385,8 +455,16 @@ class ValuesFromTypeParameterTest {
                     fun stringsToInts(): List<Map<String, Int>> = listOf(mapOf("a" to 1))
                     fun ranges(): List<IntRange> = listOf(1..2)
                     fun arrays(): List<Array<Int>> = listOf(arrayOf(1))
+                    fun arraysOrNull(): List<Array<Int>?> = listOf(arrayOf(1), null)
                     fun arraysOfAny(): List<Array<Any>> = listOf(arrayOf(1))
+                    fun arraysOfNullable(): List<Array<Int?>> = listOf(arrayOf(1, null))
+                    fun arraysOfOutInts(): List<Array<out Int>> = listOf(arrayOf(1))
                     fun arraysOfStrings(): List<Array<String>> = listOf(arrayOf("a"))
+                    fun arraysOfAtomics(): List<Array<AtomicInteger>> = listOf(arrayOf(AtomicInteger(1)))
+                    fun arraysOfArrays(): List<Array<Array<Int>>> = listOf(arrayOf(arrayOf(1)))
+                    fun arraysOfArrayLists(): List<Array<ArrayList<Int>>> = listOf(arrayOf(arrayListOf(1)))
+                    fun arraysOfIntArrays(): List<Array<IntArray>> = listOf(arrayOf(intArrayOf(1)))
+                    fun intArrays(): List<IntArray> = listOf(intArrayOf(1))
                     fun inners(): List<Outer<Int>.Inner> = listOf(Outer<Int>().Inner())
                 }
                 """.trimIndent()

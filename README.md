@@ -839,6 +839,8 @@ Values from a function work with everything else:
 - **Invocation ceiling:** the function's values count toward it. Reading stops once the ceiling is passed, so an endless `Sequence` fails with a message instead of hanging the run.
 
 The element type has to match the parameter's: `List<Long>` is not accepted for a `Money` parameter.
+Arrays fit as they do in Kotlin: `Array<Int>` is accepted for `Array<out Number>`, but not for
+`Array<Number>`.
 A function whose elements may be null needs a nullable parameter or `@WithNull`. One that returns no
 values fails the test, unless the parameter has a value from another source or can be null. The
 annotation processor checks the name, the arguments and the return type at compile time. The same

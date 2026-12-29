@@ -6,6 +6,7 @@ import com.wesleyhome.test.jupiter.annotations.GenerationStrategy
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.provider.TestModel
 import com.wesleyhome.test.jupiter.provider.TestParameter
+import com.wesleyhome.test.jupiter.provider.bound
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.platform.commons.annotation.Testable
 import org.junit.platform.commons.support.AnnotationSupport
@@ -69,7 +70,8 @@ internal class GeneratedParametersTestMethodContext(context: ExtensionContext, d
             declaredNames = declaration.declaredParameterNames(),
             sourcedOnly = parameters.withIndex()
                 .filter { it.value.type.classifier is KTypeParameter }
-                .mapTo(mutableSetOf()) { leading.size + it.index }
+                .mapTo(mutableSetOf()) { leading.size + it.index },
+            types = (leading + parameters).map { lazy { it.type.bound(::bindingOf) } }
         )
         nullsRefused = if (context.requiredTestMethod.declaringClass.isAnnotationPresent(Metadata::class.java)) {
             val bridgedTypes = context.requiredTestMethod.bridgedParameterTypes()

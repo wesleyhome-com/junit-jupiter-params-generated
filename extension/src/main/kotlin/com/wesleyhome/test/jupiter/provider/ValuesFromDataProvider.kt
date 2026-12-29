@@ -27,7 +27,7 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
      * Reads no more than one value past [limit], so a function returning an endless [Sequence] fails
      * with a message instead of never returning.
      */
-    fun valuesFor(testParameter: TestParameter, testClass: Class<*>, limit: Long): List<Any?> {
+    fun valuesFor(testParameter: TestParameter, type: Lazy<KType>, testClass: Class<*>, limit: Long): List<Any?> {
         val reference = referenceFor(testParameter)
         val owner = if (reference.className == null) {
             testClass
@@ -50,7 +50,7 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         if (method.parameterCount != 0) {
             throw InvalidValuesFromException(reference.takesArguments(method.parameterCount))
         }
-        checkDeclaredType(method, testParameter, reference)
+        checkDeclaredType(method, testParameter, type, reference)
         method.isAccessible = true
         val returned = try {
             method.invoke(function.receiver)
@@ -64,7 +64,7 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         if (values.size > limit) {
             throw InvalidValuesFromException(reference.tooMany(limit, MAX_PERMUTATIONS_PROPERTY))
         }
-        values.forEachIndexed { position, value -> check(value, position, testParameter, reference) }
+        values.forEachIndexed { position, value -> check(value, position, testParameter, type, reference) }
         return values
     }
 
@@ -90,7 +90,12 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
     private fun NoClassDefFoundError.isForWrongLetterCaseOf(binaryName: String): Boolean =
         message.orEmpty().startsWith("${binaryName.replace('.', '/')} (wrong name: ")
 
-    private fun checkDeclaredType(method: Method, testParameter: TestParameter, reference: ValuesFromReference) {
+    private fun checkDeclaredType(
+        method: Method,
+        testParameter: TestParameter,
+        type: Lazy<KType>,
+        reference: ValuesFromReference
+    ) {
         val returnType = method.returnType
         if (!Iterable::class.java.isAssignableFrom(returnType) &&
             !Sequence::class.java.isAssignableFrom(returnType) &&
@@ -100,9 +105,11 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         }
         val element = method.kotlinFunction?.returnType?.let { elementTypeOf(it, returnType) } ?: return
         val elementClass = element.classifier as? KClass<*> ?: return
-        if (!elementClass.isSubclassOf(testParameter.type)) {
+        if (!elementClass.isSubclassOf(testParameter.type) &&
+            !(testParameter.type.java.isArray && ifReadable { type.value.takesArray(element) } == true)
+        ) {
             throw InvalidValuesFromException(
-                reference.wrongElementType(elementClass.simpleName!!, testParameter.type.simpleName!!)
+                reference.wrongElementType(nameOf(elementClass) { element }, nameOf(testParameter.type) { type.value })
             )
         }
         if (element.isMarkedNullable && !testParameter.isNullable) {
@@ -122,14 +129,33 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
      * Catches what the declared type could not: a generic function or a Java raw type can return
      * anything, and a value that reached the test as the wrong type would fail far from its cause.
      */
-    private fun check(value: Any?, position: Int, testParameter: TestParameter, reference: ValuesFromReference) {
+    private fun check(
+        value: Any?,
+        position: Int,
+        testParameter: TestParameter,
+        type: Lazy<KType>,
+        reference: ValuesFromReference
+    ) {
         if (value == null) {
             if (!testParameter.isNullable) throw InvalidValuesFromException(reference.nullElement(position))
-        } else if (!testParameter.type.javaObjectType.isInstance(value)) {
+        } else if (!testParameter.type.javaObjectType.isInstance(value) &&
+            !(testParameter.type.java.isArray && ifReadable { type.value.takesInstanceOf(value.javaClass) } == true)
+        ) {
             throw InvalidValuesFromException(
-                reference.wrongElement(value::class.simpleName!!, position, testParameter.type.simpleName!!)
+                reference.wrongElement(nameOf(value.javaClass), position, nameOf(testParameter.type) { type.value })
             )
         }
+    }
+
+    private fun nameOf(type: KClass<*>, declared: () -> KType): String =
+        if (type.java.isArray) ifReadable { declared().arrayName() } ?: nameOf(type.java) else type.simpleName!!
+
+    /** kotlin-reflect throws exceptions and errors for some types inside others, such as a `suspend` function's. */
+    private fun <T> ifReadable(read: () -> T): T? = runCatching(read).getOrNull()
+
+    private fun nameOf(type: Class<*>): String {
+        val component = type.componentType
+        return if (component == null || component.isPrimitive) type.kotlin.simpleName!! else "Array<${nameOf(component)}>"
     }
 
     private fun elementsOf(returned: Any?): Sequence<Any?>? = when (returned) {
