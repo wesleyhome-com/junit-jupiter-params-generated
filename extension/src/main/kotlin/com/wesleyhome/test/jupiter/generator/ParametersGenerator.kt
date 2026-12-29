@@ -15,6 +15,7 @@ import com.wesleyhome.test.jupiter.provider.ValuesFromDataProvider
 import java.math.BigInteger
 import java.time.Clock
 import kotlin.reflect.KClass
+import kotlin.reflect.KType
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.isSubclassOf
 
@@ -36,7 +37,7 @@ internal class ParametersGenerator(
         testModel.testParameters.mapIndexedNotNull { index, declared ->
             val testParameter = declared.copy(clock = clock)
             val declaredName = testModel.declaredNames?.get(index) ?: testParameter.name
-            optionsFor(testParameter, declaredName, index !in testModel.sourcedOnly)?.let {
+            optionsFor(testParameter, declaredName, testModel.types[index], index !in testModel.sourcedOnly)?.let {
                 GeneratedParameter(index, testParameter.name, declaredName, testParameter.type, testParameter.isNullable, it)
             }
         }
@@ -64,7 +65,12 @@ internal class ParametersGenerator(
      * another resolver, not to us, when none of the default providers handle it or it's not [byDefault]
      * generated, as one typed by a type parameter isn't.
      */
-    private fun optionsFor(testParameter: TestParameter, declaredName: String, byDefault: Boolean): CountedOptions? {
+    private fun optionsFor(
+        testParameter: TestParameter,
+        declaredName: String,
+        type: Lazy<KType>,
+        byDefault: Boolean
+    ): CountedOptions? {
         if (!generates(testParameter, byDefault)) {
             return null
         }
@@ -93,7 +99,7 @@ internal class ParametersGenerator(
             valueClassOptionsFor(testParameter, annotatedProviders)
                 ?: throw InvalidParameterException(testParameter, sources.map { refusal(it, testParameter) })
         } else {
-            providers.map { optionsFrom(it, testParameter, declaredName) }.reduce(CountedOptions::plus)
+            providers.map { optionsFrom(it, testParameter, declaredName, type) }.reduce(CountedOptions::plus)
         }
         val options = if (testParameter.isNullable) values + CountedOptions.of(listOf(null)) else values
         if (options.count == BigInteger.ZERO) {
@@ -126,10 +132,11 @@ internal class ParametersGenerator(
     private fun optionsFrom(
         provider: ParameterDataProvider<*>,
         testParameter: TestParameter,
-        declaredName: String
+        declaredName: String,
+        type: Lazy<KType>
     ): CountedOptions =
         if (provider is ValuesFromDataProvider) {
-            CountedOptions.of(provider.valuesFor(testParameter.copy(name = declaredName), testClass, maxPermutations))
+            CountedOptions.of(provider.valuesFor(testParameter.copy(name = declaredName), type, testClass, maxPermutations))
         } else {
             CountedOptions.from(provider, testParameter)
         }

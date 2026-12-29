@@ -61,6 +61,14 @@ site's landing page shows them, or the bold titles of the version's first four e
   fails, but now with `@ValuesFrom("ranges") on [a]: [ranges] returned no values. Return at least one.`
   An empty list is still fine for a parameter that gets a value from another source or can be null, such
   as one with `@WithNull`.
+- **`@ValuesFrom` accepts an array whose elements fit the parameter's** (#244). `Array<Int>` values
+  failed the test for an `Array<out Number>` parameter, and for `Array<T>` or `Array<out T>` in a generic
+  test, although the annotation processor accepted them. An array now fits when Kotlin accepts it for the
+  parameter, as the class running the test binds its type parameters. That includes `Array<Any>` for
+  `Array<in Int>`, nested arrays, and `Integer[]` for a Java test's `Number[]`. Values that can't fit are
+  still refused, such as `Array<Int>` for `Array<Number>`. The message in the build and in the test run
+  names the element types, as in `returns Array<String> values, but [value] is Array<out Number>`, where
+  it said `Array` twice.
 
 ### Build and docs
 

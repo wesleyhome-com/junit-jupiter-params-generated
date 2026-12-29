@@ -12,6 +12,7 @@ import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSValueParameter
+import com.google.devtools.ksp.symbol.Variance
 import com.wesleyhome.test.jupiter.annotations.WithNull
 import com.wesleyhome.test.jupiter.annotations.validation.ValuesFromReference
 import java.util.Locale
@@ -189,9 +190,7 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
         }
         val expected = parameter.type.resolve()
         if (!resolver.canTake(expected.makeNotNullable(), element.makeNotNullable())) {
-            return listOf(
-                reference.wrongElementType(element.declaration.simpleName.asString(), expected.declaration.simpleName.asString())
-            )
+            return listOf(reference.wrongElementType(nameOf(element), nameOf(expected)))
         }
         val nullable = expected.isMarkedNullable ||
             parameter.annotations.any { it.shortName.asString() == WithNull::class.simpleName }
@@ -199,6 +198,21 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
             return listOf(reference.nullableElements())
         }
         return emptyList()
+    }
+
+    /** An array is named with its elements' type, as `Array<out Number>`, and any other type by its class alone. */
+    private fun nameOf(type: KSType): String =
+        if (type.declaration.qualifiedName?.asString() == ARRAY) nameWithArguments(type) else type.declaration.name
+
+    private fun nameWithArguments(type: KSType): String {
+        val arguments = type.arguments.joinToString(", ") { argument ->
+            val element = argument.type?.resolve()
+            when {
+                element == null || argument.variance == Variance.STAR -> "*"
+                else -> "${argument.variance.label} ${nameWithArguments(element)}".trim() + if (element.isMarkedNullable) "?" else ""
+            }
+        }
+        return if (arguments.isEmpty()) type.declaration.name else "${type.declaration.name}<$arguments>"
     }
 
     private fun isOneOf(type: KSType, vararg names: String): Boolean = names.any { name ->
