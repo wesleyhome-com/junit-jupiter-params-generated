@@ -720,6 +720,9 @@ override or an overload with as many parameters, the added method fails, because
 it stands for. Give them different names, or compile the interfaces and the classes that implement them
 with `-jvm-default=no-compatibility`, which adds no such methods.
 
+A compiled version of a generic interface, checked by the annotation processor, is
+`examples.LinkedListTest` in the `examples` module.
+
 A type parameter that isn't bound, such as a generic function's, takes its upper bound, `Any` unless
 it declares one. If it declares several, it takes the first: `Comparable` for
 `where T : Comparable<T>, T : Number`. A null case comes from `@WithNull` or a nullable declaration

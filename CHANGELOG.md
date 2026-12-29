@@ -108,6 +108,9 @@ site's landing page shows them, or the bold titles of the version's first four e
 - **Each published module has its own name and description on Maven Central** (#269). All three had the
   library's. `annotation-processor` is now described as the optional compile-time check, and
   `validation` as support code that the other two bring in themselves. The coordinates are the same.
+- **The `examples` module shows a test in a generic interface, and arrays from `@ValuesFrom`** (#288).
+  `LinkedListTest` implements the interface that declares its test, and `ValuesFrom` has a test that takes
+  `Array<Int>` values for an `Array<out Number>` parameter. Both failed on 4.1.4.
 
 ## [4.1.4] - 2026-12-23
 

@@ -78,7 +78,8 @@ The classes in `examples/src/test/kotlin` are both the samples in the generated 
 annotation processor checks them, and `./gradlew check`, and so `build`, runs them.
 
 - **Add one** as a `@GeneratedParametersTest` function of a top-level class, with a comment that
-  says how many tests it generates, as in `This will generate 10 tests with ...`.
+  says how many tests it generates, as in `This will generate 10 tests with ...`. It can also be in an
+  interface that a class in the same file implements; the number is then what each such class runs.
 - **`checkExamples`,** part of `check`, compares that number with the tests that passed, for every
   function of those classes. An example that never ran, because its annotation is missing or the
   `test` task leaves its class out, passed none and fails the build. So does a top-level function,

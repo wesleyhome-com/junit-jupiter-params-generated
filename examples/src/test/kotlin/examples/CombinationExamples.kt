@@ -18,6 +18,8 @@ import com.wesleyhome.test.jupiter.annotations.number.LongSource
 import com.wesleyhome.test.jupiter.provider.AbstractAnnotatedParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestParameter
 import java.time.LocalDate
+import java.util.LinkedList
+import java.util.Queue
 import java.util.UUID
 
 /** Filters run before the test instance exists, so they are static or live in a companion object. */
@@ -186,6 +188,23 @@ class ValueClasses {
     }
 }
 
+/** A test in a generic interface runs in each class that implements it, with that class's type for `T`. */
+interface QueueContract<T> {
+
+    val queue: Queue<T>
+
+    /** This will generate 2 tests with the values "ada" and "grace" */
+    @GeneratedParametersTest(name = "{arguments}")
+    fun returnsWhatWasAdded(@StringSource(["ada", "grace"]) element: T) {
+        queue.add(element)
+        assertThat(queue.remove()).isEqualTo(element)
+    }
+}
+
+class LinkedListTest : QueueContract<String> {
+    override val queue = LinkedList<String>()
+}
+
 /**
  * `@ValuesFrom` takes a parameter's values from a function, for types no annotation can spell out.
  * The function has to be callable before the test instance exists, so it is static or lives in an
@@ -208,6 +227,15 @@ class ValuesFrom {
         assertThat(range.overlaps(range)).isTrue()
     }
 
+    /**
+     * This will generate 2 tests with the arrays [1, 2] and [3]
+     * Arrays fit as they do in Kotlin: Array<Int> for Array<out Number>, but not for Array<Number>
+     */
+    @GeneratedParametersTest(name = "{arguments}")
+    fun addsNumbers(@ValuesFrom("intArrays") numbers: Array<out Number>) {
+        assertThat(numbers.sumOf { it.toInt() }).isEqualTo(3)
+    }
+
     companion object {
 
         @JvmStatic
@@ -216,6 +244,9 @@ class ValuesFrom {
             DateRange(LocalDate.of(2024, 1, 15), LocalDate.of(2024, 2, 15)),
             DateRange(LocalDate.of(2024, 3, 1), LocalDate.of(2024, 3, 31))
         )
+
+        @JvmStatic
+        fun intArrays(): List<Array<Int>> = listOf(arrayOf(1, 2), arrayOf(3))
     }
 }
 
