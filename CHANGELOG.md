@@ -51,7 +51,10 @@ site's landing page shows them, or the bold titles of the version's first four e
     which one it stands for, but the message now names the declarations and what to do: give them
     different names, or compile with `-jvm-default=no-compatibility`, which adds no such methods.
 
-  Nothing changes for tests that passed, or for the overloads that `@JvmOverloads` adds.
+  Nothing changes for tests that passed, or for the overloads that `@JvmOverloads` adds. JUnit still
+  can't discover a class that inherits a `suspend` test directly from a generic interface, if one of the
+  test's parameters is typed by the interface's type parameter; the README's section on suspending tests
+  has a workaround.
 - **With KSP 2.3.16, the annotation processor accepts every `@ValuesFrom` class name it accepted
   before** (#250). Two kinds of reference to a file of another module failed the build with `no class
   named […]`, although the test runs:
