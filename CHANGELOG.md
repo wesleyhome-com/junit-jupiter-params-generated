@@ -82,6 +82,9 @@ site's landing page shows them, or the bold titles of the version's first four e
 - **KSP 2.3.16** (#250). The annotation processor's POM asks for `symbol-processing-api` 2.3.16. The
   `floor-versions` check now also runs the annotation processor's tests on KSP 2.2.21-2.0.4, the oldest
   it supports, and `-PkspVersion=2.2.21-2.0.4 -PkotlinRuntime=2.2.21` does so locally.
+- **Each published module has its own name and description on Maven Central** (#269). All three had the
+  library's. `annotation-processor` is now described as the optional compile-time check, and
+  `validation` as support code that the other two bring in themselves. The coordinates are the same.
 
 ## [4.1.4] - 2026-12-23
 
