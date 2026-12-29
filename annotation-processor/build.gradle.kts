@@ -7,6 +7,13 @@ plugins {
     id("buildlogic.mutation-conventions")
 }
 
+mavenPublishing {
+    pom {
+        name.set("TestGamut annotation processor")
+        description.set("Optional KSP processor for tests that use TestGamut (junit-jupiter-params-generated). It reports mistakes in their annotations at compile time.")
+    }
+}
+
 dependencies {
     implementation(project(":validation"))
     implementation(project(":junit-jupiter-params-generated"))

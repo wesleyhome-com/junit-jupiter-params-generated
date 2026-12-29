@@ -11,6 +11,13 @@ plugins {
     id("org.jetbrains.dokka")
 }
 
+mavenPublishing {
+    pom {
+        name.set("TestGamut")
+        description.set("TestGamut generates parameter values for JUnit Jupiter tests and runs each test with every combination of them.")
+    }
+}
+
 // The conventions compile everything here with javaParameters and -parameters, which a consumer's
 // build doesn't, so these fixtures are compiled as one is: consumerFixtures with Gradle's defaults,
 // and strippedFixtures with no debug information for Java either. The tests in src/test drive them.
