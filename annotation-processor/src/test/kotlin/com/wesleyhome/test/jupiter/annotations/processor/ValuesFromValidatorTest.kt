@@ -105,6 +105,29 @@ class ValuesFromValidatorTest {
     }
 
     @Test
+    fun testAnAnonymousClassIsNamedByItsSupertype() {
+        assertThat(errorsFor("@ValuesFrom(\"runnables\") point: Point")).containsExactly(
+            "@ValuesFrom(\"runnables\") on [point]: [runnables] returns anonymous Runnable values, but [point] is Point"
+        )
+        assertThat(errorsFor("@ValuesFrom(\"runnableArrays\") point: Point")).containsExactly(
+            "@ValuesFrom(\"runnableArrays\") on [point]: [runnableArrays] returns Array<anonymous Runnable> values, " +
+                "but [point] is Point"
+        )
+        assertThat(errorsFor("@ValuesFrom(\"runnable\") point: Point")).containsExactly(
+            "@ValuesFrom(\"runnable\") on [point]: [runnable] must return an Iterable, Sequence or array, " +
+                "but returns anonymous Runnable"
+        )
+        assertThat(errorsFor("@ValuesFrom(\"thread\") point: Point")).containsExactly(
+            "@ValuesFrom(\"thread\") on [point]: [thread] must return an Iterable, Sequence or array, " +
+                "but returns anonymous Thread"
+        )
+        assertThat(errorsFor("@ValuesFrom(\"plainObject\") point: Point")).containsExactly(
+            "@ValuesFrom(\"plainObject\") on [point]: [plainObject] must return an Iterable, Sequence or array, " +
+                "but returns anonymous Any"
+        )
+    }
+
+    @Test
     fun testGenericFunctionIsLeftToTheRuntimeCheck() {
         assertThat(errorsFor("@ValuesFrom(\"anything\") point: Point")).isEmpty()
     }
@@ -289,6 +312,11 @@ class ValuesFromValidatorTest {
                 fun onePoint(): Point = Point(0, 0)
                 fun names(): List<String> = listOf("origin")
                 fun <T> anything(): List<T> = emptyList()
+                private fun runnable() = object : Runnable { override fun run() = Unit }
+                private fun thread() = object : java.io.Serializable, Thread() {}
+                private fun plainObject() = object {}
+                private fun runnables() = listOf(runnable())
+                private fun runnableArrays() = listOf(arrayOf(runnable()))
             }
         }
     """.trimIndent()

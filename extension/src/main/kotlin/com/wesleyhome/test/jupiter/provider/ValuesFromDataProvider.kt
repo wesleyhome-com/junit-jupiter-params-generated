@@ -101,7 +101,7 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
             !Sequence::class.java.isAssignableFrom(returnType) &&
             !returnType.isArray
         ) {
-            throw InvalidValuesFromException(reference.wrongReturnType(returnType.kotlin.simpleName!!))
+            throw InvalidValuesFromException(reference.wrongReturnType(returnType.kotlin.nameInMessages()))
         }
         val element = method.kotlinFunction?.returnType?.let { elementTypeOf(it, returnType) } ?: return
         val elementClass = element.classifier as? KClass<*> ?: return
@@ -148,11 +148,11 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
     }
 
     private fun nameOf(type: KClass<*>, declared: () -> KType): String =
-        if (type.java.isArray) declared().arrayName() else type.simpleName!!
+        if (type.java.isArray) declared().arrayName() else type.nameInMessages()
 
     private fun nameOf(type: Class<*>): String {
         val component = type.componentType
-        return if (component == null || component.isPrimitive) type.kotlin.simpleName!! else "Array<${nameOf(component)}>"
+        return if (component == null || component.isPrimitive) type.kotlin.nameInMessages() else "Array<${nameOf(component)}>"
     }
 
     private fun elementsOf(returned: Any?): Sequence<Any?>? = when (returned) {

@@ -26,6 +26,7 @@ import com.wesleyhome.test.jupiter.testkit.invocationNames
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.platform.commons.PreconditionViolationException
+import java.io.Serializable
 import kotlin.reflect.full.companionObjectInstance
 
 class ValuesFromTest {
@@ -309,6 +310,38 @@ class ValuesFromTest {
         assertFails(
             "genericWrongType",
             "@ValuesFrom(\"anything\") on [point]: [anything] returned String at position 0, but [point] is Point"
+        )
+    }
+
+    @Test
+    fun testAValueOfAnAnonymousClassIsNamedByItsSupertype() {
+        for ((method, name) in listOf(
+            "anonymousImplementation" to "anonymous Runnable",
+            "anonymousSubclass" to "anonymous Thread",
+            "anonymousObject" to "anonymous Any",
+            "anonymousArray" to "Array<anonymous Runnable>"
+        )) {
+            assertFails(method, "@ValuesFrom(\"$method\") on [point]: [$method] returned $name at position 0, but [point] is Point")
+        }
+    }
+
+    /** A private function without a declared type returns the anonymous class itself. */
+    @Test
+    fun testAFunctionReturningAnAnonymousClassNamesItsSupertype() {
+        assertFails(
+            "anonymousElements",
+            "@ValuesFrom(\"anonymousElements\") on [point]: [anonymousElements] returns anonymous Runnable values, " +
+                "but [point] is Point"
+        )
+        assertFails(
+            "anonymousArrays",
+            "@ValuesFrom(\"anonymousArrays\") on [point]: [anonymousArrays] returns Array<anonymous Runnable> values, " +
+                "but [point] is Point"
+        )
+        assertFails(
+            "anonymousReturned",
+            "@ValuesFrom(\"anonymousReturned\") on [point]: [anonymousReturned] must return an Iterable, Sequence or " +
+                "array, but returns anonymous Runnable"
         )
     }
 
@@ -597,6 +630,34 @@ class ValuesFromTest {
         }
 
         @GeneratedParametersTest
+        fun anonymousImplementation(@ValuesFrom("anonymousImplementation") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousSubclass(@ValuesFrom("anonymousSubclass") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousObject(@ValuesFrom("anonymousObject") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousArray(@ValuesFrom("anonymousArray") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousElements(@ValuesFrom("anonymousElements") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousArrays(@ValuesFrom("anonymousArrays") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousReturned(@ValuesFrom("anonymousReturned") point: Point) {
+        }
+
+        @GeneratedParametersTest
         fun returnsNull(@ValuesFrom("noList") point: Point) {
         }
 
@@ -696,6 +757,27 @@ class ValuesFromTest {
 
             @JvmStatic
             fun <T> nothingButNull(): List<T?> = listOf(null)
+
+            private fun runnable() = object : Runnable {
+                override fun run() = Unit
+            }
+
+            @Suppress("UNCHECKED_CAST")
+            private fun <T> untyped(value: Any): List<T> = listOf(value as T)
+
+            private fun <T> anonymousImplementation(): List<T> = untyped(runnable())
+
+            private fun <T> anonymousSubclass(): List<T> = untyped(object : Serializable, Thread() {})
+
+            private fun <T> anonymousObject(): List<T> = untyped(object {})
+
+            private fun <T> anonymousArray(): List<T> = untyped(arrayOf(runnable()))
+
+            private fun anonymousElements() = listOf(runnable())
+
+            private fun anonymousArrays() = listOf(arrayOf(runnable()))
+
+            private fun anonymousReturned() = runnable()
 
             @JvmStatic
             fun noList(): List<Point>? = null

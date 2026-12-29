@@ -69,6 +69,10 @@ site's landing page shows them, or the bold titles of the version's first four e
   still refused, such as `Array<Int>` for `Array<Number>`. The message in the build and in the test run
   names the element types, as in `returns Array<String> values, but [value] is Array<out Number>`, where
   it said `Array` twice.
+- **A wrong `@ValuesFrom` value of an anonymous class gets the usual message** (#255). A value such as
+  `object : Runnable { … }` for a `String` parameter failed the test with a bare `NullPointerException`.
+  The message now names what the class extends or implements, as in `[raw] returned anonymous Runnable at
+  position 0, but [value] is String`. The annotation processor, which left the name out, does the same.
 
 ### Build and docs
 
