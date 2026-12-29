@@ -11,6 +11,18 @@ site's landing page shows them, or the bold titles of the version's first four e
 
 ## [Unreleased]
 
+### Highlights
+
+- **Tests inherited from a generic Kotlin interface now run.** Two kinds can still fail: one
+  that's also overridden or overloaded, where the message now says what to do, and a `suspend` test,
+  for which the README has a workaround.
+- **The annotation processor works with KSP 2.3.16.** With that KSP version, release 4.1.4
+  refused some `@ValuesFrom` class names that the test run accepts.
+- **`@ValuesFrom` takes more arrays and explains mistakes better.** `Array<Int>` values now fit an
+  `Array<out Number>` parameter, and a function that returns no values is named in the error.
+- **The library is now called TestGamut.** The artifact's coordinates, the packages and the
+  annotations stay the same, so no build needs a change.
+
 ### Changed
 
 - **The library is now called TestGamut** (#265). Only the name is new, so no build needs a change: the
@@ -39,7 +51,10 @@ site's landing page shows them, or the bold titles of the version's first four e
     which one it stands for, but the message now names the declarations and what to do: give them
     different names, or compile with `-jvm-default=no-compatibility`, which adds no such methods.
 
-  Nothing changes for tests that passed, or for the overloads that `@JvmOverloads` adds.
+  Nothing changes for tests that passed, or for the overloads that `@JvmOverloads` adds. JUnit still
+  can't discover a class that inherits a `suspend` test directly from a generic interface, if one of the
+  test's parameters is typed by the interface's type parameter; the README's section on suspending tests
+  has a workaround.
 - **With KSP 2.3.16, the annotation processor accepts every `@ValuesFrom` class name it accepted
   before** (#250). Two kinds of reference to a file of another module failed the build with `no class
   named […]`, although the test runs:
