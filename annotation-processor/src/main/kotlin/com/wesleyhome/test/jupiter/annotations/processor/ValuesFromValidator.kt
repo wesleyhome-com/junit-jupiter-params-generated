@@ -11,6 +11,7 @@ import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeAlias
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Variance
@@ -220,7 +221,9 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
     /** KSP gives an anonymous class no name, so it's named after what it extends or implements, as the test run does. */
     private fun nameOf(declaration: KSDeclaration): String =
         declaration.name.ifEmpty {
-            val supertypes = (declaration as KSClassDeclaration).superTypes.map { it.resolve().declaration }.toList()
+            val supertypes = (declaration as KSClassDeclaration).superTypes.map { supertype ->
+                generateSequence(supertype.resolve().declaration) { (it as? KSTypeAlias)?.type?.resolve()?.declaration }.last()
+            }.toList()
             val superclass = supertypes.firstOrNull {
                 it is KSClassDeclaration && it.classKind == ClassKind.CLASS && it.qualifiedName?.asString() != ANY
             }
