@@ -4,12 +4,14 @@ import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.getFunctionDeclarationsByName
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeAlias
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Variance
@@ -183,7 +185,7 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
         val element = when {
             declared in PRIMITIVE_ARRAYS -> PRIMITIVE_ARRAYS.getValue(declared!!)(resolver)
             isOneOf(returned, ITERABLE, SEQUENCE, ARRAY) -> returned.arguments.singleOrNull()?.type?.resolve()
-            else -> return listOf(reference.wrongReturnType(returned.declaration.simpleName.asString()))
+            else -> return listOf(reference.wrongReturnType(nameOf(returned.declaration)))
         }
         if (element == null || element.declaration is KSTypeParameter) {
             return emptyList()
@@ -202,7 +204,7 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
 
     /** An array is named with its elements' type, as `Array<out Number>`, and any other type by its class alone. */
     private fun nameOf(type: KSType): String =
-        if (type.declaration.qualifiedName?.asString() == ARRAY) nameWithArguments(type) else type.declaration.name
+        if (type.declaration.qualifiedName?.asString() == ARRAY) nameWithArguments(type) else nameOf(type.declaration)
 
     private fun nameWithArguments(type: KSType): String {
         val arguments = type.arguments.joinToString(", ") { argument ->
@@ -212,8 +214,21 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
                 else -> "${argument.variance.label} ${nameWithArguments(element)}".trim() + if (element.isMarkedNullable) "?" else ""
             }
         }
-        return if (arguments.isEmpty()) type.declaration.name else "${type.declaration.name}<$arguments>"
+        val name = nameOf(type.declaration)
+        return if (arguments.isEmpty()) name else "$name<$arguments>"
     }
+
+    /** KSP gives an anonymous class no name, so it's named after what it extends or implements, as the test run does. */
+    private fun nameOf(declaration: KSDeclaration): String =
+        declaration.name.ifEmpty {
+            val supertypes = (declaration as KSClassDeclaration).superTypes.map { supertype ->
+                generateSequence(supertype.resolve().declaration) { (it as? KSTypeAlias)?.type?.resolve()?.declaration }.last()
+            }.toList()
+            val superclass = supertypes.firstOrNull {
+                it is KSClassDeclaration && it.classKind == ClassKind.CLASS && it.qualifiedName?.asString() != ANY
+            }
+            "anonymous ${(superclass ?: supertypes.first()).name}"
+        }
 
     private fun isOneOf(type: KSType, vararg names: String): Boolean = names.any { name ->
         resolver.getClassDeclarationByName(resolver.getKSNameFromString(name))
@@ -225,6 +240,7 @@ internal class ValuesFromValidator(private val resolver: Resolver) {
         const val ITERABLE = "kotlin.collections.Iterable"
         const val SEQUENCE = "kotlin.sequences.Sequence"
         const val ARRAY = "kotlin.Array"
+        const val ANY = "kotlin.Any"
 
         val PRIMITIVE_ARRAYS: Map<String, (Resolver) -> KSType> = mapOf(
             "kotlin.BooleanArray" to { it.builtIns.booleanType },

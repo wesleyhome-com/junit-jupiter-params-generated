@@ -113,7 +113,7 @@ internal fun KType.takesInstanceOf(valueClass: Class<*>): Boolean {
 
 /** Names an array with its elements' type, as `Array<out Number>`. */
 internal fun KType.arrayName(): String {
-    val className = (classifier as? KTypeParameter)?.name ?: jvmErasure.simpleName
+    val className = (classifier as? KTypeParameter)?.name ?: jvmErasure.nameInMessages()
     val name = if (asReadOnly() == null) className else "Mutable$className"
     val typeArguments = arguments.joinToString(", ") { argument ->
         val variance = when {
@@ -123,7 +123,7 @@ internal fun KType.arrayName(): String {
         }
         argument.type?.let { variance + it.arrayName() + if (it.isMarkedNullable) "?" else "" } ?: "*"
     }
-    return if (typeArguments.isEmpty()) "$name" else "$name<$typeArguments>"
+    return if (typeArguments.isEmpty()) name else "$name<$typeArguments>"
 }
 
 /** Java's arrays are covariant: Kotlin sees a `Number[]` as either an `Array<Number>` or an `Array<out Number>`. */
