@@ -12,6 +12,13 @@ private object PrivateObjectProvider : AbstractParameterDataProvider<Int>() {
 @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(PrivateObjectProvider::class)
 annotation class PrivateObjectSource
 
+private object ObjectWithInstanceMember : FixedValueProvider(36) {
+    const val INSTANCE: String = "not the object"
+}
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(ObjectWithInstanceMember::class)
+annotation class ObjectWithInstanceMemberSource
+
 class PrivateObjectHolder {
     private object NestedProvider : AbstractParameterDataProvider<Int>() {
         override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = listOf(12)

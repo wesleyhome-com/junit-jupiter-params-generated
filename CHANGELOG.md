@@ -61,6 +61,9 @@ site's landing page shows them, or the bold titles of the version's first four e
   fails, but now with `@ValuesFrom("ranges") on [a]: [ranges] returned no values. Return at least one.`
   An empty list is still fine for a parameter that gets a value from another source or can be null, such
   as one with `@WithNull`.
+- **A private companion object with a member of its own name can be a provider** (#220). With `const val P`,
+  `@JvmField val P` or `lateinit var P` in a `private companion object P`, the test failed with a bare
+  `ClassCastException` or `NullPointerException`. The companion is now used.
 
 ### Build and docs
 

@@ -131,6 +131,65 @@ class DollarNamedPrivateCompanion : CompanionHolder {
     annotation class Source
 }
 
+/** Kotlin puts the fields of the companion's members next to the companion's own, and renames that if a member has its name. */
+class CompanionWithConstOfItsName : CompanionHolder {
+    private companion object Numbers : FixedValueProvider(32) {
+        const val Numbers: String = "not the companion"
+
+        val self: ParameterDataProvider<*> get() = this
+    }
+
+    override val companion: ParameterDataProvider<*> get() = self
+
+    @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(Numbers::class)
+    annotation class Source
+}
+
+class CompanionWithJvmFieldOfItsName : CompanionHolder {
+    private companion object Numbers : FixedValueProvider(33) {
+        @JvmField
+        val Numbers: String = "not the companion"
+
+        val self: ParameterDataProvider<*> get() = this
+    }
+
+    override val companion: ParameterDataProvider<*> get() = self
+
+    @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(Numbers::class)
+    annotation class Source
+}
+
+class CompanionWithLateinitOfItsName : CompanionHolder {
+    private companion object Numbers : FixedValueProvider(34) {
+        lateinit var Numbers: String
+
+        val self: ParameterDataProvider<*> get() = this
+    }
+
+    override val companion: ParameterDataProvider<*> get() = self
+
+    @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(Numbers::class)
+    annotation class Source
+}
+
+class CompanionAmongFieldsOfItsType : CompanionHolder {
+    private val own: Numbers = self
+
+    private companion object Numbers : FixedValueProvider(35) {
+        const val Numbers: String = "not the companion"
+
+        @JvmField
+        var other: CompanionAmongFieldsOfItsType.Numbers? = null
+
+        val self: CompanionAmongFieldsOfItsType.Numbers get() = this
+    }
+
+    override val companion: ParameterDataProvider<*> get() = own
+
+    @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(Numbers::class)
+    annotation class Source
+}
+
 class ThrowingPrivateCompanion {
     private companion object Numbers : FixedValueProvider(29) {
         init {
