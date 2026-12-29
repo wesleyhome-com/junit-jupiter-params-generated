@@ -71,6 +71,11 @@ site's landing page shows them, or the bold titles of the version's first four e
   of another type to such a list. The message in the build and in the test run
   names the element types, as in `returns Array<String> values, but [value] is Array<out Number>`, where
   it said `Array` twice.
+- **A custom provider for an array of a generic type works** (#242). An
+  `AbstractParameterDataProvider<Array<List<String>>>` failed the test with `Unable to resolve
+  [java.util.List<? extends java.lang.String>[]] to a class`. Nested arrays work too, and so does an array
+  of a type parameter that a subclass of your provider binds. If a provider's type really can't be
+  resolved, the message now names the provider and its annotation.
 
 ### Build and docs
 

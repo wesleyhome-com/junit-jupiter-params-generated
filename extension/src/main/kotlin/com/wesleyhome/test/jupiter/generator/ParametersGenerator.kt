@@ -11,6 +11,7 @@ import com.wesleyhome.test.jupiter.provider.CountableParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestModel
 import com.wesleyhome.test.jupiter.provider.TestParameter
+import com.wesleyhome.test.jupiter.provider.UnresolvedProviderTypeException
 import com.wesleyhome.test.jupiter.provider.ValuesFromDataProvider
 import java.math.BigInteger
 import java.time.Clock
@@ -92,9 +93,11 @@ internal class ParametersGenerator(
                 createInstance(annotationClass.qualifiedName!!, providerClass as KClass<ParameterDataProvider<Any>>)
         }
         val annotatedProviders = sources.map { it.second }
-        val providers = annotatedProviders
-            .ifEmpty { DataProviderRegistry.defaultDataProviders }
-            .filter { it.providesDataFor(testParameter) }
+        val providers = if (sources.isEmpty()) {
+            DataProviderRegistry.defaultDataProviders.filter { it.providesDataFor(testParameter) }
+        } else {
+            sources.filter { claims(it, testParameter) }.map { it.second }
+        }
         val values = if (providers.isEmpty()) {
             valueClassOptionsFor(testParameter, annotatedProviders)
                 ?: throw InvalidParameterException(testParameter, sources.map { refusal(it, testParameter) })
@@ -107,6 +110,19 @@ internal class ParametersGenerator(
                 ?.let { throw it.noValues(testParameter.copy(name = declaredName)) }
         }
         return options
+    }
+
+    private fun claims(source: Pair<KClass<out Annotation>, ParameterDataProvider<*>>, testParameter: TestParameter): Boolean {
+        val (annotationClass, provider) = source
+        return try {
+            provider.providesDataFor(testParameter)
+        } catch (e: UnresolvedProviderTypeException) {
+            throw IllegalStateException(
+                "Provider [${provider::class.qualifiedName}] for @${annotationClass.simpleName} must extend its base " +
+                    "class with concrete types: ${e.message}",
+                e
+            )
+        }
     }
 
     /**
