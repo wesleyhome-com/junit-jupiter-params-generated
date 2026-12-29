@@ -36,16 +36,12 @@ internal fun KType.bound(bindingOf: (KTypeParameter) -> KType?): KType {
  * test function's own, so it stands for whatever type [value] gives it, within its bounds.
  */
 internal fun KType.takesArray(value: KType): Boolean {
-    if (!isReadable() || !value.isReadable()) return false
     val solutions = mutableMapOf<KTypeParameter, KType>()
     solve(value, solutions)
     return !hasJavaCollection() && solutions.all { (parameter, solution) ->
         parameter.upperBounds.all { !it.hasJavaCollection() && solution.isSubtypeOf(it.bound(solutions::get)) }
     } && value.withNullability(false).isSubtypeOf(capturing().bound(solutions::get))
 }
-
-/** Kotlin 2.2 has no classifier for a `suspend` function's type, so nothing can be said about what fits it. */
-private fun KType.isReadable(): Boolean = classifier != null && arguments.all { it.type?.isReadable() != false }
 
 /** Finds what the type parameters in this type have to be for [value] to fit, where it does. */
 private fun KType.solve(value: KType, solutions: MutableMap<KTypeParameter, KType>) {

@@ -166,6 +166,10 @@ class ArrayValuesFromTest {
             "[suspending] returns Array<List> values, but [value] is Array<out Number>"
         )
         assertRefused(
+            Fixture::class.java, "listsOfStringsFromSuspending",
+            "[suspendingArrayLists] returns Array<ArrayList> values, but [value] is Array<out List<String>>"
+        )
+        assertRefused(
             Fixture::class.java, "suspendingFromArrayLists",
             "[arrayLists] returns Array<ArrayList<Int>> values, but [value] is Array<List>"
         )
@@ -394,6 +398,10 @@ class ArrayValuesFromTest {
 
         @GeneratedParametersTest
         fun outNumbersFromSuspending(@ValuesFrom("suspending") value: Array<out Number>) {
+        }
+
+        @GeneratedParametersTest
+        fun listsOfStringsFromSuspending(@ValuesFrom("suspendingArrayLists") value: Array<out List<String>>) {
         }
 
         @GeneratedParametersTest
@@ -643,6 +651,7 @@ class ArrayValuesFromTest {
             fun listsOfArrayLists(): List<Array<ArrayList<ArrayList<Int>>>> = listOf(arrayOf(arrayListOf(arrayListOf(1))))
             fun nestedArrayLists(): List<Array<Array<ArrayList<Int>>>> = listOf(arrayOf(arrayOf(arrayListOf(1))))
             fun suspending(): List<Array<List<suspend () -> Int>>> = listOf(arrayOf(listOf(suspend { 1 })))
+            fun suspendingArrayLists(): List<Array<ArrayList<suspend () -> Int>>> = listOf(arrayOf(arrayListOf(suspend { 1 })))
             fun nestedInts(): List<Array<Array<Int>>> = listOf(arrayOf(arrayOf(1)))
             fun nestedAnys(): List<Array<Array<Any>>> = listOf(arrayOf(arrayOf("a")))
             fun nestedStrings(): List<Array<Array<String>>> = listOf(arrayOf(arrayOf("a")))
