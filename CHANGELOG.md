@@ -66,7 +66,9 @@ site's landing page shows them, or the bold titles of the version's first four e
   test, although the annotation processor accepted them. An array now fits when Kotlin accepts it for the
   parameter, as the class running the test binds its type parameters. That includes `Array<Any>` for
   `Array<in Int>`, nested arrays, and `Integer[]` for a Java test's `Number[]`. Values that can't fit are
-  still refused, such as `Array<Int>` for `Array<Number>`. The message in the build and in the test run
+  still refused, such as `Array<Int>` for `Array<Number>`. So is an `Array<ArrayList<Int>>` for
+  `Array<out MutableList<T>>` or a Java test's `List<Number>[]`, whatever `T` is: the test could add a value
+  of another type to such a list. The message in the build and in the test run
   names the element types, as in `returns Array<String> values, but [value] is Array<out Number>`, where
   it said `Array` twice.
 
