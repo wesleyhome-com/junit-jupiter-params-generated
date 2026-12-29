@@ -66,13 +66,20 @@ site's landing page shows them, or the bold titles of the version's first four e
   test, although the annotation processor accepted them. An array now fits when Kotlin accepts it for the
   parameter, as the class running the test binds its type parameters. That includes `Array<Any>` for
   `Array<in Int>`, nested arrays, and `Integer[]` for a Java test's `Number[]`. Values that can't fit are
-  still refused, such as `Array<Int>` for `Array<Number>`. The message in the build and in the test run
+  still refused, such as `Array<Int>` for `Array<Number>`. So is an `Array<ArrayList<Int>>` for
+  `Array<out MutableList<T>>` or a Java test's `List<Number>[]`, whatever `T` is: the test could add a value
+  of another type to such a list. The message in the build and in the test run
   names the element types, as in `returns Array<String> values, but [value] is Array<out Number>`, where
   it said `Array` twice.
 - **A wrong `@ValuesFrom` value of an anonymous class gets the usual message** (#255). A value such as
   `object : Runnable { … }` for a `String` parameter failed the test with a bare `NullPointerException`.
   The message now names what the class extends or implements, as in `[raw] returned anonymous Runnable at
   position 0, but [value] is String`. The annotation processor, which left the name out, does the same.
+- **A custom provider for an array of a generic type works** (#242). An
+  `AbstractParameterDataProvider<Array<List<String>>>` failed the test with `Unable to resolve
+  [java.util.List<? extends java.lang.String>[]] to a class`. Nested arrays work too, and so does an array
+  of a type parameter that a subclass of your provider binds. If a provider's type really can't be
+  resolved, the message now names the provider and its annotation.
 
 ### Build and docs
 

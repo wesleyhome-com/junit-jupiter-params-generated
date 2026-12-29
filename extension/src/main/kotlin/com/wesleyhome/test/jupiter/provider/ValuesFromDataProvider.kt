@@ -106,7 +106,7 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         val element = method.kotlinFunction?.returnType?.let { elementTypeOf(it, returnType) } ?: return
         val elementClass = element.classifier as? KClass<*> ?: return
         if (!elementClass.isSubclassOf(testParameter.type) &&
-            !(testParameter.type.java.isArray && type.value.takesArray(element))
+            !(testParameter.type.java.isArray && ifReadable { type.value.takesArray(element) } == true)
         ) {
             throw InvalidValuesFromException(
                 reference.wrongElementType(nameOf(elementClass) { element }, nameOf(testParameter.type) { type.value })
@@ -139,7 +139,7 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
         if (value == null) {
             if (!testParameter.isNullable) throw InvalidValuesFromException(reference.nullElement(position))
         } else if (!testParameter.type.javaObjectType.isInstance(value) &&
-            !(testParameter.type.java.isArray && type.value.takesInstanceOf(value.javaClass))
+            !(testParameter.type.java.isArray && ifReadable { type.value.takesInstanceOf(value.javaClass) } == true)
         ) {
             throw InvalidValuesFromException(
                 reference.wrongElement(nameOf(value.javaClass), position, nameOf(testParameter.type) { type.value })
@@ -148,7 +148,10 @@ internal class ValuesFromDataProvider : ParameterDataProvider<Any> {
     }
 
     private fun nameOf(type: KClass<*>, declared: () -> KType): String =
-        if (type.java.isArray) declared().arrayName() else type.nameInMessages()
+        if (type.java.isArray) ifReadable { declared().arrayName() } ?: nameOf(type.java) else type.nameInMessages()
+
+    /** kotlin-reflect throws exceptions and errors for some types inside others, such as a `suspend` function's. */
+    private fun <T> ifReadable(read: () -> T): T? = runCatching(read).getOrNull()
 
     private fun nameOf(type: Class<*>): String {
         val component = type.componentType

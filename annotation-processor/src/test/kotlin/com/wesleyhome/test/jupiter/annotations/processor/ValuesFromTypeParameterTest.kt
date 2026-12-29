@@ -256,6 +256,22 @@ class ValuesFromTypeParameterTest {
     }
 
     @Test
+    fun testArraysOfMutableCollections() {
+        assertOutcomes(
+            ofFunction("", "Array<out MutableList<Int>>", "arraysOfArrayLists").runsWith("[[1]]"),
+            ofFunction("", "Array<out MutableList<Number>>", "arraysOfArrayLists")
+                .isRefused("[arraysOfArrayLists] returns Array<ArrayList<Int>> values, but [value] is Array<out MutableList<Number>>"),
+            ofClass("<T>", "Array<out MutableList<T>>", "arraysOfArrayLists", binding = "<Number>").isRefusedOnlyByTheRun(
+                "[arraysOfArrayLists] returns Array<ArrayList<Int>> values, but [value] is Array<out MutableList<T>>"
+            ),
+            ofJavaClass("<T>", "List<? extends Number>[]", "arraysOfArrayLists").runsWith("[[1]]"),
+            ofJavaClass("<T>", "List<Number>[]", "arraysOfArrayLists").isRefusedOnlyByTheRun(
+                "[arraysOfArrayLists] returns Array<ArrayList<Int>> values, but [value] is Array<out MutableList<Number>>"
+            )
+        )
+    }
+
+    @Test
     fun testJavaArraysAreCovariant() {
         assertOutcomes(
             ofJavaClass("<T>", "Number[]", "arrays").runsWith("[1]"),

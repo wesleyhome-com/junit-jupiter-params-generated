@@ -18,6 +18,25 @@ class ResolveTypeArgumentTest {
     }
 
     @Test
+    fun testAnArrayOfAGenericTypeIsResolved() {
+        assertThat(typeArgumentOf(ListsToNestedLists(), 0)).isEqualTo(emptyArray<List<String>>()::class)
+        assertThat(typeArgumentOf(ListsToNestedLists(), 1)).isEqualTo(emptyArray<Array<List<String>>>()::class)
+    }
+
+    @Test
+    fun testAnArrayOfATypeParameterIsResolvedToWhatASubclassBinds() {
+        assertThat(typeArgumentOf(StringArrays(), 0)).isEqualTo(Array<String>::class)
+        assertThat(typeArgumentOf(StringArrays(), 1)).isEqualTo(Array<Array<String>>::class)
+    }
+
+    @Test
+    fun testAnArrayOfAnUnboundTypeParameterNamesIt() {
+        assertFailure { typeArgumentOf(Arrays<Int>(), 0) }
+            .isInstanceOf(IllegalStateException::class)
+            .hasMessage("Unable to resolve [E] to a class")
+    }
+
+    @Test
     fun testAnObjectOfAnotherTypeIsNamed() {
         assertFailure { typeArgumentOf("text", 0) }
             .isInstanceOf(IllegalStateException::class)
@@ -37,4 +56,12 @@ class ResolveTypeArgumentTest {
     abstract class Conversion<A, B>
 
     class StringToInt : Conversion<String, Int>()
+
+    class ListsToNestedLists : Conversion<Array<List<String>>, Array<Array<List<String>>>>()
+
+    open class Arrays<E> : Conversion<Array<E>, Array<Array<E>>>()
+
+    open class MoreArrays<F> : Arrays<F>()
+
+    class StringArrays : MoreArrays<String>()
 }

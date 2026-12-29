@@ -11,7 +11,10 @@ import kotlin.reflect.full.withNullability
 import kotlin.reflect.jvm.jvmErasure
 import kotlin.reflect.typeOf
 
-/** This type with each type parameter that [bindingOf] knows replaced by the type it's bound to. */
+/**
+ * This type with each type parameter that [bindingOf] knows replaced by the type it's bound to. One in a
+ * mutable collection stays, so that nothing fits it: a type can't be built with `MutableList`.
+ */
 internal fun KType.bound(bindingOf: (KTypeParameter) -> KType?): KType {
     val classifier = classifier
     if (classifier is KTypeParameter) {
@@ -23,7 +26,7 @@ internal fun KType.bound(bindingOf: (KTypeParameter) -> KType?): KType {
         }
     }
     val bound = arguments.map { it.copy(type = it.type?.bound(bindingOf)) }
-    if (bound == arguments) return this
+    if (bound == arguments || asReadOnly() != null) return this
     val projected = if (isJavaArray()) bound.map { it.copy(variance = KVariance.OUT) } else bound
     return (classifier as KClass<*>).createType(projected, isMarkedNullable)
 }
@@ -35,8 +38,8 @@ internal fun KType.bound(bindingOf: (KTypeParameter) -> KType?): KType {
 internal fun KType.takesArray(value: KType): Boolean {
     val solutions = mutableMapOf<KTypeParameter, KType>()
     solve(value, solutions)
-    return solutions.all { (parameter, solution) ->
-        parameter.upperBounds.all { solution.isSubtypeOf(it.bound(solutions::get)) }
+    return !hasJavaCollection() && solutions.all { (parameter, solution) ->
+        parameter.upperBounds.all { !it.hasJavaCollection() && solution.isSubtypeOf(it.bound(solutions::get)) }
     } && value.withNullability(false).isSubtypeOf(capturing().bound(solutions::get))
 }
 
@@ -65,6 +68,32 @@ private fun KType.capturing(): KType {
 }
 
 /**
+ * What a `MutableList<T>`, or a Java `List<T>`, becomes when it's built from its classifier: a read-only
+ * `List<T>`, whose elements are covariant. Null for a type that isn't changed by that.
+ */
+private fun KType.asReadOnly(): KType? {
+    val mutable = MUTABLE.firstOrNull { isSubtypeOf(it) } ?: return null
+    val rebuilt = (classifier as? KClass<*>)?.createType(arguments, isMarkedNullable)
+    return rebuilt?.takeUnless { it.isSubtypeOf(mutable) }
+}
+
+/** Kotlin lets a Java `List<Number>` take an `ArrayList<Int>`, though the test could add another `Number` to it. */
+private fun KType.hasJavaCollection(): Boolean {
+    val isJavaCollection = asReadOnly()?.isSubtypeOf(this) == true
+    return arguments.any { argument ->
+        isJavaCollection && argument.variance == KVariance.INVARIANT ||
+            argument.type?.hasJavaCollection() == true
+    }
+}
+
+private val MUTABLE: List<KType> = listOf(
+    typeOf<MutableIterable<*>?>(),
+    typeOf<MutableIterator<*>?>(),
+    typeOf<MutableMap<*, *>?>(),
+    typeOf<MutableMap.MutableEntry<*, *>?>()
+)
+
+/**
  * Whether a parameter of this type can hold an instance of [valueClass], as the JVM sees both. It
  * compiles an `Array<in Int>` to an `Object[]`.
  */
@@ -84,7 +113,8 @@ internal fun KType.takesInstanceOf(valueClass: Class<*>): Boolean {
 
 /** Names an array with its elements' type, as `Array<out Number>`. */
 internal fun KType.arrayName(): String {
-    val name = (classifier as? KTypeParameter)?.name ?: jvmErasure.nameInMessages()
+    val className = (classifier as? KTypeParameter)?.name ?: jvmErasure.nameInMessages()
+    val name = if (asReadOnly() == null) className else "Mutable$className"
     val typeArguments = arguments.joinToString(", ") { argument ->
         val variance = when {
             argument.variance == KVariance.IN -> "in "
