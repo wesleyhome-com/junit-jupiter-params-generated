@@ -84,7 +84,7 @@ site's landing page shows them, or the bold titles of the version's first four e
   it supports, and `-PkspVersion=2.2.21-2.0.4 -PkotlinRuntime=2.2.21` does so locally.
 - **Each published module has its own name and description on Maven Central** (#269). All three had the
   library's. `annotation-processor` is now described as the optional compile-time check, and
-  `validation` as internal code that isn't meant to be used directly. The coordinates are the same.
+  `validation` as support code that the other two bring in themselves. The coordinates are the same.
 
 ## [4.1.4] - 2026-12-23
 

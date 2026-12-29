@@ -9,7 +9,7 @@ plugins {
 mavenPublishing {
     pom {
         name.set("TestGamut validation (internal)")
-        description.set("Internal code shared by TestGamut and its annotation processor, not meant to be used directly. The library to add is junit-jupiter-params-generated.")
+        description.set("Support code for TestGamut and its annotation processor, which bring it in themselves. The library to add is junit-jupiter-params-generated.")
     }
 }
 
