@@ -6,7 +6,6 @@ import assertk.assertions.hasMessage
 import assertk.assertions.isIn
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
-import assertk.assertions.messageContains
 import assertk.assertions.prop
 import com.wesleyhome.test.jupiter.InvalidParameterException
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
@@ -23,6 +22,7 @@ import com.wesleyhome.test.jupiter.generator.otherpackage.ProtectedCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.PublicCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.UnnamedInterfaceCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.UnnamedPrivateCompanion
+import com.wesleyhome.test.jupiter.provider.AbstractAnnotatedParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.AbstractParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestParameter
@@ -226,12 +226,40 @@ class CustomProviderShapesTest {
         assertThat(executionFailure(Fixture::class.java, "javaRawProvider"))
             .isInstanceOf(IllegalStateException::class)
             .hasMessage(
-                "Unable to resolve type parameter [T] of ${AbstractParameterDataProvider::class.java.name} from " +
-                    JavaRawProvider::class.java.name
+                "Provider [${JavaRawProvider::class.qualifiedName}] for @JavaRawSource must extend its base " +
+                    "class with concrete types: Unable to resolve type parameter [T] of " +
+                    "${AbstractParameterDataProvider::class.java.name} from ${JavaRawProvider::class.java.name}"
             )
         assertThat(executionFailure(Fixture::class.java, "genericProvider"))
             .isInstanceOf(IllegalStateException::class)
-            .messageContains("Unable to resolve [V] to a class")
+            .hasMessage(
+                "Provider [${GenericProvider::class.qualifiedName}] for @GenericSource must extend its base " +
+                    "class with concrete types: Unable to resolve [V] to a class"
+            )
+    }
+
+    @Test
+    fun testAProviderThatDoesNotSayItsAnnotationIsReported() {
+        assertThat(executionFailure(Fixture::class.java, "genericAnnotationProvider"))
+            .isInstanceOf(IllegalStateException::class)
+            .hasMessage(
+                "Provider [${GenericAnnotationProvider::class.qualifiedName}] for @GenericAnnotationSource must " +
+                    "extend its base class with concrete types: Unable to resolve [A] to a class"
+            )
+    }
+
+    @Test
+    fun testAProviderOfAnArrayOfAGenericTypeIsUsed() {
+        assertThat(names("arrayOfLists")).containsExactly("[[a]]")
+        assertThat(names("nestedArrayOfLists")).containsExactly("[[[a]]]")
+        assertThat(names("arrayOfABoundType")).containsExactly("[1]")
+    }
+
+    @Test
+    fun testAnExceptionOfAProviderIsNotTakenForAnUnresolvedType() {
+        assertThat(executionFailure(Fixture::class.java, "undecided"))
+            .isInstanceOf(IllegalStateException::class)
+            .hasMessage("undecided")
     }
 
     private fun names(methodName: String) = invocationNames(Fixture::class.java, methodName)
@@ -299,6 +327,26 @@ class CustomProviderShapesTest {
 
         @GeneratedParametersTest(name = "{arguments}")
         fun genericProvider(@GenericSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun genericAnnotationProvider(@GenericAnnotationSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun undecided(@UndecidedSource v: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun arrayOfLists(@ArrayOfListsSource v: Array<List<String>>) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun nestedArrayOfLists(@NestedArrayOfListsSource v: Array<Array<List<String>>>) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun arrayOfABoundType(@IntArraySource v: Array<Int>) {
         }
 
         @GeneratedParametersTest(name = "{arguments}")
@@ -485,6 +533,47 @@ interface InterfaceProvider : ParameterDataProvider<Int>
 class GenericProvider<V : Any> : AbstractParameterDataProvider<V>() {
     override fun createParameterOptionsData(testParameter: TestParameter): List<V> = emptyList()
 }
+
+class GenericAnnotationProvider<A : Annotation> : AbstractAnnotatedParameterDataProvider<Int, A>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = emptyList()
+}
+
+class UndecidedProvider : AbstractParameterDataProvider<Int>() {
+    override fun providesDataFor(testParameter: TestParameter): Boolean = error("undecided")
+
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Int> = emptyList()
+}
+
+class ArrayOfListsProvider : AbstractParameterDataProvider<Array<List<String>>>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Array<List<String>>> =
+        listOf(arrayOf(listOf("a")))
+}
+
+class NestedArrayOfListsProvider : AbstractParameterDataProvider<Array<Array<List<String>>>>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Array<Array<List<String>>>> =
+        listOf(arrayOf(arrayOf(listOf("a"))))
+}
+
+abstract class SingleArrayProvider<E>(private val array: Array<E>) : AbstractParameterDataProvider<Array<E>>() {
+    override fun createParameterOptionsData(testParameter: TestParameter): List<Array<E>> = listOf(array)
+}
+
+class IntArrayProvider : SingleArrayProvider<Int>(arrayOf(1))
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(GenericAnnotationProvider::class)
+annotation class GenericAnnotationSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(UndecidedProvider::class)
+annotation class UndecidedSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(ArrayOfListsProvider::class)
+annotation class ArrayOfListsSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(NestedArrayOfListsProvider::class)
+annotation class NestedArrayOfListsSource
+
+@Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(IntArrayProvider::class)
+annotation class IntArraySource
 
 @Target(AnnotationTarget.VALUE_PARAMETER) @Retention(AnnotationRetention.RUNTIME) @SourceProvider(AbstractIntProvider::class)
 annotation class AbstractSource
