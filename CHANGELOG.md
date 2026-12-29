@@ -11,6 +11,17 @@ site's landing page shows them, or the bold titles of the version's first four e
 
 ## [Unreleased]
 
+### Highlights
+
+- **Tests inherited from a generic Kotlin interface now run.** One that's also overridden or
+  overloaded can still fail, but the message then says what to do.
+- **The annotation processor works with KSP 2.3.16.** With that version, it refused some `@ValuesFrom`
+  class names that the test run accepts.
+- **`@ValuesFrom` takes more arrays and explains mistakes better.** `Array<Int>` values now fit an
+  `Array<out Number>` parameter, and a function that returns no values is named in the error.
+- **The library is now called TestGamut.** The artifact's coordinates, the packages and the
+  annotations stay the same, so no build needs a change.
+
 ### Changed
 
 - **The library is now called TestGamut** (#265). Only the name is new, so no build needs a change: the
