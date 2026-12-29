@@ -75,6 +75,10 @@ site's landing page shows them, or the bold titles of the version's first four e
   `object : Runnable { … }` for a `String` parameter failed the test with a bare `NullPointerException`.
   The message now names what the class extends or implements, as in `[raw] returned anonymous Runnable at
   position 0, but [value] is String`. The annotation processor, which left the name out, does the same.
+- **A private or internal companion object with a member of its own name can be a provider** (#220). With
+  `const val P`, `@JvmField val P` or `lateinit var P` in a `private companion object P`, the test failed
+  with a bare `ClassCastException` or `NullPointerException`. The companion is now used, also where the
+  member is itself a provider, which was used in its place.
 - **A custom provider for an array of a generic type works** (#242). An
   `AbstractParameterDataProvider<Array<List<String>>>` failed the test with `Unable to resolve
   [java.util.List<? extends java.lang.String>[]] to a class`. Nested arrays work too, and so does an array
