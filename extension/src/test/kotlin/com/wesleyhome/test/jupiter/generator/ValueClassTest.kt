@@ -87,6 +87,18 @@ class ValueClassTest {
         )
     }
 
+    @Test
+    fun testValueClassWithAPrivateConstructor() {
+        assertThat(invocationNames(Fixture::class.java, "privateConstructor"))
+            .isEqualTo(listOf("PrivatelyConstructed(cents=1)", "PrivatelyConstructed(cents=2)"))
+    }
+
+    @Test
+    fun testValueClassWithAPrivateProperty() {
+        assertThat(invocationNames(Fixture::class.java, "privateProperty"))
+            .isEqualTo(listOf("PrivatelyHeld(cents=1)", "PrivatelyHeld(cents=2)"))
+    }
+
     /** One bad value must not stop the others from running, nor be skipped where nobody sees it. */
     @Test
     fun testValueRejectedByInitFailsOnlyItsOwnInvocation() {
@@ -933,6 +945,16 @@ class ValueClassTest {
         }
 
         @GeneratedParametersTest(name = "{arguments}")
+        fun privateConstructor(@LongSource([1, 2]) amount: PrivatelyConstructed) {
+            check(amount.cents in 1L..2L)
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun privateProperty(@LongSource([1, 2]) amount: PrivatelyHeld) {
+            check(amount == PrivatelyHeld(1) || amount == PrivatelyHeld(2))
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
         fun rejected(@LongSource([0, 1, -1]) amount: Money) {
         }
 
@@ -1058,6 +1080,12 @@ value class Money(val cents: Long) {
         require(cents >= 0) { "cents must be >= 0" }
     }
 }
+
+@JvmInline
+value class PrivatelyConstructed private constructor(val cents: Long)
+
+@JvmInline
+value class PrivatelyHeld(private val cents: Long)
 
 @JvmInline
 value class Count(val value: Int)
