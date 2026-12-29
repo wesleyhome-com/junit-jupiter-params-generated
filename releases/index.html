@@ -9,8 +9,8 @@
     <link rel="preload stylesheet" href="/assets/style.B04sG7ax.css" as="style">
     <link rel="preload stylesheet" href="/vp-icons.css" as="style">
     
-    <script type="module" src="/assets/app.DAqf9bOv.js"></script>
-    <link rel="modulepreload" href="/assets/chunks/theme.CqsCRiyY.js">
+    <script type="module" src="/assets/app.37qODH_P.js"></script>
+    <link rel="modulepreload" href="/assets/chunks/theme.xktqiOeQ.js">
     <link rel="modulepreload" href="/assets/chunks/framework.CfeY3dga.js">
     <link rel="modulepreload" href="/assets/releases_index.md.DzusJNjM.lean.js">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -18,7 +18,132 @@
     <script id="check-mac-os">document.documentElement.classList.toggle("mac",/Mac|iPhone|iPod|iPad/i.test(navigator.platform));</script>
   </head>
   <body>
-    <div id="app"><!--[--><header><div class="wrap"><a class="brand" href="/">TestGamut</a><nav aria-label="Main"><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated#readme">Guide</a><a href="/latest/" target="_self">API docs</a><a href="/releases/">Releases</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated">GitHub</a></nav><button class="theme" type="button" aria-label="Dark theme">Dark</button></div></header><main><div class="wrap page releases"><h1>Release notes</h1><nav class="versions" aria-label="Versions"><!--[--><a href="#v4.1.4" target="_self">4.1.4</a><a href="#v4.1.3" target="_self">4.1.3</a><a href="#v4.1.2" target="_self">4.1.2</a><a href="#v4.1.1" target="_self">4.1.1</a><a href="#v4.1.0" target="_self">4.1.0</a><a href="#v4.0.0" target="_self">4.0.0</a><!--]--></nav><div><!--[--><article><h2 id="v4.1.4"><a href="#v4.1.4" target="_self">4.1.4</a></h2><p class="meta"><span>December 23, 2026</span><a href="/v/4.1.4/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.3...v4.1.4">Code changes</a></p><!--[--><section><h3>Highlights</h3><div class="prose"><ul>
+    <div id="app"><!--[--><header><div class="wrap"><a class="brand" href="/">TestGamut</a><nav aria-label="Main"><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated#readme">Guide</a><a href="/latest/" target="_self">API docs</a><a href="/releases/">Releases</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated">GitHub</a></nav><button class="theme" type="button" aria-label="Dark theme">Dark</button></div></header><main><div class="wrap page releases"><h1>Release notes</h1><nav class="versions" aria-label="Versions"><!--[--><a href="#v4.1.5" target="_self">4.1.5</a><a href="#v4.1.4" target="_self">4.1.4</a><a href="#v4.1.3" target="_self">4.1.3</a><a href="#v4.1.2" target="_self">4.1.2</a><a href="#v4.1.1" target="_self">4.1.1</a><a href="#v4.1.0" target="_self">4.1.0</a><a href="#v4.0.0" target="_self">4.0.0</a><!--]--></nav><div><!--[--><article><h2 id="v4.1.5"><a href="#v4.1.5" target="_self">4.1.5</a></h2><p class="meta"><span>December 29, 2026</span><a href="/v/4.1.5/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.4...v4.1.5">Code changes</a></p><!--[--><section><h3>Highlights</h3><div class="prose"><ul>
+<li><strong>Tests inherited from a generic Kotlin interface now run.</strong> Two kinds can still fail: one
+that's also overridden or overloaded, where the message now says what to do, and a <code>suspend</code> test,
+for which the README has a workaround.</li>
+<li><strong>The annotation processor works with KSP 2.3.16.</strong> With that KSP version, release 4.1.4
+refused some <code>@ValuesFrom</code> class names that the test run accepts.</li>
+<li><strong><code>@ValuesFrom</code> takes more arrays and explains mistakes better.</strong> <code>Array&lt;Int&gt;</code> values now fit an
+<code>Array&lt;out Number&gt;</code> parameter, and a function that returns no values is named in the error.</li>
+<li><strong>The library is now called TestGamut.</strong> The artifact's coordinates, the packages and the
+annotations stay the same, so no build needs a change.</li>
+</ul>
+</div></section><section><h3>Changed</h3><div class="prose"><ul>
+<li><strong>The library is now called TestGamut</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/265" target="_self">#265</a>). Only the name is new, so no build needs a change: the
+artifact is still <code>com.wesleyhome.test:junit-jupiter-params-generated</code>, and the packages,
+annotations and configuration parameters stay as they are. The docs site, the README, the API docs'
+title and the published POMs' names and descriptions use the new name.</li>
+</ul>
+</div></section><section><h3>Fixed</h3><div class="prose"><ul>
+<li>
+<p><strong>A test inherited from a generic Kotlin interface runs, instead of failing with a message about
+<code>@JvmOverloads</code></strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/210" target="_self">#210</a>). For <code>class NameTest : Contract&lt;String&gt;</code>, where <code>interface Contract&lt;T&gt;</code>
+declares the test <code>fun f(@StringSource([&quot;a&quot;, &quot;b&quot;]) value: T)</code>, Kotlin adds a method <code>f(String)</code> to the
+class that calls the interface's. JUnit takes it for a test, and it always failed with <code>Kotlin reflection doesn't describe it ... Remove @JvmOverloads from the test</code>. What it does now depends on
+what else there is:</p>
+<ul>
+<li><strong>JUnit finds only the added method,</strong> as for <code>String</code>, <code>Int?</code>, an enum or a list, and for every type
+if the interface is compiled with <code>-jvm-default=disable</code>, the default before Kotlin 2.2. The test
+never ran. It now runs, with the names and values the interface gives it and the class's filters. A
+test that runs for the first time can fail for reasons of its own.</li>
+<li><strong>JUnit finds the interface's method too,</strong> as for <code>Int</code> and other primitives, and value classes. The
+test ran, and runs as before. The added method, such as <code>f(int)</code>, failed beside it, and is now
+skipped. Gradle's reports and IntelliJ list it as skipped, with the method that runs the test as the
+reason. Gradle's console and Maven don't mention it.</li>
+<li><strong>The test is declared more than once</strong> in the class, its superclasses and its interfaces, such as by
+an override or an overload with as many parameters. The added method still fails, since it isn't clear
+which one it stands for, but the message now names the declarations and what to do: give them
+different names, or compile with <code>-jvm-default=no-compatibility</code>, which adds no such methods.</li>
+</ul>
+<p>Nothing changes for tests that passed, or for the overloads that <code>@JvmOverloads</code> adds. JUnit still
+can't discover a class that inherits a <code>suspend</code> test directly from a generic interface, if one of the
+test's parameters is typed by the interface's type parameter; the README's section on suspending tests
+has a workaround.</p>
+</li>
+<li>
+<p><strong>With KSP 2.3.16, the annotation processor accepts every <code>@ValuesFrom</code> class name it accepted
+before</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/250" target="_self">#250</a>). Two kinds of reference to a file of another module failed the build with <code>no class named […]</code>, although the test runs:</p>
+<ul>
+<li>the hidden class of one file of a <code>@file:JvmMultifileClass</code>, such as
+<code>com.example.Fixtures__PricesKt#prices</code>. <code>com.example.Fixtures#prices</code>, the usual way to write it,
+was accepted;</li>
+<li>a class whose <code>@file:JvmName</code> has a <code>$</code>, such as <code>com.example.My$Fixtures#prices</code>.</li>
+</ul>
+<p>From 2.3.16 on, KSP no longer says which file of another module's <code>@file:JvmMultifileClass</code> a function
+is in. If a reference names the wrong file, or one that doesn't exist, the test run reports it instead
+of the build. A function that none of the files has still fails the build, and so does one that takes
+arguments or returns the wrong type. With older KSP versions, nothing changes.</p>
+</li>
+<li>
+<p><strong><code>PAIRWISE</code> accepts a parameter with exactly 65,536 values</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/253" target="_self">#253</a>). That's the limit its error gives,
+but the test failed with <code>PAIRWISE supports at most 65536 values per parameter, but one generates 65536</code>. More values than that are still refused.</p>
+</li>
+<li>
+<p><strong>A <code>@ValuesFrom</code> function that returns no values is named in the error</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/254" target="_self">#254</a>). The test failed with
+<code>All 0 generated combinations were rejected by […]</code> if it has a filter or uses <code>PAIRWISE</code>, and
+otherwise with JUnit's advice to override <code>mayReturnZeroTestTemplateInvocationContexts()</code>. It still
+fails, but now with <code>@ValuesFrom(&quot;ranges&quot;) on [a]: [ranges] returned no values. Return at least one.</code>
+An empty list is still fine for a parameter that gets a value from another source or can be null, such
+as one with <code>@WithNull</code>.</p>
+</li>
+<li>
+<p><strong><code>@ValuesFrom</code> accepts an array whose elements fit the parameter's</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/244" target="_self">#244</a>). <code>Array&lt;Int&gt;</code> values
+failed the test for an <code>Array&lt;out Number&gt;</code> parameter, and for <code>Array&lt;T&gt;</code> or <code>Array&lt;out T&gt;</code> in a generic
+test, although the annotation processor accepted them. An array now fits when Kotlin accepts it for the
+parameter, as the class running the test binds its type parameters. That includes <code>Array&lt;Any&gt;</code> for
+<code>Array&lt;in Int&gt;</code>, nested arrays, and <code>Integer[]</code> for a Java test's <code>Number[]</code>. Values that can't fit are
+still refused, such as <code>Array&lt;Int&gt;</code> for <code>Array&lt;Number&gt;</code>. An array of another collection class, such as
+<code>Array&lt;ArrayList&lt;Int&gt;&gt;</code>, is still refused for <code>Array&lt;out MutableList&lt;T&gt;&gt;</code> and for a Java test's
+<code>List&lt;Number&gt;[]</code>, even where the elements match. The message in the build and in the test run names the
+element types, as in <code>returns Array&lt;String&gt; values, but [value] is Array&lt;out Number&gt;</code>, where it said
+<code>Array</code> twice.</p>
+</li>
+<li>
+<p><strong>A wrong <code>@ValuesFrom</code> value of an anonymous class gets the usual message</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/255" target="_self">#255</a>). A value such as
+<code>object : Runnable { … }</code> for a <code>String</code> parameter failed the test with a bare <code>NullPointerException</code>.
+The message now names what the class extends or implements, as in <code>[raw] returned anonymous Runnable at position 0, but [value] is String</code>. The annotation processor, which left the name out, does the same.</p>
+</li>
+<li>
+<p><strong>A private or internal companion object with a member of its own name can be a provider</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/220" target="_self">#220</a>). With
+<code>const val P</code>, <code>@JvmField val P</code> or <code>lateinit var P</code> in a <code>private companion object P</code>, the test failed
+with a bare <code>ClassCastException</code> or <code>NullPointerException</code>. The companion is now used, also where the
+member is itself a provider, which was used in its place.</p>
+</li>
+<li>
+<p><strong>A custom provider for an array of a generic type works</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/242" target="_self">#242</a>). An
+<code>AbstractParameterDataProvider&lt;Array&lt;List&lt;String&gt;&gt;&gt;</code> failed the test with <code>Unable to resolve [java.util.List&lt;? extends java.lang.String&gt;[]] to a class</code>. Nested arrays work too, and so does an array
+of a type parameter that a subclass of your provider binds. If a provider's type really can't be
+resolved, the message now names the provider and its annotation.</p>
+</li>
+</ul>
+</div></section><section><h3>Build and docs</h3><div class="prose"><ul>
+<li><strong>The docs site has a landing page and release notes</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/257" target="_self">#257</a>). <a href="https://junit-params.wesleyhome.com/" target="_self">https://junit-params.wesleyhome.com/</a>
+opened the API docs. It now says what the library does, with a demo and the setup for Gradle and
+Maven, and <code>/releases/</code> lists this changelog's versions. The API docs stay at <code>/latest/</code>,
+<code>/v/&lt;version&gt;/</code> and <code>/snapshot/</code>. The latest ones were also directly under <code>/</code>; links to those pages
+lead to <code>/latest/</code>.</li>
+<li><strong>Renovate no longer proposes major Vite updates for the website</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/261" target="_self">#261</a>). VitePress 1.6.4 doesn't
+build with Vite 8. Minor and patch updates still arrive with the other routine ones.</li>
+<li><strong>The README names both errors that Maven projects on Kotlin 2.2 or 2.3 can get without their own
+<code>kotlin-reflect</code></strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/262" target="_self">#262</a>). It explained only the compile error on Kotlin 2.2. On 2.3.0 and 2.3.10
+the tests compile, and then every generated test fails with
+<code>NoClassDefFoundError: kotlin/jvm/internal/KotlinGenericDeclaration</code>. The fix is the same for both,
+and still the one the README gave: declare <code>kotlin-reflect</code> at your own Kotlin version.</li>
+<li><strong>The README says which bound counts when a type parameter has several</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/211" target="_self">#211</a>). One that isn't
+bound to a type, such as a generic function's, takes the first bound declared: <code>Comparable</code> for
+<code>where T : Comparable&lt;T&gt;, T : Number</code>. This is how it already worked.</li>
+<li><strong>KSP 2.3.16</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/250" target="_self">#250</a>). The annotation processor's POM asks for <code>symbol-processing-api</code> 2.3.16. The
+<code>floor-versions</code> check now also runs the annotation processor's tests on KSP 2.2.21-2.0.4, the oldest
+it supports, and <code>-PkspVersion=2.2.21-2.0.4 -PkotlinRuntime=2.2.21</code> does so locally.</li>
+<li><strong>Each published module has its own name and description on Maven Central</strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/269" target="_self">#269</a>). All three had the
+library's. <code>annotation-processor</code> is now described as the optional compile-time check, and
+<code>validation</code> as support code that the other two bring in themselves. The coordinates are the same.</li>
+<li><strong>The <code>examples</code> module shows a test in a generic interface, and arrays from <code>@ValuesFrom</code></strong> (<a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues/288" target="_self">#288</a>).
+<code>LinkedListTest</code> implements the interface that declares its test, and <code>ValuesFrom</code> has a test that takes
+<code>Array&lt;Int&gt;</code> values for an <code>Array&lt;out Number&gt;</code> parameter. Both failed on 4.1.4.</li>
+</ul>
+</div></section><!--]--></article><article><h2 id="v4.1.4"><a href="#v4.1.4" target="_self">4.1.4</a></h2><p class="meta"><span>December 23, 2026</span><a href="/v/4.1.4/" target="_self">API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/compare/v4.1.3...v4.1.4">Code changes</a></p><!--[--><section><h3>Highlights</h3><div class="prose"><ul>
 <li><strong>Gradle: use <code>kspTest(...)</code>, not <code>ksp(...)</code>, for the annotation processor.</strong> From KSP 2.3.10 on,
 <code>ksp</code> silently leaves out tests, so yours may not be checked. After the change, your build may report
 mistakes that were already there.</li>
@@ -797,7 +922,7 @@ overflowing.</li>
 </ul>
 </div></section><!--]--></article><!--]--><article><h2>Earlier versions</h2><div class="prose"><p>See the <a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/releases/tag/junit-jupiter-params-generated-3.0.0" target="_self">3.0.0 release</a>
 and the repository's tags.</p>
-</div></article></div></div></main><footer><div class="wrap"><a href="/latest/" target="_self">API docs for 4.1.4</a><a href="/snapshot/" target="_self">Next version&#39;s API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues">Report a problem</a></div></footer><!--]--></div>
+</div></article></div></div></main><footer><div class="wrap"><a href="/latest/" target="_self">API docs for 4.1.5</a><a href="/snapshot/" target="_self">Next version&#39;s API docs</a><a href="https://github.com/wesleyhome-com/junit-jupiter-params-generated/issues">Report a problem</a></div></footer><!--]--></div>
     <script>window.__VP_HASH_MAP__=JSON.parse("{\"index.md\":\"dBy4qNbU\",\"releases_index.md\":\"DzusJNjM\"}");window.__VP_SITE_DATA__=JSON.parse("{\"lang\":\"en\",\"dir\":\"ltr\",\"title\":\"TestGamut\",\"titleTemplate\":\":title | TestGamut\",\"description\":\"With TestGamut, you annotate a test's parameters and JUnit runs every combination of their values. For Kotlin and Java.\",\"base\":\"/\",\"head\":[],\"router\":{\"prefetchLinks\":true},\"appearance\":true,\"themeConfig\":{},\"locales\":{},\"scrollOffset\":134,\"cleanUrls\":false}");</script>
     
   </body>
