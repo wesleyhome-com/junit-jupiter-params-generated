@@ -6,6 +6,13 @@ plugins {
     id("buildlogic.coverage-conventions")
 }
 
+mavenPublishing {
+    pom {
+        name.set("TestGamut validation (internal)")
+        description.set("Internal code shared by TestGamut and its annotation processor, not meant to be used directly. The library to add is junit-jupiter-params-generated.")
+    }
+}
+
 dependencies {
     implementation(kotlin("reflect"))
     implementation(kotlin("stdlib"))
