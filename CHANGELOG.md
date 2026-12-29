@@ -13,10 +13,11 @@ site's landing page shows them, or the bold titles of the version's first four e
 
 ### Highlights
 
-- **Tests inherited from a generic Kotlin interface now run.** One that's also overridden or
-  overloaded can still fail, but the message then says what to do.
-- **The annotation processor works with KSP 2.3.16.** With that version, it refused some `@ValuesFrom`
-  class names that the test run accepts.
+- **Tests inherited from a generic Kotlin interface now run.** Two kinds can still fail: one
+  that's also overridden or overloaded, where the message now says what to do, and a `suspend` test,
+  for which the README has a workaround.
+- **The annotation processor works with KSP 2.3.16.** With that KSP version, release 4.1.4
+  refused some `@ValuesFrom` class names that the test run accepts.
 - **`@ValuesFrom` takes more arrays and explains mistakes better.** `Array<Int>` values now fit an
   `Array<out Number>` parameter, and a function that returns no values is named in the error.
 - **The library is now called TestGamut.** The artifact's coordinates, the packages and the
