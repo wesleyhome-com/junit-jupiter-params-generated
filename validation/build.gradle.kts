@@ -6,6 +6,13 @@ plugins {
     id("buildlogic.coverage-conventions")
 }
 
+mavenPublishing {
+    pom {
+        name.set("TestGamut validation (internal)")
+        description.set("Support code for TestGamut and its annotation processor, which bring it in themselves. The library to add is junit-jupiter-params-generated.")
+    }
+}
+
 dependencies {
     implementation(kotlin("reflect"))
     implementation(kotlin("stdlib"))
@@ -35,20 +42,20 @@ tasks.jacocoTestReport {
 tasks.jacocoTestCoverageVerification {
     executionData(testedByCoverageData)
     violationRules {
-        // A percent below the coverage when the gate was added, rounded down, because in a module
-        // this small one uncovered line or branch moves coverage by half a percent or more.
+        // A percent below the coverage when a minimum was last raised, rounded down, because in
+        // a module this small one uncovered line or branch moves coverage by half a percent or more.
         // Raising it: DEVELOPERS.md.
         rule {
             element = "BUNDLE"
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.94".toBigDecimal()
+                minimum = "0.97".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
                 value = "COVEREDRATIO"
-                minimum = "0.94".toBigDecimal()
+                minimum = "0.97".toBigDecimal()
             }
         }
     }

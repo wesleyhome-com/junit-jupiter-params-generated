@@ -43,8 +43,8 @@ class GeneratedParametersTestExtensionTest {
             val method = testFunction?.javaMethod!!
             every { context.testMethod } returns Optional.of(method)
             every { context.requiredTestMethod } returns method
+            every { context.requiredTestClass } returns this::class.java
             if (isAnnotated && !isParameterizedTest) {
-                every { context.requiredTestClass } returns this::class.java
                 every { context.getStore(any()) } returns store
             }
         }

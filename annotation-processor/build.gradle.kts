@@ -7,6 +7,13 @@ plugins {
     id("buildlogic.mutation-conventions")
 }
 
+mavenPublishing {
+    pom {
+        name.set("TestGamut annotation processor")
+        description.set("Optional KSP processor for tests that use TestGamut (junit-jupiter-params-generated). It reports mistakes in their annotations at compile time.")
+    }
+}
+
 dependencies {
     implementation(project(":validation"))
     implementation(project(":junit-jupiter-params-generated"))
@@ -23,22 +30,38 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// `-PkspVersion=2.2.21-2.0.4` runs the tests on another KSP, such as the oldest one supported, as
+// -PjunitVersion does for JUnit. KspVersionTest checks the version they ran on.
+val kspVersion = providers.gradleProperty("kspVersion").orNull
+kspVersion?.let { version ->
+    configurations.named("testRuntimeClasspath") {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "com.google.devtools.ksp") {
+                useVersion(version)
+            }
+        }
+    }
+}
+tasks.test {
+    systemProperty("kspVersion", kspVersion ?: libs.versions.ksp.get())
+}
+
 tasks.jacocoTestCoverageVerification {
     violationRules {
-        // A percent below the coverage when the gate was added, rounded down, because in a module
-        // this small one uncovered line or branch moves coverage by half a percent or more.
+        // A percent below the coverage when a minimum was last raised, rounded down, because in
+        // a module this small one uncovered line or branch moves coverage by half a percent or more.
         // Raising it: DEVELOPERS.md.
         rule {
             element = "BUNDLE"
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.95".toBigDecimal()
+                minimum = "0.98".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
                 value = "COVEREDRATIO"
-                minimum = "0.83".toBigDecimal()
+                minimum = "0.89".toBigDecimal()
             }
         }
     }

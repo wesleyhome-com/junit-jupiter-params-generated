@@ -11,10 +11,12 @@ import com.wesleyhome.test.jupiter.provider.CountableParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.ParameterDataProvider
 import com.wesleyhome.test.jupiter.provider.TestModel
 import com.wesleyhome.test.jupiter.provider.TestParameter
+import com.wesleyhome.test.jupiter.provider.UnresolvedProviderTypeException
 import com.wesleyhome.test.jupiter.provider.ValuesFromDataProvider
 import java.math.BigInteger
 import java.time.Clock
 import kotlin.reflect.KClass
+import kotlin.reflect.KType
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.isSubclassOf
 
@@ -36,7 +38,7 @@ internal class ParametersGenerator(
         testModel.testParameters.mapIndexedNotNull { index, declared ->
             val testParameter = declared.copy(clock = clock)
             val declaredName = testModel.declaredNames?.get(index) ?: testParameter.name
-            optionsFor(testParameter, declaredName, index !in testModel.sourcedOnly)?.let {
+            optionsFor(testParameter, declaredName, testModel.types[index], index !in testModel.sourcedOnly)?.let {
                 GeneratedParameter(index, testParameter.name, declaredName, testParameter.type, testParameter.isNullable, it)
             }
         }
@@ -64,7 +66,12 @@ internal class ParametersGenerator(
      * another resolver, not to us, when none of the default providers handle it or it's not [byDefault]
      * generated, as one typed by a type parameter isn't.
      */
-    private fun optionsFor(testParameter: TestParameter, declaredName: String, byDefault: Boolean): CountedOptions? {
+    private fun optionsFor(
+        testParameter: TestParameter,
+        declaredName: String,
+        type: Lazy<KType>,
+        byDefault: Boolean
+    ): CountedOptions? {
         if (!generates(testParameter, byDefault)) {
             return null
         }
@@ -86,16 +93,36 @@ internal class ParametersGenerator(
                 createInstance(annotationClass.qualifiedName!!, providerClass as KClass<ParameterDataProvider<Any>>)
         }
         val annotatedProviders = sources.map { it.second }
-        val providers = annotatedProviders
-            .ifEmpty { DataProviderRegistry.defaultDataProviders }
-            .filter { it.providesDataFor(testParameter) }
+        val providers = if (sources.isEmpty()) {
+            DataProviderRegistry.defaultDataProviders.filter { it.providesDataFor(testParameter) }
+        } else {
+            sources.filter { claims(it, testParameter) }.map { it.second }
+        }
         val values = if (providers.isEmpty()) {
             valueClassOptionsFor(testParameter, annotatedProviders)
                 ?: throw InvalidParameterException(testParameter, sources.map { refusal(it, testParameter) })
         } else {
-            providers.map { optionsFrom(it, testParameter, declaredName) }.reduce(CountedOptions::plus)
+            providers.map { optionsFrom(it, testParameter, declaredName, type) }.reduce(CountedOptions::plus)
         }
-        return if (testParameter.isNullable) values + CountedOptions.of(listOf(null)) else values
+        val options = if (testParameter.isNullable) values + CountedOptions.of(listOf(null)) else values
+        if (options.count == BigInteger.ZERO) {
+            providers.filterIsInstance<ValuesFromDataProvider>().firstOrNull()
+                ?.let { throw it.noValues(testParameter.copy(name = declaredName)) }
+        }
+        return options
+    }
+
+    private fun claims(source: Pair<KClass<out Annotation>, ParameterDataProvider<*>>, testParameter: TestParameter): Boolean {
+        val (annotationClass, provider) = source
+        return try {
+            provider.providesDataFor(testParameter)
+        } catch (e: UnresolvedProviderTypeException) {
+            throw IllegalStateException(
+                "Provider [${provider::class.qualifiedName}] for @${annotationClass.simpleName} must extend its base " +
+                    "class with concrete types: ${e.message}",
+                e
+            )
+        }
     }
 
     /**
@@ -121,10 +148,11 @@ internal class ParametersGenerator(
     private fun optionsFrom(
         provider: ParameterDataProvider<*>,
         testParameter: TestParameter,
-        declaredName: String
+        declaredName: String,
+        type: Lazy<KType>
     ): CountedOptions =
         if (provider is ValuesFromDataProvider) {
-            CountedOptions.of(provider.valuesFor(testParameter.copy(name = declaredName), testClass, maxPermutations))
+            CountedOptions.of(provider.valuesFor(testParameter.copy(name = declaredName), type, testClass, maxPermutations))
         } else {
             CountedOptions.from(provider, testParameter)
         }

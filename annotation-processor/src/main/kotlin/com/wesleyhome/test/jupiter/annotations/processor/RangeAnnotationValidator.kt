@@ -17,9 +17,16 @@ import com.wesleyhome.test.jupiter.toLocalTime
 internal object RangeAnnotationValidator {
 
     fun validate(annotationName: String, arguments: Map<String, Any?>): List<String> = when {
+        !arguments.values.all(::isEvaluated) -> emptyList()
         annotationName in NUMBER_RANGES -> validateNumberRange(arguments)
         else -> DATE_TIME_RANGES[annotationName]?.validate(arguments) ?: emptyList()
     }
+
+    /**
+     * KSP gives null in Kotlin source, and an error type in Java source, for an argument it can't
+     * evaluate. An error here would stop the build before the compiler reports a non-constant one.
+     */
+    private fun isEvaluated(value: Any?): Boolean = value is Number || value is String || value is Boolean
 
     private val NUMBER_RANGES = setOf(
         "IntRangeSource",

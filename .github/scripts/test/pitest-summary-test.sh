@@ -182,7 +182,34 @@ report "${dir}/r/mutations.xml" \
   "$(mutation RUN_ERROR "${P}.A" a 3 "${NEGATE}" 1 'negated conditional')" \
   "$(mutation NOT_STARTED "${P}.A" a 4 "${NEGATE}" 1 'negated conditional')"
 ok "counts other statuses" "${dir}" \
-  "PIT: 4 mutants, 0 killed, 0 survived, 0 no coverage, 0 timed out, 1 memory error, 2 run error, 1 not started" r
+  "PIT: 4 mutants, 0 killed, 0 survived, 0 no coverage, 0 timed out, 1 memory error, 2 run error, 1 not started
+MEMORY_ERROR ${P}.A.a(A.kt:2) NegateConditionalsMutator: negated conditional" r
+
+dir="${WORK}/memory"
+report "${dir}/r/mutations.xml" \
+  "$(mutation MEMORY_ERROR "${P}.B" b 2 "${NEGATE}" 1 'negated conditional')" \
+  "$(mutation NO_COVERAGE "${P}.A" a 1 "${NEGATE}" 1 'negated conditional')" \
+  "$(mutation MEMORY_ERROR "${P}.A" a 10 "${NEGATE}" 1 'negated conditional')" \
+  "$(mutation MEMORY_ERROR "${P}.A" a 9 VoidMethodCallMutator 1 'removed call to kotlin/jvm/internal/Intrinsics::checkNotNull')" \
+  "$(mutation SURVIVED "${P}.C" c 3 "${NEGATE}" 1 'negated conditional')"
+ok "lists memory errors, on Kotlin's own checks too, between survivors and mutants no test covered" "${dir}" \
+  "PIT: 5 mutants, 0 killed, 1 survived, 1 no coverage, 0 timed out, 3 memory error
+SURVIVED    ${P}.C.c(C.kt:3) NegateConditionalsMutator: negated conditional
+MEMORY_ERROR ${P}.A.a(A.kt:9) VoidMethodCallMutator: removed call to kotlin/jvm/internal/Intrinsics::checkNotNull
+MEMORY_ERROR ${P}.A.a(A.kt:10) NegateConditionalsMutator: negated conditional
+MEMORY_ERROR ${P}.B.b(B.kt:2) NegateConditionalsMutator: negated conditional
+NO_COVERAGE ${P}.A.a(A.kt:1) NegateConditionalsMutator: negated conditional" r
+
+dir="${WORK}/memory-shared"
+report "${dir}/a/mutations.xml" \
+  "$(mutation MEMORY_ERROR "${VALIDATOR}" check 5 "${NEGATE}" 1 'negated conditional')" \
+  "$(mutation MEMORY_ERROR "${VALIDATOR}" check 6 "${NEGATE}" 2 'negated conditional')"
+report "${dir}/b/mutations.xml" \
+  "$(mutation KILLED "${VALIDATOR}" check 5 "${NEGATE}" 1 'negated conditional')" \
+  "$(mutation SURVIVED "${VALIDATOR}" check 6 "${NEGATE}" 2 'negated conditional')"
+ok "a memory error is listed unless another report killed the mutant" "${dir}" \
+  "PIT: 2 mutants, 1 killed, 0 survived, 0 no coverage, 0 timed out, 1 memory error
+MEMORY_ERROR ${VALIDATOR}.check(Validator.kt:6) NegateConditionalsMutator: negated conditional" a b
 
 dir="${WORK}/ampersand"
 report "${dir}/r/mutations.xml" \

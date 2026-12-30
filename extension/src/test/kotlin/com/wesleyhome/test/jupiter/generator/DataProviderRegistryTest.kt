@@ -11,13 +11,18 @@ import assertk.assertions.isSameInstanceAs
 import assertk.assertions.messageContains
 import assertk.assertions.prop
 import com.wesleyhome.test.jupiter.annotations.ext.SourceProvider
+import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionAmongFieldsOfItsType
 import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionHolder
 import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionOfPrivateClass
 import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionOfPrivateInterface
+import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionWithConstOfItsName
 import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionWithInstanceMember
+import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionWithJvmFieldOfItsName
+import com.wesleyhome.test.jupiter.generator.otherpackage.CompanionWithLateinitOfItsName
 import com.wesleyhome.test.jupiter.generator.otherpackage.DollarNamedPrivateCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.NamedInterfaceCompanion
 import com.wesleyhome.test.jupiter.generator.otherpackage.NamedPrivateCompanion
+import com.wesleyhome.test.jupiter.generator.otherpackage.ObjectWithInstanceMemberSource
 import com.wesleyhome.test.jupiter.generator.otherpackage.OtherPackagePrivateConstructorProvider
 import com.wesleyhome.test.jupiter.generator.otherpackage.OuterClass
 import com.wesleyhome.test.jupiter.generator.otherpackage.PrivateObjectHolder
@@ -69,7 +74,11 @@ class DataProviderRegistryTest {
         assertThat(build(NoArgAndDefaultsProvider::class)).isInstanceOf(NoArgAndDefaultsProvider::class)
         assertThat(build(OtherPackagePrivateConstructorProvider::class))
             .isInstanceOf(OtherPackagePrivateConstructorProvider::class)
-        listOf(PrivateObjectSource::class, PrivateObjectHolder.Source::class).map(::providerOf).forEach {
+        listOf(
+            PrivateObjectSource::class,
+            PrivateObjectHolder.Source::class,
+            ObjectWithInstanceMemberSource::class
+        ).map(::providerOf).forEach {
             assertThat(build(it)).isInstanceOf(it)
         }
     }
@@ -87,7 +96,11 @@ class DataProviderRegistryTest {
             CompanionOfPrivateClass.Source::class to CompanionOfPrivateClass,
             CompanionOfPrivateInterface.Source::class to CompanionOfPrivateInterface,
             CompanionWithInstanceMember.Source::class to CompanionWithInstanceMember,
-            DollarNamedPrivateCompanion.Source::class to DollarNamedPrivateCompanion()
+            DollarNamedPrivateCompanion.Source::class to DollarNamedPrivateCompanion(),
+            CompanionWithConstOfItsName.Source::class to CompanionWithConstOfItsName(),
+            CompanionWithJvmFieldOfItsName.Source::class to CompanionWithJvmFieldOfItsName(),
+            CompanionWithLateinitOfItsName.Source::class to CompanionWithLateinitOfItsName(),
+            CompanionAmongFieldsOfItsType.Source::class to CompanionAmongFieldsOfItsType()
         ).forEach { (annotation, holder) ->
             assertThat(build(providerOf(annotation)), annotation.qualifiedName).isSameInstanceAs(holder.companion)
         }

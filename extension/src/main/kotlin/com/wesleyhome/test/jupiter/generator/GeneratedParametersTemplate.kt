@@ -22,9 +22,10 @@ internal class GeneratedParametersTemplate(
      * Null when the Kotlin parameters don't line up with the compiled ones, as for a Java test or a
      * suspending one.
      */
-    private val unboxing: Array<Array<ValueClassShape>>? = testMethod.kotlinValueParameters()?.let { parameters ->
-        Array(parameters.size) { index -> unboxedLayers(parameters[index].type, testMethod.parameterTypes[index]) }
-    }
+    private val unboxing: Array<Array<ValueClassShape>>? =
+        (testMethod.kotlinValueParameters()?.map { it.type } ?: testMethod.bridgedParameterTypes())?.let { types ->
+            Array(types.size) { index -> unboxedLayers(types[index], testMethod.parameterTypes[index]) }
+        }
 
     /** Read now rather than when JUnit fails, so a failure to read it can't hide JUnit's. */
     private val suspendsInContext: Boolean = testMethod.kotlinFunction?.suspendsInContext() == true

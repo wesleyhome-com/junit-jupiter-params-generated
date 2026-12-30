@@ -325,12 +325,14 @@ class RangeAnnotationValidatorTest {
 
     @Test
     fun testAnnotationWithNoRulesIsAccepted() {
-        assertThat(validate("StringSource", "values" to arrayOf("a"))).isEmpty()
+        assertThat(validate("RandomInstantSource", "min" to "MAX", "max" to "MIN")).isEmpty()
     }
 
     @Test
     fun testUnreadableBoundIsReportedRatherThanThrown() {
         assertThat(validate("IntRangeSource", "max" to 1)).containsExactly("Unable to read [min]")
+        assertThat(validate("IntRangeSource", "min" to 1)).containsExactly("Unable to read [max]")
+        assertThat(validate("LocalDateRangeSource", "max" to "2024-01-01")).containsExactly("Unable to read [min]")
         assertThat(validate("LocalDateRangeSource", "min" to "2024-01-01")).containsExactly("Unable to read [max]")
     }
 

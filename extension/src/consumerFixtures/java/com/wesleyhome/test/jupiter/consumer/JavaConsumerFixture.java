@@ -8,6 +8,7 @@ import com.wesleyhome.test.jupiter.annotations.number.LongSource;
 import com.wesleyhome.test.jupiter.stripped.JavaStrippedFilters;
 import org.junit.jupiter.api.TestInfo;
 
+import java.util.List;
 import java.util.function.IntPredicate;
 
 /**
@@ -161,6 +162,14 @@ public class JavaConsumerFixture extends JavaStrippedFilters implements JavaCons
 
     @GeneratedParametersTest
     public void valuesFromMissing(@ValuesFrom("nope") String label) {
+    }
+
+    @GeneratedParametersTest
+    public void valuesFromNone(@ValuesFrom("none") String label) {
+    }
+
+    static List<String> none() {
+        return List.of();
     }
 
     @GeneratedParametersTest(filters = {"throwsAtTwo"})

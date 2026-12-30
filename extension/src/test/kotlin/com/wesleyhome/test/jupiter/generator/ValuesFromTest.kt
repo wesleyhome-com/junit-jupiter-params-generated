@@ -25,6 +25,8 @@ import com.wesleyhome.test.jupiter.testkit.invocationCounts
 import com.wesleyhome.test.jupiter.testkit.invocationNames
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.platform.commons.PreconditionViolationException
+import java.io.Serializable
 import kotlin.reflect.full.companionObjectInstance
 
 class ValuesFromTest {
@@ -231,6 +233,37 @@ class ValuesFromTest {
     }
 
     @Test
+    fun testAFunctionReturningNoValuesIsReported() {
+        for (method in listOf("noValues", "noValuesFiltered", "noValuesPairwise")) {
+            assertFails(method, "@ValuesFrom(\"none\") on [a]: [none] returned no values. Return at least one.")
+        }
+        assertFails("noValuesSecond", "@ValuesFrom(\"none\") on [b]: [none] returned no values. Return at least one.")
+    }
+
+    @Test
+    fun testAFunctionReturningNoValuesIsReportedWhenTheOtherSourceHasNoneEither() {
+        assertFails("noValuesAtAll", "@ValuesFrom(\"none\") on [n]: [none] returned no values. Return at least one.")
+    }
+
+    /** There's no function to name, so JUnit's own error stands. */
+    @Test
+    fun testNoValuesWithoutAFunctionAreReportedAsBefore() {
+        assertThat(executionFailure(Fixture::class.java, "noValuesWithoutAFunction"))
+            .isInstanceOf(PreconditionViolationException::class)
+    }
+
+    @Test
+    fun testAFunctionMayReturnNoValuesWhenTheParameterHasOthers() {
+        assertThat(invocationNames(Fixture::class.java, "noValuesOrNull")).isEqualTo(listOf("null, true", "null, false"))
+        assertThat(invocationNames(Fixture::class.java, "noValuesOrNullFiltered")).isEqualTo(listOf("null, true"))
+        assertThat(invocationNames(Fixture::class.java, "noValuesOrNullPairwise"))
+            .isEqualTo(listOf("null, true", "null, false"))
+        assertThat(invocationNames(Fixture::class.java, "noValuesNullable")).isEqualTo(listOf("null"))
+        assertThat(invocationNames(Fixture::class.java, "noValuesThenOthers")).isEqualTo(listOf("1", "2"))
+        assertThat(invocationNames(Fixture::class.java, "othersThenNoValues")).isEqualTo(listOf("1", "2"))
+    }
+
+    @Test
     fun testMissingFunction() {
         assertFails("missing", "@ValuesFrom(\"nope\") on [point]: no function named [nope] on Fixture or its companion object")
     }
@@ -277,6 +310,38 @@ class ValuesFromTest {
         assertFails(
             "genericWrongType",
             "@ValuesFrom(\"anything\") on [point]: [anything] returned String at position 0, but [point] is Point"
+        )
+    }
+
+    @Test
+    fun testAValueOfAnAnonymousClassIsNamedByItsSupertype() {
+        for ((method, name) in listOf(
+            "anonymousImplementation" to "anonymous Runnable",
+            "anonymousSubclass" to "anonymous Thread",
+            "anonymousObject" to "anonymous Any",
+            "anonymousArray" to "Array<anonymous Runnable>"
+        )) {
+            assertFails(method, "@ValuesFrom(\"$method\") on [point]: [$method] returned $name at position 0, but [point] is Point")
+        }
+    }
+
+    /** A private function without a declared type returns the anonymous class itself. */
+    @Test
+    fun testAFunctionReturningAnAnonymousClassNamesItsSupertype() {
+        assertFails(
+            "anonymousElements",
+            "@ValuesFrom(\"anonymousElements\") on [point]: [anonymousElements] returns anonymous Runnable values, " +
+                "but [point] is Point"
+        )
+        assertFails(
+            "anonymousArrays",
+            "@ValuesFrom(\"anonymousArrays\") on [point]: [anonymousArrays] returns Array<anonymous Runnable> values, " +
+                "but [point] is Point"
+        )
+        assertFails(
+            "anonymousReturned",
+            "@ValuesFrom(\"anonymousReturned\") on [point]: [anonymousReturned] must return an Iterable, Sequence or " +
+                "array, but returns anonymous Runnable"
         )
     }
 
@@ -485,6 +550,54 @@ class ValuesFromTest {
         }
 
         @GeneratedParametersTest
+        fun noValues(@ValuesFrom("none") a: Int, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(filters = ["keepAll"])
+        fun noValuesFiltered(@ValuesFrom("none") a: Int, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(strategy = GenerationStrategy.PAIRWISE)
+        fun noValuesPairwise(@ValuesFrom("none") a: Int, b: Boolean) {
+        }
+
+        @GeneratedParametersTest
+        fun noValuesSecond(@ValuesFrom("points") a: Point, @ValuesFrom("none") b: Int) {
+        }
+
+        @GeneratedParametersTest
+        fun noValuesAtAll(@IntSource([]) @ValuesFrom("none") n: Int) {
+        }
+
+        @GeneratedParametersTest
+        fun noValuesWithoutAFunction(@IntSource([]) n: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun noValuesOrNull(@ValuesFrom("none") @WithNull a: Int?, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}", filters = ["onlyTrue"])
+        fun noValuesOrNullFiltered(@ValuesFrom("none") @WithNull a: Int?, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}", strategy = GenerationStrategy.PAIRWISE)
+        fun noValuesOrNullPairwise(@ValuesFrom("none") @WithNull a: Int?, b: Boolean) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun noValuesNullable(@ValuesFrom("none") a: Int?) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun noValuesThenOthers(@ValuesFrom("none") @IntSource([1, 2]) n: Int) {
+        }
+
+        @GeneratedParametersTest(name = "{arguments}")
+        fun othersThenNoValues(@IntSource([1, 2]) @ValuesFrom("none") n: Int) {
+        }
+
+        @GeneratedParametersTest
         fun missing(@ValuesFrom("nope") point: Point) {
         }
 
@@ -514,6 +627,34 @@ class ValuesFromTest {
 
         @GeneratedParametersTest
         fun genericNull(@ValuesFrom("nothingButNull") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousImplementation(@ValuesFrom("anonymousImplementation") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousSubclass(@ValuesFrom("anonymousSubclass") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousObject(@ValuesFrom("anonymousObject") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousArray(@ValuesFrom("anonymousArray") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousElements(@ValuesFrom("anonymousElements") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousArrays(@ValuesFrom("anonymousArrays") point: Point) {
+        }
+
+        @GeneratedParametersTest
+        fun anonymousReturned(@ValuesFrom("anonymousReturned") point: Point) {
         }
 
         @GeneratedParametersTest
@@ -590,6 +731,15 @@ class ValuesFromTest {
             fun filtered_filter(a: Point, b: Point): Boolean = a != b
 
             @JvmStatic
+            fun none(): List<Int> = emptyList()
+
+            @JvmStatic
+            fun keepAll(b: Boolean): Boolean = true
+
+            @JvmStatic
+            fun onlyTrue(b: Boolean): Boolean = b
+
+            @JvmStatic
             fun pointsAndNull(): List<Point?> = listOf(ORIGIN, null)
 
             @JvmStatic
@@ -607,6 +757,27 @@ class ValuesFromTest {
 
             @JvmStatic
             fun <T> nothingButNull(): List<T?> = listOf(null)
+
+            private fun runnable() = object : Runnable {
+                override fun run() = Unit
+            }
+
+            @Suppress("UNCHECKED_CAST")
+            private fun <T> untyped(value: Any): List<T> = listOf(value as T)
+
+            private fun <T> anonymousImplementation(): List<T> = untyped(runnable())
+
+            private fun <T> anonymousSubclass(): List<T> = untyped(object : Serializable, Thread() {})
+
+            private fun <T> anonymousObject(): List<T> = untyped(object {})
+
+            private fun <T> anonymousArray(): List<T> = untyped(arrayOf(runnable()))
+
+            private fun anonymousElements() = listOf(runnable())
+
+            private fun anonymousArrays() = listOf(arrayOf(runnable()))
+
+            private fun anonymousReturned() = runnable()
 
             @JvmStatic
             fun noList(): List<Point>? = null

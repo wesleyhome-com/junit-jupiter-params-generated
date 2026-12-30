@@ -1,6 +1,5 @@
 package com.wesleyhome.test.jupiter.generator
 
-import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import kotlin.reflect.KClass
@@ -144,20 +143,31 @@ private fun privateOrCompanionObjectOf(type: Class<*>): Any? = runCatching {
 
 /**
  * [KClass.objectInstance] can't read the field of a private object, such as one nested in a test
- * class, or of a companion object that is private or in a private class.
+ * class, or of a companion object that is private or in a private class. If a member has the name of
+ * that field, it can read the member's instead, and throws if that is still null.
  */
 internal fun <T : Any> objectInstance(objectClass: KClass<T>): T? =
     try {
-        objectClass.objectInstance
+        val instance: Any? = objectClass.objectInstance
+        if (instance == null || objectClass.java.isInstance(instance)) {
+            objectClass.java.cast(instance)
+        } else {
+            readInstance(objectClass)
+        }
     } catch (_: IllegalAccessException) {
-        val field = instanceField(objectClass)
-        field.isAccessible = true
-        objectClass.java.cast(field.get(null))
+        readInstance(objectClass)
+    } catch (_: NullPointerException) {
+        readInstance(objectClass)
     }
 
-private fun instanceField(objectClass: KClass<*>): Field =
-    if (objectClass.isCompanion) {
-        objectClass.java.declaringClass.getDeclaredField(objectClass.java.simpleName)
-    } else {
-        objectClass.java.getDeclaredField("INSTANCE")
-    }
+/** Kotlin renames the object's field when a member's has its name, so it's found by its type. */
+private fun <T : Any> readInstance(objectClass: KClass<T>): T {
+    val type = objectClass.java
+    val owner = if (objectClass.isCompanion) type.declaringClass else type
+    return owner.declaredFields
+        .filter { Modifier.isStatic(it.modifiers) && it.type == type }
+        .firstNotNullOf { field ->
+            field.isAccessible = true
+            type.cast(field.get(null))
+        }
+}

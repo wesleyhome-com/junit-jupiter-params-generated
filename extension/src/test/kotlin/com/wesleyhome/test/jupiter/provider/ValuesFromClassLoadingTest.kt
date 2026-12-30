@@ -8,6 +8,7 @@ import assertk.assertions.isInstanceOf
 import com.wesleyhome.test.jupiter.InvalidValuesFromException
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom
 import org.junit.jupiter.api.Test
+import kotlin.reflect.typeOf
 
 /**
  * A file system that ignores letter case can find another class's file for a name. These tests find one
@@ -46,7 +47,7 @@ class ValuesFromClassLoadingTest {
     private fun valuesFrom(reference: String, vararg classFiles: Pair<String, Class<*>?>): List<Any?> {
         val testClass = ClassFiles(mapOf(*classFiles, Shelf::class.java.name to Shelf::class.java)).loadClass(Shelf::class.java.name)
         val parameter = TestParameter("value", Int::class, annotations = listOf(ValuesFrom(reference)))
-        return ValuesFromDataProvider().valuesFor(parameter, testClass, 10)
+        return ValuesFromDataProvider().valuesFor(parameter, lazyOf(typeOf<Int>()), testClass, 10)
     }
 
     private fun internalName(simpleName: String): String = "$PACKAGE.$simpleName".replace('.', '/')

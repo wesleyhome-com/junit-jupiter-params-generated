@@ -49,6 +49,33 @@ class RangeAnnotationProcessorTest {
         ).isEmpty()
     }
 
+    @Test
+    fun testEveryRangeAnnotationIsChecked() {
+        assertThat(
+            errorsFor(
+                "@IntRangeSource(min = 2, max = 1) a: Int",
+                "@LongRangeSource(min = 4, max = 3) b: Long",
+                "@FloatRangeSource(min = 6.5f, max = 5.5f) c: Float",
+                "@DoubleRangeSource(min = 8.5, max = 7.5) d: Double",
+                """@LocalDateRangeSource(min = "02/01/2024", max = "01/01/2024", dateFormat = "dd/MM/yyyy") e: LocalDate""",
+                """@LocalDateTimeRangeSource(
+                    min = "02/01/2024 09:00", max = "01/01/2024 09:00", dateTimeFormat = "dd/MM/yyyy HH:mm"
+                ) f: LocalDateTime""",
+                """@LocalTimeRangeSource(min = "17.00", max = "09.00", timeFormat = "HH.mm") g: LocalTime""",
+                """@InstantRangeSource(min = "2024-01-02T00:00:00Z", max = "2024-01-01T00:00:00Z") h: Instant"""
+            )
+        ).containsExactlyInAnyOrder(
+            "Min value [2] cannot be greater than max value [1]",
+            "Min value [4] cannot be greater than max value [3]",
+            "Min value [6.5] cannot be greater than max value [5.5]",
+            "Min value [8.5] cannot be greater than max value [7.5]",
+            "Min value [02/01/2024] cannot be greater than max value [01/01/2024]",
+            "Min value [02/01/2024 09:00] cannot be greater than max value [01/01/2024 09:00]",
+            "Min value [17.00] cannot be greater than max value [09.00]",
+            "Min value [2024-01-02T00:00:00Z] cannot be greater than max value [2024-01-01T00:00:00Z]"
+        )
+    }
+
     /** A stall after `min`, as `P1M-30D` has from 2024-01-01, is left to the run time, which creates the values. */
     @Test
     fun testDateTimeIncrementsAreChecked() {
@@ -74,6 +101,7 @@ class RangeAnnotationProcessorTest {
         import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest
         import com.wesleyhome.test.jupiter.annotations.datetime.InstantRangeSource
         import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateRangeSource
+        import com.wesleyhome.test.jupiter.annotations.datetime.LocalDateTimeRangeSource
         import com.wesleyhome.test.jupiter.annotations.datetime.LocalTimeRangeSource
         import com.wesleyhome.test.jupiter.annotations.number.DoubleRangeSource
         import com.wesleyhome.test.jupiter.annotations.number.FloatRangeSource
@@ -81,6 +109,7 @@ class RangeAnnotationProcessorTest {
         import com.wesleyhome.test.jupiter.annotations.number.LongRangeSource
         import java.time.Instant
         import java.time.LocalDate
+        import java.time.LocalDateTime
         import java.time.LocalTime
 
         class Sample {

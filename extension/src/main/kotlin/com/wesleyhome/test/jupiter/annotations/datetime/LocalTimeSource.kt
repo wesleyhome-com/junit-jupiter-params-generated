@@ -5,7 +5,7 @@ import com.wesleyhome.test.jupiter.provider.datetime.LocalTimeValueSourceDataPro
 
 /**
  * Annotation to be utilized on a parameter of type LocalTime in a parametrized test. The annotated parameter's
- * value will be populated with a randomized value derived from the provided [values] array.
+ * value will be populated with each value of the provided [values] array, in order.
  *
  * The [values] array should consist of time string values, formatted according to the [timeFormat] property.
  *
