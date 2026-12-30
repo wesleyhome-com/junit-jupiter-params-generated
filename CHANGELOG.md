@@ -11,6 +11,11 @@ site's landing page shows them, or the bold titles of the version's first four e
 
 ## [Unreleased]
 
+### Build and docs
+
+- **markdown-it 15.3.0** (#259). The docs site renders this changelog with it. The site's pages stay the
+  same, and nothing published to Maven Central uses it.
+
 ## [4.1.5] - 2026-12-29
 
 ### Highlights
