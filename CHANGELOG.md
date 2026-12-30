@@ -13,6 +13,8 @@ site's landing page shows them, or the bold titles of the version's first four e
 
 ### Build and docs
 
+- **Gradle 9.9.4 and PIT 1.31.1** (#217). Only this project's own build uses them, so nothing changes for
+  projects that use the library.
 - **markdown-it 15.3.0** (#259). The docs site renders this changelog with it. The site's pages stay the
   same, and nothing published to Maven Central uses it.
 
