@@ -11,6 +11,11 @@ site's landing page shows them, or the bold titles of the version's first four e
 
 ## [Unreleased]
 
+### Build and docs
+
+- **Gradle 9.9.4 and PIT 1.31.0** (#217). Only this project's own build uses them, so nothing changes for
+  projects that use the library.
+
 ## [4.1.5] - 2026-12-29
 
 ### Highlights
